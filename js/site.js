@@ -45,7 +45,7 @@
   document.querySelectorAll("[data-carousel]").forEach(function (car) {
     var track = car.querySelector(".car-track");
     var btns = car.querySelectorAll(".car-btn");
-    function step() { var s = track.querySelector(".slide"); return s ? s.getBoundingClientRect().width + 14 : 300; }
+    function step() { var s = track.querySelector(".slide"); var g = parseFloat(getComputedStyle(track).columnGap) || 12; return s ? s.getBoundingClientRect().width + g : 300; }
     var bar = document.createElement("div");
     bar.className = "car-progress"; bar.setAttribute("aria-hidden", "true");
     bar.innerHTML = "<span></span>";
@@ -66,6 +66,20 @@
     track.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     update();
+  });
+
+  // Long reviews show seven lines with a button for the rest
+  document.querySelectorAll(".review").forEach(function (card) {
+    var q = card.querySelector("blockquote");
+    if (!q || q.scrollHeight <= q.clientHeight + 2) return;
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "more"; b.textContent = "Read more"; b.setAttribute("aria-expanded", "false");
+    b.addEventListener("click", function () {
+      var open = card.classList.toggle("is-open");
+      b.textContent = open ? "Show less" : "Read more";
+      b.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    q.insertAdjacentElement("afterend", b);
   });
 
   // Footer year
