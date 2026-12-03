@@ -610,3 +610,14 @@ body::after {
 .rv figcaption { font-weight: 700; }
 @media (max-width: 800px) { .revs-head { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .rv-row { overflow-x: auto; } .cine-web path { stroke-dashoffset: 0 !important; } }
+
+/* text-us band on phones: number fills the width, equal buttons, no cropped spider */
+@media (max-width: 700px) {
+  .cta { padding: 56px 0 48px; }
+  .cta::after { display: none; }
+  .cta-kicker { font-size: 1.5rem; margin-bottom: 4px; }
+  .cta-number { font-size: 24vw; letter-spacing: -.02em; display: block; }
+  .cta .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
+  .cta .btn { width: 100%; padding: 0 12px; font-size: .98rem; }
+  .cta p.muted { margin-top: 18px; font-size: 1rem; }
+}
