@@ -33,7 +33,7 @@
       ]
     },
     {
-      "source": "/tour/textures/(.*)",
+      "source": "/demo/textures/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -65,6 +65,16 @@
     {
       "source": "/index",
       "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/tour",
+      "destination": "/demo",
+      "permanent": true
+    },
+    {
+      "source": "/tour/:path*",
+      "destination": "/demo/:path*",
       "permanent": true
     }
   ]
