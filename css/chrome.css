@@ -395,3 +395,125 @@ body { color: var(--ink-2); font-family: var(--f-text); font-size: 17px; letter-
   .photo-strip .still { aspect-ratio: 1; border-radius: var(--r-md); }
   .photo-strip .still:first-child { grid-column: 1 / -1; aspect-ratio: 16 / 10; }
 }
+
+/* =====================================================================
+   v4 refinement: closer to the reference shots
+   ===================================================================== */
+
+/* cards get a soft light in two corners, like the reference panels */
+:root {
+  --card:
+    radial-gradient(55% 45% at 0% 0%, rgba(255,255,255,.07), rgba(255,255,255,0) 70%),
+    radial-gradient(50% 45% at 100% 100%, rgba(255,255,255,.045), rgba(255,255,255,0) 70%),
+    linear-gradient(160deg, #1c1c1f 0%, #121214 50%, #0d0d0e 100%);
+}
+
+/* header: content blurs and fades out underneath the tiles */
+.site-header { background: transparent !important; }
+.site-header::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: -28px; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(5,5,5,.94) 0%, rgba(5,5,5,.82) 55%, rgba(5,5,5,0) 100%);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
+}
+.site-header { isolation: isolate; }
+
+/* headlines: white on the left fading to gray on the right */
+.display, .h1, .h2, .h3, h1, h2, h3, .svc-name, .roster-name, .season-name, .price-fig, .cta-number,
+.contact-block .v, .person .name {
+  background: linear-gradient(100deg, #ffffff 0%, #f4f4f5 38%, #a3a3a8 100%) !important;
+  -webkit-background-clip: text !important; background-clip: text !important;
+  width: fit-content; max-width: 100%;
+}
+.hero-title { background: linear-gradient(170deg, #ffffff 0%, #f4f4f5 45%, #a3a3a8 100%) !important; -webkit-background-clip: text !important; background-clip: text !important; }
+.fact dt, .footer-grid h2, .cta-kicker { background: none !important; width: auto; }
+
+/* pill above the hero headline */
+.hero-pill {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0 0 22px; padding: 7px 16px; border-radius: 999px;
+  font-size: .92rem; color: #d4d4d8; background: rgba(20,20,22,.55); border: 1px solid var(--line-2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.hero-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #d23a2b; box-shadow: 0 0 0 3px rgba(210,58,43,.2); }
+
+/* service list: inner cards sit inside one outer frame */
+.roster-light {
+  padding: 10px !important; gap: 10px !important; border-radius: 38px !important;
+  background: #0b0b0c !important; border: 1px solid var(--line) !important; box-shadow: var(--sheen);
+}
+.roster-light .roster-link { border-radius: 28px !important; box-shadow: var(--sheen) !important; }
+.roster-light .roster-name, .roster-light li:first-child .roster-name { font-size: clamp(1.6rem, 2.4vw, 2.2rem) !important; letter-spacing: -.035em !important; }
+.roster-light li:first-child .roster-name { font-size: clamp(1.9rem, 3vw, 2.6rem) !important; }
+.roster-go { width: 44px !important; height: 44px !important; }
+@media (max-width: 700px) {
+  .roster-light { padding: 8px !important; gap: 8px !important; border-radius: 34px !important; margin: 0 -8px; }
+  .roster-light .roster-link { padding: 24px 22px !important; border-radius: 26px !important; }
+  .roster-light .roster-name { font-size: 1.65rem !important; }
+  .roster-light li:first-child .roster-name { font-size: 1.95rem !important; }
+}
+
+/* service details: label on the left, answer on the right, thin dividers between rows */
+.facts { display: block !important; margin-top: 8px; border-top: 1px solid var(--line); }
+.fact {
+  display: grid !important; grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr); gap: 8px 24px;
+  background: none !important; border: 0 !important; border-bottom: 1px solid var(--line) !important;
+  border-radius: 0 !important; box-shadow: none !important; padding: 22px 0 !important;
+}
+.fact dt { margin: 0 !important; padding-top: 4px; line-height: 1.5 !important; }
+.fact dd { margin: 0; line-height: 1.6; }
+.fact dd ul { padding: 0; display: flex; flex-wrap: wrap; gap: 8px; list-style: none; }
+.fact dd li { display: inline-flex; padding: 4px 13px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(255,255,255,.03); font-size: .92rem; }
+.fact dd li::before { display: none !important; }
+@media (max-width: 700px) {
+  .fact { grid-template-columns: minmax(0, 6.4rem) minmax(0, 1fr); gap: 6px 16px; padding: 18px 0 !important; }
+  .fact dt { font-size: .7rem !important; letter-spacing: .12em !important; }
+}
+
+/* buttons: chrome glow on the top edge and the bottom edge */
+.btn {
+  background:
+    linear-gradient(90deg, rgba(255,255,255,0) 18%, rgba(255,255,255,.55) 50%, rgba(255,255,255,0) 82%) top / 100% 1px no-repeat,
+    linear-gradient(180deg, #262629 0%, #131315 100%) !important;
+}
+.btn::after { left: 22%; right: 22%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.9), transparent); filter: blur(.3px); }
+.btn-red::after { background: linear-gradient(90deg, transparent, rgba(255,140,120,.9), transparent); }
+
+/* phone booking pill: more compact, centered */
+@media (max-width: 700px) {
+  .mobile-bar { width: min(318px, calc(100vw - 48px)) !important; padding: 5px !important; gap: 4px !important; }
+  .mobile-bar a { min-height: 48px !important; font-size: 1rem !important; gap: 9px !important; }
+  .mobile-bar a svg { width: 34px !important; height: 34px !important; padding: 8px !important; }
+  body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+
+/* section headings: a touch smaller and more refined */
+.h2 { font-size: clamp(2.1rem, 4vw, 3.4rem) !important; letter-spacing: -.045em !important; }
+@media (max-width: 700px) { .h2 { font-size: 2.15rem !important; } .h1, h1 { font-size: 3.2rem !important; } }
+
+/* reviews and price: same corner light as the other cards */
+.rcard, .price, .season-panel, .person, .contact-block, .checklist li, .svc { background: var(--card) !important; }
+.price { border-radius: 30px !important; }
+.price-fig { font-size: clamp(2.6rem, 5vw, 3.8rem) !important; }
+
+/* hero card: faint chrome line along the top edge */
+.hero, .page-hero, .cta, .area { position: relative; }
+.hero > .hero-inner::before, .cta > .wrap::before { content: none; }
+.hero::before {
+  background:
+    linear-gradient(90deg, rgba(255,255,255,0) 15%, rgba(255,255,255,.35) 50%, rgba(255,255,255,0) 85%) top / 100% 1px no-repeat,
+    radial-gradient(120% 70% at 0% 0%, rgba(255,255,255,.08), transparent 55%) !important;
+}
+
+/* statement: gray text with the key phrases in white */
+.stmt-text { color: #7c7c82 !important; }
+.stmt-text b { font-weight: 500; color: #f4f4f5; }
+
+/* season tabs: one segmented frame */
+.year {
+  gap: 6px !important; padding: 6px; margin-bottom: 10px !important; border-radius: 24px;
+  background: #0b0b0c; border: 1px solid var(--line); box-shadow: var(--sheen);
+}
+.season-seg { border-radius: 18px !important; border-color: transparent !important; background: transparent !important; }
+.season-seg:hover { background: rgba(255,255,255,.03) !important; }
+.season-seg[aria-selected="true"] { background: linear-gradient(180deg, #2a2a2d, #18181a) !important; border-color: var(--line-2) !important; }
+@media (max-width: 700px) { .year { padding: 5px; gap: 4px !important; border-radius: 22px; } }
