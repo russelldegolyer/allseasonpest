@@ -218,8 +218,7 @@ ul, ol { margin: 0; padding: 0; }
   .hero .wedge { margin: 20px 0 20px; height: 11px; }
   .hero .lead { margin-bottom: 24px; }
   .hero-proof { margin-top: 24px; }
-  .js .hero-media { opacity: 0; transform: scale(1.04); }
-  .is-ready .hero-media { opacity: 1; transform: none; transition: opacity .9s ease, transform 1.4s var(--ease); }
+  .js .hero-media, .is-ready .hero-media { transform: none; transition: none; }
 }
 
 /* ---------- pest ticker ---------- */
@@ -481,7 +480,7 @@ ul, ol { margin: 0; padding: 0; }
 .site-footer { background: #000; color: var(--smoke); padding: 72px 0 34px; font-size: .98rem; border-top: 1px solid var(--rule-dark); --focus: #fff; }
 .footer-grid { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 40px; }
 .footer-grid .brand img { height: auto; width: 220px; margin-bottom: 18px; }
-.footer-grid h4 { color: #fff; font-family: var(--f-display); font-style: italic; font-weight: 800; font-stretch: 86%; text-transform: uppercase; font-size: 1.05rem; letter-spacing: .02em; margin-bottom: 14px; }
+.footer-grid h2 { color: #fff; font-family: var(--f-display); font-style: italic; font-weight: 800; font-stretch: 86%; text-transform: uppercase; font-size: 1.05rem; letter-spacing: .02em; margin-bottom: 14px; }
 .footer-grid ul { list-style: none; display: grid; gap: 8px; }
 .footer-grid a { color: #E5E2DE; text-decoration: none; }
 .footer-grid a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }

@@ -18,9 +18,10 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,600;0,700;1,700;1,800;1,900&family=Archivo:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,600;0,700;1,700;1,800;1,900&family=JetBrains+Mono:wght@400;500&display=swap">
 
-<style>/* Layout: one fixed full-viewport WebGL stage. Story beats fade in over it,
+<style>@font-face{font-family:"Barlow";src:url("/fonts/barlow-400.woff2") format("woff2");font-weight:400;font-display:swap}@font-face{font-family:"Barlow";src:url("/fonts/barlow-500.woff2") format("woff2");font-weight:500;font-display:swap}@font-face{font-family:"Barlow";src:url("/fonts/barlow-600.woff2") format("woff2");font-weight:600;font-display:swap}@font-face{font-family:"Barlow";src:url("/fonts/barlow-700.woff2") format("woff2");font-weight:700;font-display:swap}
+/* Layout: one fixed full-viewport WebGL stage. Story beats fade in over it,
    left column on desktop, bottom sheet on phones. Business detail lives in a
    drawer that opens over the film without moving it. No document scroll. */
 :root {
@@ -34,7 +35,7 @@
   --crimson: #91180D;      /* signature accent: the logo's red */
   --ember: #ef4a53;        /* accent for small text and focus on black */
   --f-display: "Saira", "Arial Black", "Helvetica Neue", Arial, sans-serif;
-  --f-body: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "Barlow", "Helvetica Neue", Arial, sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --gutter-l: max(16px, env(safe-area-inset-left, 0px));
   --gutter-r: max(16px, env(safe-area-inset-right, 0px));
@@ -518,6 +519,7 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
     <span class="brand-word" id="brandWord"><svg class="logo-nav" viewBox="0 0 1263 543" aria-hidden="true" focusable="false"><use href="#logo"></use></svg></span>
   </a>
   <nav class="nav-links" aria-label="Business information">
+    <a href="/">Main site</a>
     <a href="#services" data-panel="services">Services</a>
     <a href="#about" data-panel="about">About</a>
     <a href="#areas" data-panel="areas">Service area</a>
