@@ -315,3 +315,83 @@ body { color: var(--ink-2); font-family: var(--f-text); font-size: 17px; letter-
 .on-white .h2 + p, .on-white .lead { color: var(--ink-2) !important; }
 .checklist li:last-child { border-bottom: 1px solid var(--line) !important; }
 .fact li::before, .area-list li::before, .info-cols li::before { clip-path: none !important; border-radius: 50%; width: 6px !important; height: 6px !important; background: #8e8e93 !important; }
+
+/* ===== polish pass ===== */
+/* rhythm: tighter, even spacing between sections */
+:root { --band: clamp(64px, 7.5vw, 112px); }
+.stmt { padding: clamp(64px, 8vw, 120px) 0 clamp(8px, 2vw, 24px) !important; }
+.site-footer { margin-top: clamp(40px, 6vw, 72px); padding-top: clamp(48px, 6vw, 72px); }
+@media (max-width: 700px) {
+  .band { padding-top: 56px !important; padding-bottom: 56px !important; }
+  .stmt { padding: 56px 0 0 !important; }
+}
+
+/* header: solid behind the tiles so nothing shows through while scrolling */
+.site-header {
+  background: linear-gradient(180deg, #050505 0%, #050505 58%, rgba(5,5,5,.75) 80%, rgba(5,5,5,0) 100%);
+}
+.brand, .menu-toggle { transition: border-color .2s ease; }
+.brand:hover, .menu-toggle:hover { border-color: var(--line-2); }
+
+/* season tabs: months fit inside each tile */
+.season-months { gap: 6px !important; font-size: .74rem !important; font-weight: 400 !important; color: var(--ink-3) !important; font-family: var(--f-mono); letter-spacing: 0; }
+.season-seg[aria-selected="true"] .season-months { color: #c7c7cc !important; }
+.season-months .is-now { color: #fff !important; padding: 0 6px !important; }
+.now-flag { font-weight: 500 !important; font-size: .72rem !important; top: 12px !important; right: 12px !important; }
+@media (max-width: 700px) {
+  .season-seg { padding: 12px 10px 10px !important; gap: 6px !important; }
+  .season-seg .season-name { font-size: 1.05rem !important; }
+  .season-months { font-size: .62rem !important; gap: 4px !important; flex-wrap: wrap; }
+  .season-months .is-now { padding: 0 5px !important; }
+  .now-flag { display: none; }
+}
+.season-facts .pests { font-weight: 500 !important; letter-spacing: -.02em; color: var(--ink) !important; }
+.season-panel .h3 { margin-bottom: 14px !important; }
+
+/* reviews: equal-height cards */
+.rcard .stars { letter-spacing: 4px; font-size: .9rem; }
+
+/* photo captions and carousel arrows */
+.car-nav { margin-top: 26px; }
+.car-btn { width: 48px !important; height: 48px !important; }
+.car-btn[disabled] { opacity: .35; background: linear-gradient(180deg, #252528, #141416) !important; color: #f4f4f5 !important; }
+
+/* service cards: calmer description size on desktop */
+.roster-light .roster-desc { font-size: 1rem !important; }
+.roster-light .roster-link { gap: 12px 20px !important; }
+
+/* section heads */
+.sec-head, .sec-title { margin-bottom: clamp(24px, 3vw, 40px) !important; }
+.sec-head .lead, .band-head .lead { max-width: 36em; }
+
+/* links inside running text */
+.roster-note a, .sec-head a { text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.on-white .roster-note { color: var(--ink-3) !important; }
+
+/* cta band */
+.cta .wrap { padding-top: clamp(8px, 2vw, 24px); padding-bottom: clamp(8px, 2vw, 24px); }
+.cta p.muted { margin-top: 18px !important; }
+.cta .btn-row { margin-top: 28px !important; }
+
+/* phone: keep the floating pill from covering the last lines of the page */
+@media (max-width: 700px) {
+  .site-footer { padding-bottom: 24px; }
+}
+
+.area + .cta, .cta { margin-top: 14px; }
+@media (max-width: 899px) { .area + .cta, .cta { margin-top: 10px; } }
+
+/* "what we don't do" chips: quiet strike instead of a heavy red bar */
+.not-list li { text-decoration-color: rgba(255,255,255,.38) !important; text-decoration-thickness: 1px !important; color: #c7c7cc !important; }
+
+/* about page photo row: rounded tiles instead of slanted cuts */
+.photo-strip { gap: 12px; padding: 0 12px; height: clamp(220px, 26vw, 380px); }
+.photo-strip .still, .photo-strip .still:first-child, .photo-strip .still:last-child {
+  margin-left: 0 !important; clip-path: none !important; border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--line);
+}
+.photo-strip .still img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 700px) {
+  .photo-strip { grid-template-columns: 1fr 1fr; height: auto; padding: 0 10px; gap: 10px; }
+  .photo-strip .still { aspect-ratio: 1; border-radius: var(--r-md); }
+  .photo-strip .still:first-child { grid-column: 1 / -1; aspect-ratio: 16 / 10; }
+}
