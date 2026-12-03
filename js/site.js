@@ -102,6 +102,4 @@
     });
   });
   show(current);
-  var NOW = { winter: "spiders are moving into garages", spring: "ants and wasps are waking up", summer: "wasps and ticks are at their peak", fall: "crickets and mice are looking for a way in" };
-  document.querySelectorAll("[data-now-text]").forEach(function (el) { el.textContent = "Right now: " + NOW[current]; });
 })();
