@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://allseasonpestllc.com/sitemap.xml
+Sitemap: https://www.allseasonpestllc.com/sitemap.xml

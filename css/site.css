@@ -673,3 +673,5 @@ html { background: #000; }
 .svc-tag { border-radius: 999px; clip-path: none; background: #F8ECEA; color: var(--red); padding: 5px 14px; font-size: .88rem; }
 .on-white .seasons-x {}
 @media (max-width: 700px) { .hero .hero-btns, .cta .btn-row { display: none !important; } }
+.on-white .jump a { color: #0E0E0E; }
+.on-white .jump a:hover { color: var(--red); }
