@@ -255,7 +255,9 @@ picture:not([class]) { display: contents; }
 }
 @media (max-width: 700px) {
   .hero-btns { display: none; }               /* phones use the floating Text / Email pill */
-  .hero-body { padding-bottom: 92px; }        /* keep the words clear of that pill */
+  /* the hero card runs just past the bottom of the screen, so the floating pill sits fully inside it
+     instead of straddling its bottom edge; the words still stop clear of the pill */
+  .hero-body { min-height: calc(100svh - 76px - env(safe-area-inset-top) + 28px + env(safe-area-inset-bottom)); padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
 }
 /* shorter phones (or Safari's bars taking more room): a little tighter so it all fits the first screen */
 @media (max-width: 700px) and (max-height: 760px) {
