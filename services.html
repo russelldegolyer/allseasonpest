@@ -2,176 +2,178 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Services | All Season Pest Control</title>
-  <meta name="description" content="General pest control, rodent control, wasp treatment, tick and flea yard treatment, and German roach treatment in Jonesboro and Lake City, AR.">
+  <meta name="description" content="General pest control, rodent control, wasps, tick and flea yard treatment, and German roach treatment in Jonesboro and Lake City, AR.">
   <link rel="canonical" href="https://allseasonpestllc.com/services">
-  <meta name="theme-color" content="#0C0C0C">
+  <meta name="theme-color" content="#000000">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="All Season Pest Control">
   <meta property="og:title" content="Services | All Season Pest Control">
-  <meta property="og:description" content="General pest control, rodent control, wasp treatment, tick and flea yard treatment, and German roach treatment in Jonesboro and Lake City, AR.">
+  <meta property="og:description" content="General pest control, rodent control, wasps, tick and flea yard treatment, and German roach treatment in Jonesboro and Lake City, AR.">
   <meta property="og:url" content="https://allseasonpestllc.com/services">
   <meta property="og:image" content="https://allseasonpestllc.com/img/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="/img/icon-192.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Saira:ital,wght@1,700;1,800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/saira-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
+  <script>document.documentElement.classList.add("js");setTimeout(function(){document.documentElement.classList.add("is-ready")},2500);</script>
 </head>
 <body>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="/" aria-label="All Season Pest Control home">
+      <a class="brand" href="/" aria-label="All Season Pest Control, home">
         <img src="/img/logo-600.webp" alt="All Season Pest Control" width="600" height="257">
       </a>
-      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><svg class="i-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 7h16M3 12h16M5 17h16"/></svg><svg class="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <nav class="nav" id="site-nav" aria-label="Main">
-        <a href="/">Home</a>
-        <a href="/services" aria-current="page">Services</a>
-        <a href="/about">About</a>
-        <a href="/contact">Contact</a>
+        <a class="nav-link" href="/">Home</a>
+        <a class="nav-link" href="/services" aria-current="page">Services</a>
+        <a class="nav-link" href="/about">About</a>
+        <a class="nav-link" href="/tour">3D tour</a>
+        <a class="nav-link" href="/contact">Contact</a>
         <a class="btn btn-red" href="sms:+18709197114?&body=Hi%2C%20I%27d%20like%20to%20set%20up%20pest%20service.%20My%20address%20is%3A%20"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg> Text to book</a>
       </nav>
     </div>
   </header>
 
-  <main>
-    <section class="page-hero">
+  <main id="main">
+    <section class="page-hero has-photo" aria-labelledby="page-title">
+      <div class="hero-media">
+        <img src="/img/photos/web-brush-1012.webp" srcset="/img/photos/web-brush-640.webp 640w, /img/photos/web-brush-1012.webp 1012w" sizes="(max-width: 899px) 100vw, 44vw" alt="Web brush on a long pole in a front yard, with a white All Season truck parked on the street" width="1012" height="1400" fetchpriority="high" style="object-position: 50% 40%">
+      </div>
       <div class="wrap">
-        <span class="eyebrow">Services</span>
-        <h1>What we treat</h1>
-        <p class="lead">Here's what each service covers, how it's done, and what's not included.</p>
-        <div class="jump"><a href="#general-pest">General Pest</a><a href="#rodent-control">Rodents</a><a href="#wasps">Wasps</a><a href="#tick-flea">Ticks &amp; Fleas</a><a href="#german-roaches">German Roaches</a></div>
+        <div class="copy">
+          <h1 class="display h1" id="page-title">What we treat</h1>
+          <p class="lead">What each service covers, how it’s done and what isn’t included.</p>
+          <ul class="jump"><li><a href="#general-pest">General pest</a></li><li><a href="#rodent-control">Rodents</a></li><li><a href="#wasps">Wasps</a></li><li><a href="#tick-flea">Ticks &amp; fleas</a></li><li><a href="#german-roaches">German roaches</a></li></ul>
+        </div>
       </div>
     </section>
 
-    <section class="section">
+    <section class="on-white band">
       <div class="wrap">
-        <article class="svc" id="general-pest">
-          <div class="svc-side">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6.5a4 4 0 0 1 8 0"/><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 7v13M3 13h4M17 13h4M4 8l3.3 2M20 8l-3.3 2M4 19l3.3-2.2M20 19l-3.3-2.2"/></svg></div>
-            <h2>General Pest Control</h2>
+        <article class="svc" id="general-pest" aria-labelledby="general-pest-title">
+          <div class="svc-head">
+            <h2 class="display svc-name" id="general-pest-title">General pest control</h2>
             <span class="svc-tag">Recurring service</span>
           </div>
-          <div class="svc-body">
-            <p>Our main service. We treat the outside of the home so common bugs are stopped before they get in, then keep it up on a regular schedule so it doesn't start over.</p>
-            <div class="svc-facts">
-              <div class="fact"><h4>Covers</h4><ul><li>Ants</li><li>Spiders</li><li>Crickets</li><li>Earwigs and silverfish</li><li>Centipedes and millipedes</li><li>Other common invading insects</li></ul></div>
-              <div class="fact"><h4>What we treat</h4><p>The foundation and eaves around the home, plus spot treatment from the front curb to the back of the property where it's needed.</p></div>
-              <div class="fact"><h4>Inside the home</h4><p>Interior and garage treatment is available if you want it. It isn't required.</p></div>
-              <div class="fact"><h4>Between visits</h4><p>If bugs come back between scheduled visits, we come back out at no charge. Re-services are unlimited.</p></div>
-            </div>
+          <div>
+            <p class="svc-intro">Our main service. We treat the outside of the home so common bugs are stopped before they get in, then keep it up on a regular schedule so it doesn’t start over.</p>
+            <dl class="facts">
+              <div class="fact"><dt>Covers</dt><dd><ul><li>Ants</li><li>Spiders</li><li>Crickets</li><li>Earwigs and silverfish</li><li>Centipedes and millipedes</li><li>Other common invading insects</li></ul></dd></div>
+              <div class="fact"><dt>What we treat</dt><dd>The foundation and eaves around the home, plus spot treatment from the front curb to the back of the property where it’s needed.</dd></div>
+              <div class="fact"><dt>Inside the home</dt><dd>Interior and garage treatment is available if you want it. It isn’t required.</dd></div>
+              <div class="fact"><dt>Between visits</dt><dd>If bugs come back between scheduled visits, we come back out at no charge. Re-services are unlimited.</dd></div>
+            </dl>
           </div>
         </article>
-        <article class="svc" id="rodent-control">
-          <div class="svc-side">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15c0-4 3.5-7 8-7 3.7 0 6.6 2 7.6 5H20a1.5 1.5 0 0 1 0 3h-2.2c-1 1.9-3.6 3-6.8 3-4.5 0-8-1.4-8-4Z"/><circle cx="8" cy="8" r="2.4"/><path d="M15.5 13.5h.01M3 15c-1 1.5-1.2 3 0 4.5"/></svg></div>
-            <h2>Rodent Control</h2>
-            <span class="svc-tag">Monitoring + control</span>
+        <article class="svc" id="rodent-control" aria-labelledby="rodent-control-title">
+          <div class="svc-head">
+            <h2 class="display svc-name" id="rodent-control-title">Rodent control</h2>
+            <span class="svc-tag">Monitoring and control</span>
           </div>
-          <div class="svc-body">
-            <p>We find where mice and rats are active, set up bait stations and traps, and keep checking until the activity drops off.</p>
-            <div class="svc-facts">
-              <div class="fact"><h4>What's included</h4><p>Inspection of active areas, exterior bait stations, sticky traps, and ongoing monitoring.</p></div>
-              <div class="fact"><h4>Prevention</h4><p>We'll point out openings and conditions around the home that are bringing rodents in, so you can close them up.</p></div>
-              <div class="fact"><h4>Follow-up</h4><p>Visits are based on how much activity we're seeing, not a one-size schedule.</p></div>
-              <div class="fact"><h4>Not included</h4><p>Moles, snakes, skunks, and squirrels.</p></div>
-            </div>
+          <div>
+            <p class="svc-intro">We find where mice and rats are active, set up bait stations and traps, and keep checking until the activity drops off.</p>
+            <dl class="facts">
+              <div class="fact"><dt>What’s included</dt><dd>Inspection of active areas, exterior bait stations, sticky traps and ongoing monitoring.</dd></div>
+              <div class="fact"><dt>Prevention</dt><dd>We’ll point out openings and conditions around the home that are bringing rodents in, so you can close them up.</dd></div>
+              <div class="fact"><dt>Follow-up</dt><dd>Visits are based on how much activity we’re seeing, not a one-size schedule.</dd></div>
+              <div class="fact"><dt>Not included</dt><dd>Moles, snakes, skunks and squirrels.</dd></div>
+            </dl>
           </div>
         </article>
-        <article class="svc" id="wasps">
-          <div class="svc-side">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="15.5" cy="14.5" rx="4.5" ry="3.2" transform="rotate(30 15.5 14.5)"/><circle cx="8.5" cy="10.5" r="2.2"/><circle cx="5" cy="8" r="1.6"/><path d="M13.3 12.6l1.6 3.2M15.6 11.6l1.6 3.2M19.4 17.4 21.5 19.5M8 8.5C7 5 9 3 11.5 3.5 11 6 10 7.8 8 8.5ZM10 9c2-2.5 5-3 6.5-1.5-1.5 1.8-4 2.8-6.5 1.5Z"/></svg></div>
-            <h2>Wasp Treatment</h2>
+        <article class="svc" id="wasps" aria-labelledby="wasps-title">
+          <div class="svc-head">
+            <h2 class="display svc-name" id="wasps-title">Wasps</h2>
             <span class="svc-tag">As needed</span>
           </div>
-          <div class="svc-body">
-            <p>Wasps like to build under eaves, porch ceilings, sheds, and play sets. We treat active nests and take them down so the area is safe to use again.</p>
-            <div class="svc-facts">
-              <div class="fact"><h4>Common spots</h4><ul><li>Eaves and soffits</li><li>Porch and patio ceilings</li><li>Sheds and outbuildings</li><li>Play sets and fences</li></ul></div>
-              <div class="fact"><h4>When</h4><p>Nests start in spring and are at their biggest by late summer. Treating early keeps them small.</p></div>
-            </div>
+          <div>
+            <p class="svc-intro">Wasps like to build under eaves, porch ceilings, sheds and play sets. We treat active nests and take them down so the area is safe to use again.</p>
+            <dl class="facts">
+              <div class="fact"><dt>Common spots</dt><dd><ul><li>Eaves and soffits</li><li>Porch and patio ceilings</li><li>Sheds and outbuildings</li><li>Play sets and fences</li></ul></dd></div>
+              <div class="fact"><dt>When to call</dt><dd>Nests start in spring and are at their biggest by late summer. Treating early keeps them small.</dd></div>
+            </dl>
           </div>
         </article>
-        <article class="svc" id="tick-flea">
-          <div class="svc-side">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="10" r="1.8"/><circle cx="10" cy="5.5" r="1.8"/><circle cx="14" cy="5.5" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M12 11c-3 0-5.5 3.3-5.5 6 0 1.7 1.3 2.5 2.8 2.5 1 0 1.8-.5 2.7-.5s1.7.5 2.7.5c1.5 0 2.8-.8 2.8-2.5 0-2.7-2.5-6-5.5-6Z"/></svg></div>
-            <h2>Tick &amp; Flea Treatment</h2>
+        <article class="svc" id="tick-flea" aria-labelledby="tick-flea-title">
+          <div class="svc-head">
+            <h2 class="display svc-name" id="tick-flea-title">Ticks &amp; fleas</h2>
             <span class="svc-tag">Add-on to general pest</span>
           </div>
-          <div class="svc-body">
-            <p>A granular treatment spread across the yard to knock down ticks and fleas where they live: shady spots, pet areas, and the edges where wildlife passes through.</p>
-            <div class="svc-facts">
-              <div class="fact"><h4>Best for</h4><p>Homes with pets, shaded yards, wildlife traffic, or ticks and fleas that keep coming back outside.</p></div>
-              <div class="fact"><h4>Good to know</h4><p>This is an exterior yard treatment only. We don't treat for fleas inside the home.</p></div>
-              <div class="fact"><h4>How to get it</h4><p>Added on to a general pest service plan.</p></div>
-            </div>
+          <div>
+            <p class="svc-intro">A granular treatment spread across the yard to knock down ticks and fleas where they live: shady spots, pet areas, and the edges where wildlife passes through.</p>
+            <dl class="facts">
+              <div class="fact"><dt>Best for</dt><dd>Homes with pets, shaded yards, wildlife traffic, or ticks and fleas that keep coming back outside.</dd></div>
+              <div class="fact"><dt>Good to know</dt><dd>This is an exterior yard treatment only. We don’t treat for fleas inside the home.</dd></div>
+              <div class="fact"><dt>How to get it</dt><dd>Added on to a general pest service plan.</dd></div>
+            </dl>
           </div>
         </article>
-        <article class="svc" id="german-roaches">
-          <div class="svc-side">
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="13.5" rx="4.5" ry="6.5"/><path d="M12 7V4.5M10 4.5 7 2M14 4.5 17 2M7.6 11 3 9M7.5 14.5 3 15M8.2 18 4.5 21M16.4 11 21 9M16.5 14.5 21 15M15.8 18l3.7 3M12 10v9"/></svg></div>
-            <h2>German Roach Treatment</h2>
+        <article class="svc" id="german-roaches" aria-labelledby="german-roaches-title">
+          <div class="svc-head">
+            <h2 class="display svc-name" id="german-roaches-title">German roaches</h2>
             <span class="svc-tag">Monthly until gone</span>
           </div>
-          <div class="svc-body">
-            <p>German roaches live and breed indoors, so they need more than routine pest service. We inspect, treat cracks and crevices, bait, and come back monthly until they're gone.</p>
-            <div class="svc-facts">
-              <div class="fact"><h4>What's included</h4><p>A detailed inspection, crack-and-crevice treatment, baiting, and follow-up visits.</p></div>
-              <div class="fact"><h4>Schedule</h4><p>Monthly treatment until the infestation is eliminated.</p></div>
-              <div class="fact"><h4>Good to know</h4><p>How fast it clears up depends on how bad it is and on keeping food and clutter down between visits. We'll tell you what helps.</p></div>
-            </div>
+          <div>
+            <p class="svc-intro">German roaches live and breed indoors, so they need more than routine pest service. We inspect, treat cracks and crevices, bait, and come back monthly until they’re gone.</p>
+            <dl class="facts">
+              <div class="fact"><dt>What’s included</dt><dd>A detailed inspection, crack-and-crevice treatment, baiting and follow-up visits.</dd></div>
+              <div class="fact"><dt>Schedule</dt><dd>Monthly treatment until the infestation is eliminated.</dd></div>
+              <div class="fact"><dt>Good to know</dt><dd>How fast it clears up depends on how bad it is and on keeping food and clutter down between visits. We’ll tell you what helps.</dd></div>
+            </dl>
           </div>
         </article>
       </div>
     </section>
 
-    <section class="section-sm white">
+    <section class="on-black band" aria-labelledby="not-title">
       <div class="wrap">
-        <h2 style="font-size:1.8rem">What we don't do</h2>
-        <p class="lead">So you're not left waiting on the wrong company, these are outside what we offer:</p>
+        <div class="band-head">
+          <h2 class="display h2" id="not-title">What we don’t do</h2>
+          <p class="lead">So you’re not left waiting on the wrong company, these are outside what we offer.</p>
+        </div>
         <ul class="not-list"><li>Termites</li><li>Bed bugs</li><li>Mosquitoes</li><li>Weed control</li><li>Moles</li><li>Snakes</li><li>Skunks</li><li>Squirrels</li></ul>
       </div>
     </section>
   </main>
 
-  <section class="band">
-    <div class="wrap band-inner">
-      <div>
-        <h2>Seeing bugs? Let's get you on the schedule.</h2>
-        <p>Text or email us your address and what you're seeing.</p>
-      </div>
+  <section class="cta on-red band" aria-labelledby="cta-title">
+    <div class="wrap">
+      <h2 class="display cta-kicker" id="cta-title">Seeing bugs? Text us.</h2>
+      <a class="cta-number" href="sms:+18709197114?&body=Hi%2C%20I%27d%20like%20to%20set%20up%20pest%20service.%20My%20address%20is%3A%20" aria-label="Text 870-919-7114">870-919-7114</a>
       <div class="btn-row">
-        <a class="btn btn-white" href="sms:+18709197114?&body=Hi%2C%20I%27d%20like%20to%20set%20up%20pest%20service.%20My%20address%20is%3A%20"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg> Text 870-919-7114</a>
-        <a class="btn btn-outline" href="mailto:gmail@allseasonpestllc.com?subject=Pest%20service%20request&body=Name%3A%0AAddress%3A%0AWhat%20pests%20are%20you%20seeing%3A%0ABest%20way%20to%20reach%20you%3A%0A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg> Email us</a>
+        <a class="btn btn-black" href="sms:+18709197114?&body=Hi%2C%20I%27d%20like%20to%20set%20up%20pest%20service.%20My%20address%20is%3A%20"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg> Text to book</a>
+        <a class="btn btn-line" href="mailto:gmail@allseasonpestllc.com?subject=Pest%20service%20request&body=Name%3A%0AAddress%3A%0AWhat%20pests%20are%20you%20seeing%3A%0ABest%20way%20to%20reach%20you%3A%0A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg> Email us</a>
       </div>
+      <p class="muted">Send your address and what you’re seeing. A photo helps.</p>
     </div>
   </section>
   <footer class="site-footer">
     <div class="wrap">
       <div class="footer-grid">
         <div>
-          <img src="/img/logo-600.webp" alt="All Season Pest Control" width="600" height="257" loading="lazy">
-          <p>Mobile pest control for homes in Jonesboro, Lake City, and the surrounding area.</p>
+          <a class="brand" href="/" aria-label="All Season Pest Control, home"><img src="/img/logo-600.webp" alt="All Season Pest Control" width="600" height="257" loading="lazy"></a>
+          <p>Mobile pest control for homes in Jonesboro, Lake City and the surrounding area.</p>
         </div>
         <div>
           <h4>Services</h4>
           <ul>
-          <li><a href="/services#general-pest">General Pest</a></li>
-          <li><a href="/services#rodent-control">Rodents</a></li>
-          <li><a href="/services#wasps">Wasps</a></li>
-          <li><a href="/services#tick-flea">Ticks &amp; Fleas</a></li>
-          <li><a href="/services#german-roaches">German Roaches</a></li>
+            <li><a href="/services#general-pest">General pest</a></li>
+            <li><a href="/services#rodent-control">Rodents</a></li>
+            <li><a href="/services#wasps">Wasps</a></li>
+            <li><a href="/services#tick-flea">Ticks &amp; fleas</a></li>
+            <li><a href="/services#german-roaches">German roaches</a></li>
           </ul>
         </div>
         <div>
           <h4>Company</h4>
           <ul>
             <li><a href="/about">About</a></li>
+            <li><a href="/tour">3D tour</a></li>
             <li><a href="/contact">Contact</a></li>
           </ul>
         </div>
@@ -185,15 +187,15 @@
       </div>
       <div class="footer-bottom">
         <span>&copy; <span data-year>2026</span> All Season Pest Control LLC</span>
-        <span>Jonesboro, Arkansas</span>
+        <span>Jonesboro, Arkansas. Licensed in Arkansas.</span>
       </div>
     </div>
   </footer>
 
-  <div class="mobile-bar">
-    <a class="btn btn-red" href="sms:+18709197114?&body=Hi%2C%20I%27d%20like%20to%20set%20up%20pest%20service.%20My%20address%20is%3A%20"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg> Text</a>
-    <a class="btn btn-outline" href="mailto:gmail@allseasonpestllc.com?subject=Pest%20service%20request&body=Name%3A%0AAddress%3A%0AWhat%20pests%20are%20you%20seeing%3A%0ABest%20way%20to%20reach%20you%3A%0A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg> Email</a>
-  </div>
+  <nav class="mobile-bar" aria-label="Book service">
+    <a class="mb-text" href="sms:+18709197114?&body=Hi%2C%20I%27d%20like%20to%20set%20up%20pest%20service.%20My%20address%20is%3A%20"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg> Text</a>
+    <a class="mb-mail" href="mailto:gmail@allseasonpestllc.com?subject=Pest%20service%20request&body=Name%3A%0AAddress%3A%0AWhat%20pests%20are%20you%20seeing%3A%0ABest%20way%20to%20reach%20you%3A%0A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg> Email</a>
+  </nav>
 
   <script src="/js/site.js" defer></script>
 </body>
