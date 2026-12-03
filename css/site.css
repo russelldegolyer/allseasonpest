@@ -272,17 +272,18 @@ ul, ol { margin: 0; padding: 0; }
   .roster-tag { grid-column: 2; align-self: start; }
 }
 
-/* ---------- review ---------- */
-.review-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px 80px; align-items: end; }
-.review-quote {
-  margin: 0; font-family: var(--f-display); font-style: italic; font-weight: 800; font-stretch: 84%;
-  font-size: clamp(2.1rem, 4.6vw, 4rem); line-height: 1.02; letter-spacing: -.005em; text-indent: -.42em;
-}
-.review figcaption { margin-top: 22px; font-weight: 600; font-size: 1.05rem; }
-.review-side { display: grid; gap: 12px; justify-items: start; padding-bottom: 6px; }
+/* ---------- reviews ---------- */
+.review-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 64px; align-items: end; margin-bottom: clamp(36px, 5vw, 60px); }
+.review-side { display: grid; gap: 10px; justify-items: start; }
 .review-side .stars { font-size: 1.6rem; letter-spacing: 6px; }
 .review-side p { margin: 0 0 8px; font-weight: 600; }
-@media (max-width: 800px) { .review-inner { grid-template-columns: 1fr; } }
+.review-grid { columns: 3 300px; column-gap: clamp(28px, 4vw, 56px); }
+.rev { break-inside: avoid; margin: 0 0 34px; padding-top: 18px; border-top: 2px solid rgba(255,255,255,.35); }
+.rev .stars { font-size: .95rem; letter-spacing: 3px; }
+.rev blockquote { margin: 10px 0 12px; font-family: var(--f-display); font-style: italic; font-weight: 700; font-stretch: 88%; font-size: 1.32rem; line-height: 1.25; }
+.rev:first-child blockquote { font-size: 1.6rem; font-weight: 800; line-height: 1.15; }
+.rev figcaption { font-weight: 700; }
+@media (max-width: 800px) { .review-head { grid-template-columns: 1fr; } }
 
 /* ---------- seasons ---------- */
 .year { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
