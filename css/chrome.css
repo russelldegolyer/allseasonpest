@@ -628,3 +628,70 @@ body { color: var(--ink-2); font-family: var(--f-text); font-size: 17px; letter-
   .footer-bottom { flex-direction: column; align-items: center; text-align: center; padding-top: 18px !important; }
 }
 @media (max-width: 700px) { .cta.band { padding-top: 40px !important; padding-bottom: 40px !important; } }
+
+/* =====================================================================
+   fewer boxes: frames only for the hero, the call card, reviews,
+   photos and controls. Everything else is open with thin dividers.
+   ===================================================================== */
+.open-reset, .roster-light, .roster-light .roster-link, .price, .season-panel, .svc, .fact, .person, .checklist li,
+.ft-frame, .ft-top, .ft-card {
+  background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important;
+}
+
+/* service list on the homepage: open rows */
+.roster-light { padding: 0 !important; gap: 0 !important; margin: 0 !important; border-top: 1px solid var(--line) !important; column-gap: 48px !important; }
+.roster-light li { border-bottom: 1px solid var(--line) !important; }
+.roster-light .roster-link { padding: 26px 0 !important; transform: none !important; }
+.roster-light .roster-link:hover, .roster-light .roster-link:focus-visible { background: transparent !important; transform: none !important; }
+.roster-light .roster-link:hover .roster-name { opacity: .85; }
+.roster-light .roster-link:active { transform: none !important; opacity: .7; }
+.roster-light li:first-child { grid-column: auto !important; }
+.roster-light li:first-child .roster-name { font-size: clamp(1.6rem, 2.4vw, 2.2rem) !important; }
+@media (max-width: 700px) {
+  .roster-light .roster-link { padding: 22px 0 !important; }
+  .roster-light li:first-child .roster-name, .roster-light .roster-name { font-size: 1.65rem !important; }
+}
+
+/* price: a single open line, not a box */
+.price { padding: 30px 0 0 !important; margin-top: 8px !important; }
+
+/* seasons: tabs stay a control, the details below sit open */
+.season-panel { padding: 30px 4px 0 !important; }
+
+/* services page: sections divided by lines */
+.svc { padding: clamp(40px, 5vw, 64px) 0 !important; margin: 0 !important; border-top: 1px solid var(--line) !important; }
+.svc:first-child { border-top: 0 !important; }
+
+/* about page: people and checklist open */
+.team { gap: 0 48px !important; }
+.person { padding: 28px 0 !important; border-top: 1px solid var(--line) !important; }
+.checklist { gap: 0 !important; border-top: 1px solid var(--line); }
+.checklist li { padding: 20px 0 !important; border-bottom: 1px solid var(--line) !important; }
+
+/* service area: on phones the words sit open under the rounded photo */
+@media (max-width: 899px) {
+  .area { border: 0 !important; background: transparent !important; overflow: visible; margin: 0 10px; }
+  .area picture { border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--line); }
+  .area-box { padding: 28px 12px 8px !important; }
+}
+
+/* footer: open columns, no panels */
+.site-footer { margin-top: 40px !important; border-top: 1px solid var(--line) !important; padding-top: 48px !important; }
+.site-footer > .wrap { padding-left: var(--gutter) !important; padding-right: var(--gutter) !important; max-width: var(--max, 1240px); }
+.ft-frame { padding: 0 !important; gap: 40px !important; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.ft-top { padding: 0 !important; }
+.ft-cols { gap: 40px !important; }
+.ft-card { padding: 0 !important; }
+.footer-bottom { margin-top: 40px !important; padding: 20px 0 0 !important; border-top: 1px solid var(--line) !important; }
+@media (max-width: 1000px) { .ft-frame { grid-template-columns: 1fr; } }
+@media (max-width: 700px) {
+  .ft-frame { gap: 32px !important; }
+  .ft-cols { gap: 28px !important; }
+  .footer-bottom { align-items: flex-start; text-align: left; }
+}
+.roster-tag, .roster-light .roster-tag, .svc-tag, .roster-light .roster-link:hover .roster-tag {
+  background: none !important; border: 0 !important; padding: 0 !important; border-radius: 0 !important;
+  font-family: var(--f-mono) !important; font-size: .74rem !important; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3) !important;
+}
+.page-hero:not(.has-photo):not(.full-photo) { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.contact-mail .v { font-size: clamp(1.5rem, 2.6vw, 2.2rem) !important; overflow-wrap: anywhere; }
