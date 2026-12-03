@@ -673,3 +673,68 @@ html { background: #000; }
 .svc-tag { border-radius: 999px; clip-path: none; background: #F8ECEA; color: var(--red); padding: 5px 14px; font-size: .88rem; }
 .on-white .seasons-x {}
 @media (max-width: 700px) { .hero .hero-btns, .cta .btn-row { display: none !important; } }
+
+/* ===== v5 · unslop pass: quiet chrome, one accent, sentence case, no slant ===== */
+@font-face { font-family: "Instrument Sans"; src: url("/fonts/instrument-sans.woff2") format("woff2"); font-weight: 400 700; font-stretch: 75% 100%; font-style: normal; font-display: swap; }
+:root {
+  --f-display: "Instrument Sans", system-ui, sans-serif;
+  --f-text: "Instrument Sans", system-ui, sans-serif;
+  --black: #161513; --sand: #f7f4ee; --ink-2: #5e554a; --ink-3: #7b7266;
+  --hair: rgba(31,27,22,.08);
+  --ease: cubic-bezier(.22,1,.36,1);
+}
+body { font-family: var(--f-text); letter-spacing: 0; }
+.on-sand { background: var(--sand); color: #1f1b16; --focus: #1f1b16; --hole: var(--sand); }
+.on-sand .muted, .on-sand .lead { color: var(--ink-2); }
+
+/* Type: one family, sentence case, upright, weights 400–600 */
+h1, h2, h3, .h1, .h2, .h3, .display, .sec-title, .season-name, .stmt-text, .rev blockquote,
+.season-facts .pests, .checklist strong, .contact-block .v, .footer-grid h2, .fact dt,
+.car-photos figcaption strong, .roster-name, .svc-name, .price-fig, .cta-number, .jump a,
+.btn, .nav-link, .mobile-bar a, .ticker span, .steps li::before {
+  font-family: var(--f-display) !important; font-style: normal !important;
+  text-transform: none !important; font-stretch: 100% !important;
+}
+h1, .h1, .hero-title { font-weight: 500 !important; letter-spacing: -.03em !important; line-height: 1.02 !important; }
+h2, .h2, .sec-title, .stmt-text, .season-name, .contact-block .v, .price-fig { font-weight: 500 !important; letter-spacing: -.02em !important; line-height: 1.08 !important; }
+h3, .h3, .roster-name, .svc-name, .fact dt, .checklist strong, .car-photos figcaption strong, .footer-grid h2 { font-weight: 600 !important; letter-spacing: -.005em !important; }
+.btn, .nav-link, .mobile-bar a, .jump a { font-weight: 500 !important; letter-spacing: 0 !important; font-size: 1rem !important; }
+.footer-grid h2 { font-size: .95rem !important; color: #aaa398 !important; font-weight: 500 !important; }
+.rev blockquote, .rcard blockquote { font-weight: 400 !important; font-size: 1.12rem !important; line-height: 1.5 !important; }
+.stmt-text { font-size: clamp(1.6rem, 3.6vw, 3rem) !important; color: inherit !important; max-width: 24em; }
+.hero-slash, .wedge, .slant-photo::before, .slant-photo::after { display: none !important; }
+.slant-photo, .slant-photo img { clip-path: none !important; border-radius: 16px; }
+.jump li:not(:last-child)::after { content: "" !important; padding: 0 10px !important; }
+
+/* Buttons: one primary, one quiet secondary, 8px radius */
+.btn { border-radius: 10px !important; min-height: 48px; clip-path: none !important; transform: none !important; transition: background-color .16s var(--ease), color .16s var(--ease), border-color .16s var(--ease) !important; }
+.btn::before, .btn::after { display: none !important; }
+.btn-red { background: #91180D !important; color: #fff !important; }
+.btn-red:hover { background: #7a140b !important; }
+.btn-line { background: transparent !important; border: 1px solid currentColor !important; }
+.btn:active { transform: scale(.98) !important; }
+
+/* Cards: hairline + soft neutral shadow, no hover lift */
+.roster-light a, .roster-link, .rcard, .fact, .price, .area-box { border-radius: 16px !important; box-shadow: 0 1px 2px rgba(0,0,0,.05) !important; border: 1px solid var(--hair) !important; transform: none !important; }
+.roster-light a:hover, .roster-link:hover { box-shadow: 0 8px 24px rgba(0,0,0,.06) !important; }
+.roster-tag { text-transform: none !important; letter-spacing: 0 !important; font-weight: 500 !important; background: transparent !important; color: var(--ink-3) !important; padding: 0 !important; font-size: .85rem !important; }
+.price { background: #1f1b16 !important; }
+.rcard { background: #fff !important; color: #1f1b16 !important; }
+.on-sand .stars, .rcard .stars { color: #91180D !important; }
+
+/* Signature: the live seasonal status line */
+.now-line { display: inline-flex; align-items: center; gap: 10px; margin: 20px 0 0; font-size: .95rem; color: rgba(255,255,255,.86); }
+.now-line .dot { width: 8px; height: 8px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 0 rgba(229,72,77,.5); }
+@media (prefers-reduced-motion: no-preference) { .now-line .dot { animation: nowp 2.4s var(--ease) infinite; } }
+@keyframes nowp { 0% { box-shadow: 0 0 0 0 rgba(229,72,77,.45); } 70%,100% { box-shadow: 0 0 0 8px rgba(229,72,77,0); } }
+
+/* Motion: nothing loops or lifts except the live dot */
+.ticker, .marquee { animation: none !important; }
+* { scroll-behavior: auto; }
+.price-fig::after { display: none !important; }
+.price-fig { color: #fff !important; }
+@media (max-width: 700px) {
+  .price { grid-template-columns: 1fr !important; }
+  .hero h1, .hero .hero-title { margin-bottom: 16px !important; font-size: 3rem !important; }
+  .cta-number { font-size: 15vw !important; letter-spacing: -.03em !important; }
+}
