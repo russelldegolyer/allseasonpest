@@ -40,6 +40,26 @@
     });
   }
 
+
+  // Swipe carousels: arrow buttons on computers, native swiping on phones
+  document.querySelectorAll("[data-carousel]").forEach(function (car) {
+    var track = car.querySelector(".car-track");
+    var btns = car.querySelectorAll(".car-btn");
+    function step() { var s = track.querySelector(".slide"); return s ? s.getBoundingClientRect().width + 14 : 300; }
+    function update() {
+      var max = track.scrollWidth - track.clientWidth - 2;
+      btns.forEach(function (b) {
+        b.disabled = b.dataset.dir === "-1" ? track.scrollLeft <= 2 : track.scrollLeft >= max;
+      });
+    }
+    btns.forEach(function (b) {
+      b.addEventListener("click", function () { track.scrollBy({ left: step() * Number(b.dataset.dir), behavior: "smooth" }); });
+    });
+    track.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+  });
+
   // Footer year
   document.querySelectorAll("[data-year]").forEach(function (el) { el.textContent = new Date().getFullYear(); });
 
