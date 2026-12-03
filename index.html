@@ -19,8 +19,8 @@
   <link rel="icon" type="image/png" href="/img/icon-192.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" as="image" imagesrcset="/img/photos/spray-480.webp 480w, /img/photos/spray-700.webp 700w, /img/photos/spray-900.webp 900w, /img/photos/spray-1100.webp 1100w" imagesizes="(max-width: 899px) 100vw, 52vw" fetchpriority="high">
-  <link rel="stylesheet" href="/css/site.css?v=20261203f">
+  <link rel="preload" as="image" type="image/avif" imagesrcset="/img/photos/spray-480.avif 480w, /img/photos/spray-700.avif 700w, /img/photos/spray-900.avif 900w, /img/photos/spray-1100.avif 1100w" imagesizes="(max-width: 899px) 100vw, 52vw" fetchpriority="high">
+  <link rel="stylesheet" href="/css/site.css?v=20261203g">
   <script>document.documentElement.classList.add("js")</script>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "LocalBusiness", "@id": "https://www.allseasonpestllc.com/#business", "name": "All Season Pest Control", "url": "https://www.allseasonpestllc.com/", "image": "https://www.allseasonpestllc.com/img/og.jpg", "logo": "https://www.allseasonpestllc.com/img/icon-512.png", "telephone": "+18709197114", "email": "gmail@allseasonpestllc.com", "priceRange": "$60-$200", "address": {"@type": "PostalAddress", "addressLocality": "Jonesboro", "addressRegion": "AR", "addressCountry": "US"}, "areaServed": [{"@type": "City", "name": "Jonesboro, AR"}, {"@type": "City", "name": "Lake City, AR"}, {"@type": "AdministrativeArea", "name": "Craighead County, AR"}], "sameAs": ["https://share.google/6zaQ4N0pLayfZ2dnY"], "description": "Mobile pest control for homes in Jonesboro, Lake City and the surrounding area of Northeast Arkansas.", "hasOfferCatalog": {"@type": "OfferCatalog", "name": "Pest control services", "itemListElement": [{"@type": "Offer", "itemOffered": {"@type": "Service", "name": "General pest control"}}, {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "Spider control"}}, {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "Rodent control"}}, {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "Wasp and mud dauber control"}}, {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "Tick and flea yard treatment"}}, {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "German roach control"}}]}}</script>
 </head>
@@ -29,7 +29,7 @@
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="/" aria-label="All Season Pest Control, home">
-        <img src="/img/logo-600.webp" alt="All Season Pest Control" width="600" height="257">
+        <img src="/img/logo-240.webp" srcset="/img/logo-240.webp 240w, /img/logo-400.webp 400w" sizes="84px" alt="All Season Pest Control" width="600" height="257">
       </a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><svg class="i-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 7h16M3 12h16M5 17h16"/></svg><svg class="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <nav class="nav" id="site-nav" aria-label="Main">
@@ -46,7 +46,10 @@
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-media">
-        <img src="/img/photos/spray-1100.webp" srcset="/img/photos/spray-480.webp 480w, /img/photos/spray-700.webp 700w, /img/photos/spray-900.webp 900w, /img/photos/spray-1100.webp 1100w" sizes="(max-width: 899px) 100vw, 52vw" alt="All Season technician spraying along the brick foundation of a home" width="1100" height="1344" fetchpriority="high">
+        <picture>
+          <source type="image/avif" srcset="/img/photos/spray-480.avif 480w, /img/photos/spray-700.avif 700w, /img/photos/spray-900.avif 900w, /img/photos/spray-1100.avif 1100w" sizes="(max-width: 899px) 100vw, 52vw">
+          <img src="/img/photos/spray-1100.webp" srcset="/img/photos/spray-480.webp 480w, /img/photos/spray-700.webp 700w, /img/photos/spray-900.webp 900w, /img/photos/spray-1100.webp 1100w" sizes="(max-width: 899px) 100vw, 52vw" alt="All Season technician spraying along the brick foundation of a home" width="1100" height="1344" fetchpriority="high">
+        </picture>
       </div>
       <div class="hero-body">
         <p class="pill">Licensed in Arkansas</p>
@@ -168,27 +171,27 @@
         <div class="carousel car-photos" data-carousel>
           <div class="car-track" id="field-track" tabindex="0" aria-label="Photos from our jobs">
             <figure class="slide shot">
-              <img src="/img/photos/spider-eggsac-720.webp" srcset="/img/photos/spider-eggsac-420.webp 420w, /img/photos/spider-eggsac-720.webp 720w" sizes="(max-width: 700px) 78vw, 380px" alt="Wolf spider carrying an egg sac across a floor" width="720" height="720" loading="lazy" decoding="async">
+              <img src="/img/photos/spider-eggsac-720.webp" srcset="/img/photos/spider-eggsac-420.webp 420w, /img/photos/spider-eggsac-720.webp 720w" sizes="(max-width: 700px) 78vw, 380px" alt="Wolf spider carrying an egg sac across a floor" width="720" height="720" loading="lazy" decoding="async" fetchpriority="low">
               <figcaption><strong>Wolf spider with egg sac</strong><span>Found inside on the floor</span></figcaption>
             </figure>
             <figure class="slide shot">
-              <img src="/img/photos/spider-patio-720.webp" srcset="/img/photos/spider-patio-420.webp 420w, /img/photos/spider-patio-720.webp 720w" sizes="(max-width: 700px) 78vw, 380px" alt="Wolf spider on a concrete patio" width="720" height="720" loading="lazy" decoding="async">
+              <img src="/img/photos/spider-patio-720.webp" srcset="/img/photos/spider-patio-420.webp 420w, /img/photos/spider-patio-720.webp 720w" sizes="(max-width: 700px) 78vw, 380px" alt="Wolf spider on a concrete patio" width="720" height="720" loading="lazy" decoding="async" fetchpriority="low">
               <figcaption><strong>Patio hunter</strong><span>Out in the sun on concrete</span></figcaption>
             </figure>
             <figure class="slide shot">
-              <img src="/img/photos/spider-brick-720.webp" srcset="/img/photos/spider-brick-420.webp 420w, /img/photos/spider-brick-720.webp 720w" sizes="(max-width: 700px) 78vw, 380px" alt="Spider tucked into the corner of a brick wall" width="720" height="720" loading="lazy" decoding="async">
+              <img src="/img/photos/spider-brick-720.webp" srcset="/img/photos/spider-brick-420.webp 420w, /img/photos/spider-brick-720.webp 720w" sizes="(max-width: 700px) 78vw, 380px" alt="Spider tucked into the corner of a brick wall" width="720" height="720" loading="lazy" decoding="async" fetchpriority="low">
               <figcaption><strong>Corner dweller</strong><span>Tucked into the brick</span></figcaption>
             </figure>
             <figure class="slide shot">
-              <img src="/img/photos/spider-banded-720.webp" srcset="/img/photos/spider-banded-420.webp 420w, /img/photos/spider-banded-720.webp 720w" sizes="(max-width: 700px) 78vw, 380px" alt="Spider with banded legs on light brick" width="720" height="720" loading="lazy" decoding="async">
+              <img src="/img/photos/spider-banded-720.webp" srcset="/img/photos/spider-banded-420.webp 420w, /img/photos/spider-banded-720.webp 720w" sizes="(max-width: 700px) 78vw, 380px" alt="Spider with banded legs on light brick" width="720" height="720" loading="lazy" decoding="async" fetchpriority="low">
               <figcaption><strong>Banded legs</strong><span>Resting on light brick</span></figcaption>
             </figure>
             <figure class="slide shot">
-              <img src="/img/photos/spider-night-720.webp" srcset="/img/photos/spider-night-420.webp 420w, /img/photos/spider-night-720.webp 720w" sizes="(max-width: 700px) 78vw, 380px" alt="Wolf spider on a sidewalk at night" width="720" height="720" loading="lazy" decoding="async">
+              <img src="/img/photos/spider-night-720.webp" srcset="/img/photos/spider-night-420.webp 420w, /img/photos/spider-night-720.webp 720w" sizes="(max-width: 700px) 78vw, 380px" alt="Wolf spider on a sidewalk at night" width="720" height="720" loading="lazy" decoding="async" fetchpriority="low">
               <figcaption><strong>Night crawler</strong><span>On the sidewalk after dark</span></figcaption>
             </figure>
             <figure class="slide shot">
-              <img src="/img/photos/spider-jar-720.webp" srcset="/img/photos/spider-jar-420.webp 420w, /img/photos/spider-jar-720.webp 720w" sizes="(max-width: 700px) 78vw, 380px" alt="Brown recluse caught on the inside of a jar lid" width="720" height="720" loading="lazy" decoding="async">
+              <img src="/img/photos/spider-jar-720.webp" srcset="/img/photos/spider-jar-420.webp 420w, /img/photos/spider-jar-720.webp 720w" sizes="(max-width: 700px) 78vw, 380px" alt="Brown recluse caught on the inside of a jar lid" width="720" height="720" loading="lazy" decoding="async" fetchpriority="low">
               <figcaption><strong>Brown recluse</strong><span>Caught in a jar</span></figcaption>
             </figure>
           </div>
@@ -269,7 +272,7 @@
     <div class="wrap">
       <div class="ft-grid">
         <div class="ft-brand-col">
-          <a class="ft-brand" href="/" aria-label="All Season Pest Control, home"><img src="/img/logo-600.webp" alt="All Season Pest Control" width="600" height="257" loading="lazy"></a>
+          <a class="ft-brand" href="/" aria-label="All Season Pest Control, home"><img src="/img/logo-400.webp" srcset="/img/logo-240.webp 240w, /img/logo-400.webp 400w, /img/logo-600.webp 600w" sizes="170px" alt="All Season Pest Control" width="600" height="257" loading="lazy"></a>
           <p class="ft-tag">Mobile pest control for homes in Jonesboro, Lake City and the surrounding area.</p>
         </div>
         <nav class="ft-col" aria-label="Services">
