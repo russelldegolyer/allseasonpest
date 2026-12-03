@@ -631,3 +631,44 @@ html { background: #000; }
 
 /* phones: the bottom bar already has Text and Email, so the hero skips its own buttons */
 @media (max-width: 700px) { .hero .hero-btns { display: none; } .hero-rating { margin-top: 4px; } }
+
+/* =========== white service sections: premium pass =========== */
+.roster-light { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; border: 0; }
+.roster-light li { border: 0; }
+.roster-light li:first-child { grid-column: 1 / -1; }
+.roster-light .roster-link {
+  margin: 0; height: 100%; padding: clamp(26px, 3vw, 40px);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name go" "desc desc" "tag tag"; gap: 14px 20px; align-items: start;
+  background: #fff; border: 1px solid #E6E3DF; box-shadow: 0 1px 0 rgba(0,0,0,.03), 0 18px 40px -28px rgba(0,0,0,.25);
+  transition: transform .35s var(--ease), box-shadow .35s var(--ease), border-color .35s ease, background-color .2s ease;
+}
+.roster-light .roster-name { grid-area: name; font-size: clamp(2rem, 3.4vw, 3rem); transform: none !important; }
+.roster-light li:first-child .roster-name { font-size: clamp(2.4rem, 4.6vw, 4rem); }
+.roster-light .roster-desc { grid-area: desc; font-size: 1.05rem; max-width: 34em; }
+.roster-light .roster-tag { grid-area: tag; justify-self: start; font-size: .85rem; font-weight: 700; color: var(--red); background: #F8ECEA; padding: 4px 12px; border-radius: 999px; }
+.roster-go { grid-area: go; width: 46px; height: 46px; border-radius: 50%; border: 1.5px solid #D9D5D0; display: grid; place-items: center; color: #141414; transition: background-color .3s ease, color .3s ease, border-color .3s ease, transform .35s var(--ease); }
+.roster-go svg { width: 20px; height: 20px; }
+.roster-light .roster-link:hover, .roster-light .roster-link:focus-visible { background: #fff; color: #141414; transform: translateY(-4px); border-color: #CFCAC4; box-shadow: 0 1px 0 rgba(0,0,0,.03), 0 30px 60px -30px rgba(0,0,0,.35); }
+.roster-light .roster-link:hover .roster-desc { color: var(--graphite); }
+.roster-light .roster-link:hover .roster-tag { color: var(--red); }
+.roster-light .roster-link:hover .roster-go { background: var(--red); border-color: var(--red); color: #fff; transform: translateX(3px); }
+@media (max-width: 700px) {
+  .roster-light { grid-template-columns: 1fr; gap: 12px; }
+  .roster-light .roster-link { padding: 24px 22px; }
+  .roster-light .roster-name { font-size: 2.1rem; }
+  .roster-light li:first-child .roster-name { font-size: 2.4rem; }
+}
+.price { margin-top: 16px; padding: clamp(28px, 4vw, 44px); background: #0E0E0E; color: #fff; border: 0; grid-template-columns: auto minmax(0, 32em); gap: 10px 48px; }
+.price-fig { color: #fff; position: relative; padding-bottom: 14px; }
+.price-fig::after { content: ""; position: absolute; left: 0; bottom: 0; width: 70%; height: 8px; background: var(--red); clip-path: polygon(0 58%, 100% 0, 91% 100%, 0 100%); }
+.price p:last-child { color: #CFCAC4; font-size: 1.05rem; }
+.on-white .roster-note { margin-top: 22px; font-size: .95rem; }
+
+/* services page */
+.svc { gap: 28px 72px; }
+.svc-intro { font-size: clamp(1.15rem, 1.6vw, 1.3rem); color: #1c1c1c; }
+.facts { gap: 12px; }
+.fact { background: #F7F6F4; border: 1px solid #EEEBE7; border-top: 1px solid #EEEBE7; padding: 22px 24px; }
+.fact dt { font-family: var(--f-display); font-style: italic; font-weight: 800; font-stretch: 86%; text-transform: uppercase; font-size: 1.15rem; margin-bottom: 8px; }
+.svc-tag { border-radius: 999px; clip-path: none; background: #F8ECEA; color: var(--red); padding: 5px 14px; font-size: .88rem; }
+.on-white .seasons-x {}
