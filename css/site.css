@@ -602,3 +602,29 @@ html { background: #000; }
 
 /* service area band without the town chips */
 .area-box p { margin-bottom: 24px; }
+
+/* captions, pricing */
+.car-photos figcaption strong { display: block; font-family: var(--f-display); font-style: italic; font-weight: 800; font-stretch: 86%; text-transform: uppercase; font-size: 1.2rem; line-height: 1.1; }
+.car-photos figcaption span { display: block; margin-top: 2px; }
+.price { display: grid; grid-template-columns: auto minmax(0, 30em); gap: 8px 32px; align-items: center; margin-top: clamp(28px, 4vw, 44px); padding: 22px 0; border-bottom: 1px solid var(--rule-light); }
+.price-fig { margin: 0; font-size: clamp(2.6rem, 6vw, 4.4rem); color: var(--red); }
+.price p:last-child { margin: 0; color: var(--graphite); }
+@media (max-width: 700px) { .price { grid-template-columns: 1fr; } }
+
+/* inner page heroes on phones match the homepage: photo fills, words at the bottom */
+@media (max-width: 899px) {
+  .page-hero.has-photo { display: block; }
+  .page-hero.has-photo .hero-media, .js .page-hero.has-photo .hero-media, .is-ready .page-hero.has-photo .hero-media { position: absolute; inset: 0; width: 100%; height: auto; clip-path: none; transform: none; }
+  .page-hero.has-photo .hero-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.1) 0%, rgba(0,0,0,.2) 35%, rgba(0,0,0,.85) 70%, #000 100%); }
+  .page-hero.has-photo .wrap, .page-hero.full-photo .wrap { min-height: 72svh; display: flex; flex-direction: column; justify-content: flex-end; padding-top: 30vh; padding-bottom: 36px; }
+  .page-hero .h1 { font-size: clamp(3rem, 14vw, 4.4rem); margin-bottom: 16px; }
+}
+/* calmer type on phones everywhere */
+@media (max-width: 700px) {
+  .band { padding-top: 64px; padding-bottom: 64px; }
+  .svc-name { font-size: 2.6rem; }
+  .not-list li { font-size: 1.9rem; }
+  .person .name { font-size: 3.6rem; }
+  .contact-block .v { font-size: 2.6rem; }
+  .contact-mail .v { font-size: 1.5rem; }
+}
