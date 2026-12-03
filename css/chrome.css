@@ -551,3 +551,80 @@ body { color: var(--ink-2); font-family: var(--f-text); font-size: 17px; letter-
   .season-months { display: none !important; }
   .season-seg { min-height: 48px; place-items: center; text-align: center; padding: 10px 6px !important; }
 }
+
+/* =====================================================================
+   bottom of every page: call card + footer, rebuilt for the theme
+   ===================================================================== */
+
+/* call card: number always fits, layout matches the other cards */
+.cta { overflow: hidden; }
+.cta .wrap { display: grid; gap: 0; }
+.cta-number {
+  display: block; width: fit-content; max-width: 100%; white-space: nowrap;
+  font-size: clamp(2.6rem, 10.5vw, 9rem) !important; line-height: 1 !important; margin: 4px 0 0;
+}
+@media (max-width: 700px) {
+  .cta .wrap { padding-left: 22px; padding-right: 22px; }
+  .cta-number { font-size: min(12.2vw, 3.4rem) !important; letter-spacing: -.045em !important; }
+  .cta-kicker { font-size: .72rem !important; }
+}
+
+/* footer: one framed panel with link cards, like the reference menus */
+.site-footer { border-top: 0 !important; margin-top: 14px !important; padding: 0 0 28px !important; background: transparent !important; }
+.site-footer > .wrap { padding-left: 12px; padding-right: 12px; max-width: none; }
+@media (min-width: 1240px) { .site-footer > .wrap { padding-left: 12px; padding-right: 12px; } }
+.ft-frame {
+  border-radius: var(--r-xl); padding: 10px; background: #0b0b0c; border: 1px solid var(--line); box-shadow: var(--sheen);
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr); gap: 10px;
+}
+.ft-top {
+  border-radius: 26px; padding: clamp(24px, 3vw, 36px); background: var(--card); border: 1px solid var(--line); box-shadow: var(--sheen);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 16px;
+}
+.ft-brand { display: block; }
+.ft-brand img { width: 190px; height: auto; }
+.ft-tag { margin: 0; color: var(--ink-2); font-size: 1rem; max-width: 26em; }
+.ft-pill {
+  margin-top: auto; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+  font-size: .88rem; color: #d4d4d8; border: 1px solid var(--line-2); background: rgba(255,255,255,.03);
+}
+.ft-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #d23a2b; box-shadow: 0 0 0 3px rgba(210,58,43,.2); }
+.ft-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ft-card { border-radius: 26px; padding: 22px 22px 14px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--sheen); }
+.ft-card h2 {
+  font-family: var(--f-mono) !important; font-style: normal !important; font-weight: 400 !important; font-size: .74rem !important;
+  letter-spacing: .14em !important; text-transform: uppercase !important; color: var(--ink-3) !important;
+  background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; width: auto !important;
+  margin: 0 0 8px !important; padding: 0 !important;
+}
+.ft-card ul { list-style: none; margin: 0; padding: 0; }
+.ft-card li + li { border-top: 1px solid var(--line); }
+.ft-card a {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px;
+  color: #e4e4e7; text-decoration: none; font-size: .98rem; transition: color .15s ease;
+}
+.ft-card a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft-card a svg { flex: none; width: 16px; height: 16px; color: #6e6e73; transition: transform .2s var(--ease), color .15s ease; }
+.ft-card a:hover { color: #fff; }
+.ft-card a:hover svg { color: #fff; transform: translateX(2px); }
+.footer-bottom {
+  margin-top: 0 !important; padding: 18px 14px 0 !important; border-top: 0 !important;
+  display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 20px; font-size: .85rem !important; color: var(--ink-3) !important;
+}
+@media (max-width: 1000px) {
+  .ft-frame { grid-template-columns: 1fr; }
+  .ft-cols { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 700px) {
+  .site-footer > .wrap { padding-left: 10px; padding-right: 10px; }
+  .ft-frame { padding: 8px; gap: 8px; border-radius: 30px; }
+  .ft-top, .ft-card { border-radius: 23px; }
+  .ft-top { padding: 22px; gap: 14px; }
+  .ft-brand img { width: 160px; }
+  .ft-cols { grid-template-columns: 1fr; gap: 8px; }
+  .ft-card { padding: 18px 20px 8px; }
+  .ft-card a { min-height: 50px; font-size: 1.02rem; }
+  .ft-book { display: none; }            /* phones already have the floating Text/Email pill */
+  .footer-bottom { flex-direction: column; align-items: center; text-align: center; padding-top: 18px !important; }
+}
+@media (max-width: 700px) { .cta.band { padding-top: 40px !important; padding-bottom: 40px !important; } }
