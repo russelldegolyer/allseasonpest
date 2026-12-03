@@ -417,6 +417,14 @@ picture:not([class]) { display: contents; }
   .closing-body { min-height: 0; margin-top: -64px; padding: 0 22px 36px; }
   .closing-card.plain .closing-body { margin-top: 0; padding-top: 36px; }
   .closing-number { font-size: min(12.2vw, 3.4rem); }
+  /* the label and number sit up over the houses; the truck stays in clear view below them */
+  .closing-card:has(.closing-bg) { container-type: inline-size; }
+  .closing-card:has(.closing-bg) .closing-bg::after { background: linear-gradient(180deg, rgba(10, 10, 11, .05) 0%, rgba(10, 10, 11, .55) 30%, rgba(10, 10, 11, .78) 44%, rgba(10, 10, 11, .55) 58%, rgba(10, 10, 11, .12) 70%, rgba(10, 10, 11, .35) 86%, #0b0b0c 100%); }
+  .closing-card:has(.closing-bg) .closing-head { position: absolute; z-index: 2; left: 22px; right: 22px; top: calc(33cqw - 44px); }
+  .closing-card:has(.closing-bg) .closing-body { position: static; margin-top: 0; padding-top: 10px; }
+  .closing-card:has(.closing-bg) .closing-text { margin-top: 0; }
+  .closing-number { text-shadow: 0 2px 18px rgba(0, 0, 0, .5); }
+  .closing-card:has(.closing-bg) .closing-head .label { color: #e4e4e7; text-shadow: 0 1px 10px rgba(0, 0, 0, .7); }
 }
 @media (max-width: 700px) { .closing-btns { display: none; } }
 
