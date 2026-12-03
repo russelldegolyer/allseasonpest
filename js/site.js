@@ -46,8 +46,16 @@
     var track = car.querySelector(".car-track");
     var btns = car.querySelectorAll(".car-btn");
     function step() { var s = track.querySelector(".slide"); return s ? s.getBoundingClientRect().width + 14 : 300; }
+    var bar = document.createElement("div");
+    bar.className = "car-progress"; bar.setAttribute("aria-hidden", "true");
+    bar.innerHTML = "<span></span>";
+    car.appendChild(bar);
+    var fill = bar.firstChild;
     function update() {
       var max = track.scrollWidth - track.clientWidth - 2;
+      var vis = track.clientWidth / track.scrollWidth;
+      fill.style.width = Math.max(vis * 100, 12) + "%";
+      fill.style.transform = "translateX(" + (max > 0 ? (track.scrollLeft / max) * ((1 / Math.max(vis, .12)) - 1) * 100 : 0) + "%)";
       btns.forEach(function (b) {
         b.disabled = b.dataset.dir === "-1" ? track.scrollLeft <= 2 : track.scrollLeft >= max;
       });

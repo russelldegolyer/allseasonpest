@@ -517,3 +517,37 @@ body { color: var(--ink-2); font-family: var(--f-text); font-size: 17px; letter-
 .season-seg:hover { background: rgba(255,255,255,.03) !important; }
 .season-seg[aria-selected="true"] { background: linear-gradient(180deg, #2a2a2d, #18181a) !important; border-color: var(--line-2) !important; }
 @media (max-width: 700px) { .year { padding: 5px; gap: 4px !important; border-radius: 22px; } }
+
+/* ===== final polish ===== */
+/* easier-to-read secondary text (passes contrast on the dark background) */
+:root { --ink-2: #a8a8ad; --ink-3: #85858b; }
+
+/* phone: the floating pill is the one place to text or email, so the area card drops its button */
+@media (max-width: 700px) { .area-box .btn, .area-box .btn-row { display: none !important; } .area-box p { margin-bottom: 0 !important; } }
+
+/* swipe progress line under the photo and review carousels */
+.car-progress { position: relative; height: 2px; margin-top: 22px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; max-width: 260px; }
+.car-progress span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: linear-gradient(90deg, #8e8e93, #fff); transition: transform .12s linear; }
+@media (min-width: 701px) { .car-progress { display: none; } }
+
+/* press feedback on phones */
+.roster-light .roster-link:active, .rcard:active, .contact-block:active { transform: scale(.985) !important; transition: transform .12s ease !important; }
+.mobile-bar a:active { transform: scale(.96); transition: transform .1s ease; }
+
+/* numbers line up neatly */
+.cta-number, .price-fig, .contact-block .v, .season-months, .hero-rating { font-variant-numeric: tabular-nums; }
+
+/* season tabs on phones: months show on the selected tab only, larger and readable */
+@media (max-width: 700px) {
+  .season-seg:not([aria-selected="true"]) .season-months { display: none !important; }
+  .season-seg { align-content: center; min-height: 56px; }
+  .season-seg[aria-selected="true"] .season-months { font-size: .68rem !important; }
+}
+
+/* footer: a little calmer */
+.footer-grid .brand img { width: 170px !important; opacity: .95; }
+.footer-grid ul { gap: 10px !important; }
+@media (max-width: 700px) {
+  .season-months { display: none !important; }
+  .season-seg { min-height: 48px; place-items: center; text-align: center; padding: 10px 6px !important; }
+}
