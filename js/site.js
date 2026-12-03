@@ -13,6 +13,9 @@
     ready();
   }
 
+  // iPhone Safari only shows the pressed state on buttons when the page listens for touches
+  document.addEventListener("touchstart", function () {}, { passive: true });
+
   // Header gets more compact once the page is scrolled
   var header = document.querySelector(".site-header");
   if (header) {
@@ -93,7 +96,25 @@
   var tabs = Array.prototype.slice.call(document.querySelectorAll(".season-seg"));
   if (!tabs.length) return;
 
-  function show(key, focus) {
+  // A highlight that glides to the selected season
+  var sw = tabs[0].parentNode;
+  var thumb = document.createElement("span");
+  thumb.className = "switch-thumb no-anim"; thumb.setAttribute("aria-hidden", "true");
+  sw.insertBefore(thumb, sw.firstChild);
+  sw.classList.add("has-thumb");
+  function place(instant) {
+    var on = sw.querySelector('[aria-selected="true"]');
+    if (!on) return;
+    if (instant) thumb.classList.add("no-anim");
+    thumb.style.width = on.offsetWidth + "px";
+    thumb.style.height = on.offsetHeight + "px";
+    thumb.style.transform = "translate(" + on.offsetLeft + "px," + on.offsetTop + "px)";
+    if (instant) { thumb.offsetWidth; thumb.classList.remove("no-anim"); }
+  }
+  window.addEventListener("resize", function () { place(true); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { place(true); });
+
+  function show(key, focus, instant) {
     tabs.forEach(function (t) {
       var on = t.dataset.season === key;
       t.setAttribute("aria-selected", on ? "true" : "false");
@@ -101,6 +122,7 @@
       document.getElementById("season-" + t.dataset.season).hidden = !on;
       if (on && focus) t.focus();
     });
+    place(instant);
   }
 
   var month = new Date().getMonth(); // 0 = January
@@ -127,5 +149,5 @@
       }
     });
   });
-  show(current);
+  show(current, false, true);
 })();
