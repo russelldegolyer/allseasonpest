@@ -228,30 +228,39 @@ picture:not([class]) { display: contents; }
 .hero-rating { margin-top: 26px; font-size: .95rem; }
 .hero-rating a { display: inline-flex; align-items: center; gap: 10px; color: #fff; font-weight: 500; text-decoration: none; }
 .hero-rating a:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* phones and tablets: the headline sits up on the wall (top right), the photo of the technician
+   stays clear in the middle, and the description and rating sit at the bottom over the grass */
 @media (max-width: 899px) {
   .hero-media { left: 0; width: 100%; }
   .hero-media img { object-position: 42% 22%; }
-  .hero-media::after { background: linear-gradient(180deg, rgba(10, 10, 11, 0) 0%, rgba(10, 10, 11, 0) 30%, rgba(10, 10, 11, .72) 58%, rgba(10, 10, 11, .97) 80%, #0a0a0b 100%); }
-  .hero-body { min-height: calc(100svh - 76px - env(safe-area-inset-top) - 20px); justify-content: flex-end; padding: 96px 20px 40px; }
+  .hero-media::before {
+    content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: radial-gradient(100% 50% at 100% 0%, rgba(10, 10, 11, .82) 0%, rgba(10, 10, 11, .58) 45%, rgba(10, 10, 11, 0) 100%);
+  }
+  .hero-media::after { z-index: 1; background: linear-gradient(180deg, rgba(10, 10, 11, 0) 0%, rgba(10, 10, 11, 0) 52%, rgba(10, 10, 11, .78) 70%, rgba(10, 10, 11, .97) 86%, #0a0a0b 100%); }
+  .hero-body { min-height: calc(100svh - 76px - env(safe-area-inset-top) - 20px); justify-content: flex-start; padding: 26px 20px 40px; }
   .hero-body > * { max-width: none; }
+  .hero .pill { align-self: flex-end; }
+  .hero-title { align-self: flex-end; text-align: right; margin-top: 14px; margin-bottom: auto; font-size: clamp(2.6rem, 1.4rem + 5vw, 3.4rem); }
+  .hero-title .line { filter: drop-shadow(0 2px 14px rgba(0, 0, 0, .55)); }
+  .hero-title .line > span { background: linear-gradient(180deg, #ffffff 0%, #ffffff 58%, #dcdce0 100%); -webkit-background-clip: text; background-clip: text; }
+  .hero .lead { margin-top: 28px; }
 }
 @media (max-width: 700px) {
   .hero-btns { display: none; }               /* phones use the floating Text / Email pill */
   .hero-body { padding-bottom: 92px; }        /* keep the words clear of that pill */
 }
-/* shorter phones (or Safari's bars taking more room): a slightly smaller hero so it all fits the first screen */
+/* shorter phones (or Safari's bars taking more room): a little tighter so it all fits the first screen */
 @media (max-width: 700px) and (max-height: 760px) {
-  .hero-body { padding-top: 64px; }
-  .hero-title { margin-top: 16px; font-size: 2.8rem; }
-  .hero .lead { margin-top: 16px; font-size: 1rem; }
+  .hero-title { font-size: 2.7rem; }
+  .hero .lead { margin-top: 20px; font-size: 1rem; }
   .hero-rating { margin-top: 18px; }
 }
 /* the smallest iPhones: drop the hero pill (licensing is also in the footer) so the rest fits */
 @media (max-width: 700px) and (max-height: 620px) {
-  .hero-body { padding-top: 24px; }
+  .hero-body { padding-top: 18px; }
   .hero .pill { display: none; }
-  .hero-title { margin-top: 0; font-size: 2.6rem; }
-  .hero .hero-media::after { background: linear-gradient(180deg, rgba(10, 10, 11, .1) 0%, rgba(10, 10, 11, .62) 22%, rgba(10, 10, 11, .9) 50%, #0a0a0b 78%); }
+  .hero-title { margin-top: 0; font-size: 2.45rem; }
 }
 
 /* one entrance on load: the headline lines rise out of a soft blur */
