@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261204q"
+CSS_V = "20261204r"
 JS_V = "13"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -27,7 +27,13 @@ def pic(name, alt, sizes, widths, w, h, lazy=True, cls="", extra=""):
 
 def chips_from(html):
     """Turn a plain <ul><li> list from the data into chip markup."""
-    return html.replace("<ul>", '<ul class="chips">').replace("<li>", '<li class="chip chip-sm">')
+    import re as _re
+    items = _re.findall(r"<li>(.*?)</li>", html, _re.S)
+    if not items: return html
+    keep = ("German", "<")
+    items = [items[0]] + [it if it.startswith(keep) else it[:1].lower() + it[1:] for it in items[1:]]
+    if len(items) == 1: return items[0]
+    return ", ".join(items[:-1]) + " and " + items[-1] + "."
 
 
 def head(title, desc, path, preload_hero=False):
@@ -348,7 +354,6 @@ services = f"""    <section class="page-hero has-photo deep" aria-labelledby="pa
       <div class="page-hero-body">
         <h1 class="h1" id="page-title">What we treat</h1>
         <p class="lead">What each service covers, how it’s done and what isn’t included. Services run $60 to $200, depending on your home and what we’re treating.</p>
-        <ul class="chips">{jump}</ul>
       </div>
     </section>
 
@@ -492,7 +497,7 @@ nf = """    <section class="page-hero plain" aria-labelledby="page-title">
 def spage_body(p):
     sv = SVC_BY_ID[p["svc"]]
     name, alt, widths, w, h = p["photo"]
-    others = "".join(f'<li><a class="chip" href="/{o["slug"]}">{o["nav"]}</a></li>' for o in SPAGES if o is not p and not o.get("town"))
+    others = "".join(f'<li><a href="/{o["slug"]}">{o["nav"]}</a></li>' for o in SPAGES if o is not p and not o.get("town"))
     intro = (sv["intro"] + " We serve homes in Jonesboro, Lake City, Brookland and the surrounding area. "
              "Most services run $60 to $200, depending on your home and what we’re treating.")
     art = svc_article(sv, aid="details", name="How it works", intro=intro, facts=p["sections"] or sv["facts"], link=False)
@@ -511,7 +516,7 @@ def spage_body(p):
 {art}
         <div class="others">
           <h2 class="h3">{"Services" if p.get("town") else "Other services"}</h2>
-          <ul class="chips">{others}<li><a class="chip" href="/services">All services</a></li></ul>
+          <ul class="link-list">{others}<li><a href="/services">All services</a></li></ul>
         </div>
       </div>
     </section>
