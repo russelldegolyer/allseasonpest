@@ -2377,3 +2377,22 @@ body {
   .locs-t { font-size: .84rem; gap: 6px; }
   .locs-v { width: auto; }
 }
+
+/* ---------- service pages: no photo, a big heavy italic headline on a deep red-black field ---------- */
+@font-face { font-family: "Barlow"; src: url("/fonts/barlow-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+.type-hero {
+  isolation: isolate; border: 1px solid rgba(255, 255, 255, .12); box-shadow: var(--sheen);
+  background:
+    var(--streak),
+    radial-gradient(80% 90% at 100% 0%, rgba(145, 24, 13, .34), rgba(145, 24, 13, 0) 65%),
+    radial-gradient(60% 70% at 0% 100%, rgba(145, 24, 13, .12), rgba(145, 24, 13, 0) 70%),
+    linear-gradient(160deg, #1d1a1a 0%, #141313 60%, #121212 100%);
+}
+.type-hero::after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit; background-image: var(--grain); opacity: .14; mix-blend-mode: overlay; }
+.type-hero .page-hero-body { padding-top: clamp(56px, 8vw, 110px); padding-bottom: clamp(44px, 6vw, 84px); }
+.type-hero .h1 {
+  font-family: "Barlow", var(--f); font-weight: 700; font-style: italic; text-transform: uppercase;
+  font-size: clamp(3rem, 1.4rem + 7vw, 6.6rem); line-height: .92; letter-spacing: -.025em; max-width: 11ch;
+  transform: skewX(-3deg); transform-origin: left bottom;
+}
+.type-hero .lead { margin-top: 26px; max-width: 34em; }

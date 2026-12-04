@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261205h"
+CSS_V = "20261205i"
 JS_V = "14"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -536,11 +536,16 @@ def spage_body(p):
     intro = (sv["intro"] + " We serve homes in Jonesboro, Lake City, Brookland, Paragould, Bono and the surrounding area. "
              "Most services run $60 to $200, depending on your home and what we’re treating.")
     art = svc_article(sv, aid="details", name="How it works", intro=intro, facts=p["sections"] or sv["facts"], link=False)
-    return f"""    <section class="page-hero has-photo" aria-labelledby="page-title">
+    if not p.get("town"):
+        head = f"""    <section class="page-hero type-hero" aria-labelledby="page-title">
+      <div class="page-hero-body">"""
+    else:
+        head = f"""    <section class="page-hero has-photo" aria-labelledby="page-title">
       <div class="hero-media">
         {pic(name, alt, "(max-width: 899px) 100vw, 48vw", widths, w, h, lazy=False)}
       </div>
-      <div class="page-hero-body">
+      <div class="page-hero-body">"""
+    return head + f"""
         <h1 class="h1" id="page-title">{p['h1']}</h1>
         <p class="lead">{p['lead']}</p>
       </div>
