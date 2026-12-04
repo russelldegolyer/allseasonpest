@@ -642,12 +642,6 @@ picture:not([class]) { display: contents; }
 }
 @media (max-width: 700px) { .mobile-bar { background: var(--streak), rgba(37, 37, 39, .78); } }
 
-/* ---------- small tag above a few section titles ---------- */
-.tag {
-  justify-self: start; width: fit-content; padding: 5px 12px; border-radius: 999px; font-size: .8rem; color: #b4b4ba;
-  background: rgba(255, 255, 255, .03); border: 1px solid var(--line-2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
-}
-
 /* ---------- phone menu: the page behind it blurs and dims ---------- */
 @media (max-width: 899px) {
   .site-header::after {
@@ -699,7 +693,7 @@ picture:not([class]) { display: contents; }
 
 /* ---------- about: a text-led page ---------- */
 .about-hero .page-hero-body { display: grid; gap: 0; justify-items: start; padding-top: clamp(48px, 7vw, 110px); }
-.about-hero .h1 { margin-top: 20px; font-size: clamp(3rem, 1.6rem + 6.4vw, 6.25rem); line-height: 1; letter-spacing: -.05em; max-width: 11em; }
+.about-hero .h1 { font-size: clamp(3rem, 1.6rem + 6.4vw, 6.25rem); line-height: 1; letter-spacing: -.05em; max-width: 11em; }
 .about-hero .lead { margin-top: 24px; max-width: 34em; }
 .how { display: grid; gap: clamp(24px, 3vw, 40px); }
 .statement {
@@ -803,7 +797,5 @@ body { background: radial-gradient(120% 520px at 50% -160px, rgba(255, 255, 255,
 .chips-even { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 760px; }
 .chips-even .chip { justify-content: center; padding: 11px 12px; text-align: center; }
 @media (min-width: 700px) { .chips-even { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-/* a little more air between a section tag and its heading */
-.section-head .tag { margin-bottom: 6px; }
 /* the last service on the Services page doesn't add its own gap on top of the section's */
 .svc:last-child { padding-bottom: 0; }

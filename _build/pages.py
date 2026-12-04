@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261204l"
+CSS_V = "20261204m"
 JS_V = "12"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -266,7 +266,6 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
     <section class="section" id="seasons" aria-labelledby="seasons-title">
       <div class="wrap">
         <div class="section-head">
-          <p class="tag">By season</p>
           <h2 class="h2" id="seasons-title">What’s out right now</h2>
         </div>
         <div class="switch" role="tablist" aria-label="Seasons">
@@ -295,7 +294,6 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
     <section class="section" aria-labelledby="field-title">
       <div class="wrap">
         <div class="section-head">
-          <p class="tag">From the field</p>
           <h2 class="h2" id="field-title">Found on the job</h2>
           <p class="lead">Every photo was taken on one of our jobs. Not sure what you’ve got? Text us a picture.</p>
         </div>
@@ -360,7 +358,6 @@ services = f"""    <section class="page-hero has-photo deep" aria-labelledby="pa
     <section class="section" aria-labelledby="not-title">
       <div class="wrap">
         <div class="section-head">
-          <p class="tag">Good to know</p>
           <h2 class="h2" id="not-title">What we don’t do</h2>
           <p class="lead">So you’re not left waiting on the wrong company, these are outside what we offer.</p>
         </div>
@@ -372,7 +369,6 @@ services = f"""    <section class="page-hero has-photo deep" aria-labelledby="pa
 # ======================= ABOUT =======================
 about = f"""    <section class="page-hero plain about-hero" aria-labelledby="page-title">
       <div class="page-hero-body">
-        <p class="tag">Jonesboro, Arkansas</p>
         <h1 class="h1" id="page-title">Local and easy to deal with</h1>
         <p class="lead">All Season Pest Control is a small pest control company based in Jonesboro, Arkansas.</p>
       </div>
