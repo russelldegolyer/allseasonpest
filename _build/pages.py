@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261204b"
+CSS_V = "20261204d"
 JS_V = "11"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -98,6 +98,10 @@ def header(path):
       <nav class="nav" id="site-nav" aria-label="Main">
 {links}
         <a class="btn btn-primary btn-sm nav-cta" href="{SMS}">Text to book {I['sms']}</a>
+        <div class="nav-more">
+          <p class="label">Services</p>
+          <ul class="chips">{"".join(f'<li><a class="chip" href="{h}">{n}</a></li>' for h, n in [("/services#general-pest", "General pest"), ("/spider-control", "Spiders"), ("/ant-control", "Ants"), ("/rodent-control", "Rodents"), ("/wasp-control", "Wasps"), ("/tick-and-flea-control", "Ticks &amp; fleas"), ("/german-roach-control", "German roaches")])}</ul>
+        </div>
       </nav>
     </div>
   </header>
@@ -301,7 +305,8 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
       <div class="wrap">
         <div class="section-head">
           <h2 class="h2" id="reviews-title">5.0 on Google</h2>
-          <p class="lead">All 9 of our Google reviews are 5 stars. <a href="{GOOGLE}">Read them on Google</a></p>
+          <p class="lead">All 9 of our Google reviews are 5 stars.</p>
+          <a class="btn btn-sm head-btn" href="{GOOGLE}">Read them on Google {I['next']}</a>
         </div>
 {carousel("review-track", "Customer reviews", reviews, "car-reviews")}
       </div>
@@ -318,7 +323,7 @@ def svc_article(s, aid=None, name=None, intro=None, facts=None, link=True):
     if link:
         href = "/spider-control" if s["id"] == "general-pest" else SVC_URL[s["id"]]
         text = "Spider control in Jonesboro" if s["id"] == "general-pest" else s["name"] + " in Jonesboro"
-        link_html = f'\n            <p class="svc-link"><a href="{href}">{text}</a></p>'
+        link_html = f'\n            <p class="svc-link"><a class="btn btn-sm" href="{href}">{text} {I["next"]}</a></p>'
     return f"""        <article class="svc" id="{aid}" aria-labelledby="{aid}-title">
           <div class="svc-head">
             <h2 class="svc-name" id="{aid}-title">{name or s['name']}</h2>

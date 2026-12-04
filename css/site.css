@@ -82,11 +82,11 @@ button { font: inherit; }
 .lead { font-size: clamp(1.06rem, 1rem + .3vw, 1.2rem); line-height: 1.6; color: var(--ink-2); max-width: 36em; }
 h1, h2, h3, .row-name, .closing-text { text-wrap: balance; }
 p, li, dd, blockquote, .row-desc, .s { text-wrap: pretty; }
-.lead a, .svc-link a, .price-text a {
+.lead a, .price-text a {
   color: #fff; font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px;
   text-decoration-color: rgba(255, 255, 255, .35); text-underline-offset: 4px;
 }
-.lead a:hover, .svc-link a:hover { text-decoration-color: #fff; }
+.lead a:hover { text-decoration-color: #fff; }
 .lead a { white-space: nowrap; }
 .label {
   font-family: var(--mono); font-weight: 400; font-size: .76rem; line-height: 1.5;
@@ -114,7 +114,8 @@ main > .section:first-child { padding-top: var(--sec); }
   box-shadow: var(--sheen), 0 10px 30px -12px rgba(0, 0, 0, .9); transition: border-color .16s var(--ease);
 }
 .brand { display: flex; align-items: center; height: 52px; padding: 0 14px; }
-.brand img { height: 36px; width: auto; }
+.brand { padding: 0 12px; }
+.brand img { height: 40px; width: auto; }
 .brand:hover, .menu-toggle:hover { border-color: var(--line-2); }
 .menu-toggle { display: none; place-items: center; width: 52px; height: 52px; padding: 0; color: #fff; cursor: pointer; }
 /* the three menu lines fold into an X when the menu opens, and back when it closes */
@@ -596,11 +597,11 @@ picture:not([class]) { display: contents; }
 .review blockquote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; }
 .review.is-open blockquote { display: block; -webkit-line-clamp: unset; overflow: visible; }
 .more {
-  align-self: flex-start; margin-top: -4px; padding: 0; border: 0; background: none; cursor: pointer;
-  color: #fff; font-size: .92rem; font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px;
-  text-decoration-color: rgba(255, 255, 255, .35); text-underline-offset: 4px;
+  align-self: flex-start; padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  color: #e4e4e7; font-size: .88rem; font-weight: 500; background: rgba(255, 255, 255, .04); border: 1px solid var(--line-2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); transition: border-color .16s var(--ease), color .16s var(--ease);
 }
-.more:hover { text-decoration-color: #fff; }
+.more:hover { border-color: rgba(255, 255, 255, .32); color: #fff; }
 
 /* services hero on phones: the bright web brush sits behind the title, so that photo fades darker */
 @media (max-width: 899px) {
@@ -614,3 +615,29 @@ picture:not([class]) { display: contents; }
 @media (prefers-reduced-motion: reduce) {
   .btn:active, .menu-toggle:active, .season-seg:active, .car-btn:active, .mobile-bar a:active { transform: none; }
 }
+
+/* ---------- chrome pass: one light streak along the top edge of every raised surface ---------- */
+:root { --streak: linear-gradient(90deg, rgba(255, 255, 255, 0) 12%, rgba(255, 255, 255, .34) 50%, rgba(255, 255, 255, 0) 88%) top / 100% 1px no-repeat; }
+.brand, .menu-toggle { background: var(--streak), var(--tile); }
+.review, .contact-block { background: var(--streak), var(--card); }
+.closing-card { background: var(--streak), linear-gradient(160deg, #18181a, #0b0b0c); }
+.switch-thumb, .has-thumb .switch-thumb { background: var(--streak), linear-gradient(180deg, #2a2a2d, #18181a); }
+.chip { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+.go, .car-btn { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 8px 20px -10px rgba(0, 0, 0, .9); }
+/* photos get the same thin lit rim as the cards */
+.shot, .split-photo, .still { position: relative; }
+.shot::after, .split-photo::after, .still::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 0 0 1px rgba(255, 255, 255, .05);
+}
+/* links that used to be underlined text are now small chrome buttons */
+.svc-link a.btn, .head-btn { justify-self: start; text-decoration: none; font-weight: 500; }
+.head-btn { margin-top: 4px; }
+/* phone menu: services one tap away */
+.nav-more { display: none; }
+@media (max-width: 899px) {
+  .nav-more { display: grid; gap: 12px; margin-top: 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .nav-more .chip { padding: 9px 15px; }
+  .nav { background: var(--streak), linear-gradient(160deg, #1d1d20, #0f0f11); max-height: calc(100svh - 96px); overflow-y: auto; }
+}
+@media (max-width: 700px) { .mobile-bar { background: var(--streak), rgba(22, 22, 24, .78); } }
