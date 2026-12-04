@@ -1512,7 +1512,7 @@ picture:not([class]) {
 }
 .ft-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, .9fr) minmax(0, .8fr) minmax(0, .8fr) minmax(0, 1.25fr);
   gap: 40px
 }
 .ft-brand {
@@ -2259,4 +2259,10 @@ body {
     height: auto;
     grid-column: auto
   }
+}
+.ft-book a { white-space: nowrap; }
+@media (max-width: 700px) {
+  /* footer on phones: Services down the left, Company then Areas stacked on the right */
+  .ft-col[aria-label="Services"] { grid-row: span 2; }
+  .ft-col { align-self: start; }
 }

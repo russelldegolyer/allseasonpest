@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261204x"
+CSS_V = "20261204z"
 JS_V = "13"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -38,7 +38,7 @@ def chips_from(html):
 
 def head(title, desc, path, preload_hero=False):
     url = SITE + path
-    og = {"/": "home", "/404": "home", "/privacy": "home", "/ant-control": "spider-control", "/lake-city": "home", "/brookland": "home"}.get(path, path.strip("/"))
+    og = {"/": "home", "/404": "home", "/privacy": "home", "/ant-control": "spider-control", "/lake-city": "home", "/brookland": "home", "/paragould": "home", "/bono": "home"}.get(path, path.strip("/"))
     og_alt = f"{title.split(' | ')[0]}. All Season Pest Control, Jonesboro, Arkansas. Text 870-919-7114."
     ld = f'\n  <script type="application/ld+json">{json.dumps(LD)}</script>' if path == "/" else ""
     sp = next((x for x in SPAGES if "/" + x["slug"] == path), None)
@@ -48,7 +48,7 @@ def head(title, desc, path, preload_hero=False):
         svc = {"@context": "https://schema.org", "@graph": [
             {"@type": "Service", "name": name, "serviceType": name, "url": url, "description": desc,
              "provider": {"@id": SITE + "/#business"},
-             "areaServed": [{"@type": "City", "name": f"{town}, AR"}] if town else [{"@type": "City", "name": "Jonesboro, AR"}, {"@type": "City", "name": "Lake City, AR"}, {"@type": "City", "name": "Brookland, AR"}]},
+             "areaServed": [{"@type": "City", "name": f"{town}, AR"}] if town else [{"@type": "City", "name": "Jonesboro, AR"}, {"@type": "City", "name": "Lake City, AR"}, {"@type": "City", "name": "Brookland, AR"}, {"@type": "City", "name": "Paragould, AR"}, {"@type": "City", "name": "Bono, AR"}]},
             {"@type": "BreadcrumbList", "itemListElement": [
                 {"@type": "ListItem", "position": 1, "name": "Home", "item": SITE + "/"},
                 ] + ([] if town else [{"@type": "ListItem", "position": 2, "name": "Services", "item": SITE + "/services"}]) + [
@@ -149,7 +149,8 @@ def closing(photo=True):
 def footer():
     items = [(SVC_URL[s["id"]], s["short"]) for s in SERVICES] + [("/spider-control", "Spiders"), ("/ant-control", "Ants")]
     svc = "\n".join(f'            <li><a href="{h}">{n}</a></li>' for h, n in items)
-    co = "\n".join(f'            <li><a href="{h}">{n}</a></li>' for h, n in [("/about", "About"), ("/demo", "3D demo"), ("/contact", "Contact"), ("/lake-city", "Lake City"), ("/brookland", "Brookland")])
+    co = "\n".join(f'            <li><a href="{h}">{n}</a></li>' for h, n in [("/about", "About"), ("/demo", "3D demo"), ("/contact", "Contact")])
+    areas = "\n".join(f'            <li><a href="{h}">{n}</a></li>' for h, n in [("/", "Jonesboro"), ("/lake-city", "Lake City"), ("/brookland", "Brookland"), ("/paragould", "Paragould"), ("/bono", "Bono")])
     return f"""  <footer class="site-footer">
     <div class="wrap">
       <div class="ft-grid">
@@ -167,6 +168,12 @@ def footer():
           <h2 class="label">Company</h2>
           <ul>
 {co}
+          </ul>
+        </nav>
+        <nav class="ft-col" aria-label="Areas we serve">
+          <h2 class="label">Areas</h2>
+          <ul>
+{areas}
           </ul>
         </nav>
         <div class="ft-col ft-book">
@@ -469,7 +476,7 @@ contact = f"""    <section class="page-hero plain" aria-labelledby="page-title">
         </div>
         <div>
           <h2 class="h3">Where we go</h2>
-          <p>Jonesboro, Lake City and the surrounding area. If you’re close by and not sure, just ask.</p>
+          <p>Jonesboro, Lake City, Brookland, Paragould, Bono and the surrounding area. If you’re close by and not sure, just ask.</p>
         </div>
         <div>
           <h2 class="h3">What we don’t do</h2>
@@ -498,7 +505,7 @@ def spage_body(p):
     sv = SVC_BY_ID[p["svc"]]
     name, alt, widths, w, h = p["photo"]
     others = "".join(f'<li><a href="/{o["slug"]}">{o["nav"]}</a></li>' for o in SPAGES if o is not p and not o.get("town"))
-    intro = (sv["intro"] + " We serve homes in Jonesboro, Lake City, Brookland and the surrounding area. "
+    intro = (sv["intro"] + " We serve homes in Jonesboro, Lake City, Brookland, Paragould, Bono and the surrounding area. "
              "Most services run $60 to $200, depending on your home and what we’re treating.")
     art = svc_article(sv, aid="details", name="How it works", intro=intro, facts=p["sections"] or sv["facts"], link=False)
     return f"""    <section class="page-hero has-photo" aria-labelledby="page-title">

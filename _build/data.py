@@ -137,7 +137,7 @@ LD = {
     "name": "All Season Pest Control", "url": SITE + "/", "image": SITE + "/img/og/home.jpg", "logo": SITE + "/img/icon-512.png",
     "telephone": PHONE_E164, "email": EMAIL, "priceRange": "$60-$200",
     "address": {"@type": "PostalAddress", "addressLocality": "Jonesboro", "addressRegion": "AR", "addressCountry": "US"},
-    "areaServed": [{"@type": "City", "name": "Jonesboro, AR"}, {"@type": "City", "name": "Lake City, AR"}, {"@type": "City", "name": "Brookland, AR"},
+    "areaServed": [{"@type": "City", "name": "Jonesboro, AR"}, {"@type": "City", "name": "Lake City, AR"}, {"@type": "City", "name": "Brookland, AR"}, {"@type": "City", "name": "Paragould, AR"}, {"@type": "City", "name": "Bono, AR"},
                    {"@type": "AdministrativeArea", "name": "Craighead County, AR"}],
     "sameAs": [GOOGLE],
     "description": "Mobile pest control for homes in Jonesboro, Lake City and the surrounding area of Northeast Arkansas.",
@@ -218,4 +218,6 @@ def _town(slug, town, extra):
      ]}
 
 SPAGES += [_town("lake-city", "Lake City", "It’s part of our regular route out of Jonesboro."),
-           _town("brookland", "Brookland", "It’s just up the road from Jonesboro and part of our regular service area.")]
+           _town("brookland", "Brookland", "It’s just up the road from Jonesboro and part of our regular service area."),
+           _town("paragould", "Paragould", "It’s part of our regular service area."),
+           _town("bono", "Bono", "It’s part of our regular service area.")]
