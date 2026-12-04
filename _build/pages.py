@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261205b"
+CSS_V = "20261205c"
 JS_V = "13"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -40,7 +40,7 @@ def head(title, desc, path, preload_hero=False):
     url = SITE + path
     og = {"/": "home", "/404": "home", "/privacy": "home", "/ant-control": "spider-control", "/lake-city": "home", "/brookland": "home", "/paragould": "home", "/bono": "home"}.get(path, path.strip("/"))
     og_alt = f"{title.split(' | ')[0]}. All Season Pest Control, Jonesboro, Arkansas. Text 870-919-7114."
-    ld = f'\n  <script type="application/ld+json">{json.dumps(LD)}</script>' if path == "/" else ""
+    ld = f'\n  <script type="application/ld+json">{json.dumps(LD)}</script>\n  <script type="application/ld+json">{json.dumps(FAQ_LD)}</script>' if path == "/" else ""
     sp = next((x for x in SPAGES if "/" + x["slug"] == path), None)
     if sp:  # service pages: tell search engines which service this is, who provides it, and where it sits in the site
         name = title.split(" | ")[0].split(" in Jonesboro")[0]
@@ -225,6 +225,31 @@ def facts_html(facts):
         f'              <div class="fact"><dt class="label">{k}</dt><dd>{chips_from(v)}</dd></div>' for k, v in facts)
 
 
+# ======================= FAQ (homepage) =======================
+FAQ = [
+ ("How much does pest control cost in Jonesboro?", "Most of our services run $60 to $200, depending on your home and what we’re treating. Text us your address and we’ll give you an exact price."),
+ ("How often do you come out?", "General pest service is every two months. German roach treatment is monthly until they’re gone."),
+ ("What if the bugs come back between visits?", "Text us and we come back out at no charge. Re-services are unlimited."),
+ ("Do you have to come inside my home?", "No. We treat the foundation, the eaves and the yard from outside. Interior and garage treatment is available if you want it. German roaches are the exception, since they live indoors."),
+ ("Which towns do you serve?", 'Jonesboro, <a href="/lake-city">Lake City</a>, <a href="/brookland">Brookland</a>, <a href="/paragould">Paragould</a>, <a href="/bono">Bono</a> and the surrounding area. If you’re close by and not sure, just ask.'),
+ ("Do you treat termites, bed bugs or mosquitoes?", "No. We don’t do termites, bed bugs, mosquitoes, weed control or wildlife like moles, snakes, skunks and squirrels."),
+ ("How do I book?", f'Text {PHONE_DISPLAY} or email {EMAIL} with your address and what you’re seeing. A photo helps.'),
+]
+import re as _re2
+FAQ_LD = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+    {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": _re2.sub(r"<[^>]+>", "", a)}} for q, a in FAQ]}
+faq_html = f"""    <section class="section" aria-labelledby="faq-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 class="h2" id="faq-title">Common questions</h2>
+        </div>
+        <div class="faq">
+""" + "\n".join(f'          <details class="faq-item"><summary><h3>{q}</h3><span class="faq-plus" aria-hidden="true"></span></summary><p>{a}</p></details>' for q, a in FAQ) + """
+        </div>
+      </div>
+    </section>
+"""
+
 # ======================= HOME =======================
 season_tabs = "\n".join(
     f'          <button class="season-seg" type="button" role="tab" id="tab-{k}" aria-controls="season-{k}" '
@@ -327,6 +352,7 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
 {carousel("review-track", "Customer reviews", reviews, "car-reviews")}
       </div>
     </section>
+{faq_html}
 """
 
 # ======================= SERVICES =======================
