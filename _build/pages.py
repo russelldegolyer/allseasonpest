@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261204e"
+CSS_V = "20261204f"
 JS_V = "12"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -370,15 +370,15 @@ services = f"""    <section class="page-hero has-photo deep" aria-labelledby="pa
 """
 
 # ======================= ABOUT =======================
-about = f"""    <section class="page-hero full-photo" aria-labelledby="page-title">
-      <div class="bg">{pic("truck-dusk-wide", "All Season Pest Control truck parked outside a home in Jonesboro at dusk", "100vw", [1320], 1320, 900, lazy=False)}</div>
+about = f"""    <section class="page-hero plain about-hero" aria-labelledby="page-title">
       <div class="page-hero-body">
+        <p class="tag">Jonesboro, Arkansas</p>
         <h1 class="h1" id="page-title">Local and easy to deal with</h1>
         <p class="lead">All Season Pest Control is a small pest control company based in Jonesboro, Arkansas.</p>
       </div>
     </section>
 
-    <section class="section section-tight" aria-label="At a glance">
+    <section class="section" aria-label="At a glance">
       <div class="wrap">
         <dl class="stats">
           <div class="stat"><dd>5.0</dd><dt>on Google, from 9 reviews</dt></div>
@@ -389,18 +389,15 @@ about = f"""    <section class="page-hero full-photo" aria-labelledby="page-titl
     </section>
 
     <section class="section" aria-labelledby="work-title">
-      <div class="wrap split">
-        <div class="split-photo">{pic("spray", "Treating along the brick foundation of a home", "(max-width: 860px) 100vw, 45vw", [700, 1100], 1100, 1344)}</div>
-        <div>
-          <h2 class="h2" id="work-title">How we work</h2>
-          <p class="lead" data-lit>We come to your home, treat it the right way, and keep pest pressure low with a plan that makes sense for the house and the time of year. No recycled corporate scripts and no surprise billing.</p>
-          <ul class="checklist">
-            <li><strong>Outside first</strong><span>Stopping pests at the foundation and eaves before they get in, instead of a rushed spray-and-go visit.</span></li>
-            <li><strong>Recurring service that builds</strong><span>Protection that holds up over time, not just the day of the visit.</span></li>
-            <li><strong>Free re-services</strong><span>If pests come back between visits, we come back. Unlimited.</span></li>
-            <li><strong>Clear communication</strong><span>What we treated, why, and what to expect next.</span></li>
-          </ul>
-        </div>
+      <div class="wrap how">
+        <h2 class="h2" id="work-title">How we work</h2>
+        <p class="statement" data-lit>We come to your home, treat it the right way, and keep pest pressure low with a plan that makes sense for the house and the time of year. No recycled corporate scripts and no surprise billing.</p>
+        <ul class="checklist">
+          <li><strong>Outside first</strong><span>Stopping pests at the foundation and eaves before they get in, instead of a rushed spray-and-go visit.</span></li>
+          <li><strong>Recurring service that builds</strong><span>Protection that holds up over time, not just the day of the visit.</span></li>
+          <li><strong>Free re-services</strong><span>If pests come back between visits, we come back. Unlimited.</span></li>
+          <li><strong>Clear communication</strong><span>What we treated, why, and what to expect next.</span></li>
+        </ul>
       </div>
     </section>
 
