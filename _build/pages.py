@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261205e"
-JS_V = "13"
+CSS_V = "20261205f"
+JS_V = "14"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -309,10 +309,12 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
         <div class="section-head">
           <h2 class="h2" id="seasons-title">What’s out right now</h2>
         </div>
+        <div class="season-stage" data-season="winter">
         <div class="switch" role="tablist" aria-label="Seasons">
 {season_tabs}
         </div>
 {season_panels}
+        </div>
       </div>
     </section>
 

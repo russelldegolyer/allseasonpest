@@ -95,7 +95,26 @@
   window.addEventListener("resize", function () { place(true); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { place(true); });
 
-  function show(key, focus, instant) {
+  var stage = sw.parentNode.classList.contains("season-stage") ? sw.parentNode : null;
+  var shown = -1;
+  function show(key, focus, instant, dir) {
+    var idx = tabs.map(function (t) { return t.dataset.season; }).indexOf(key), n = tabs.length;
+    if (stage) {
+      // which way the wheel turns: the short way round, unless a swipe says otherwise
+      if (!dir && shown >= 0) { var d = (idx - shown + n) % n; dir = d === 0 ? "" : d <= n / 2 ? "next" : "prev"; }
+      stage.dataset.season = key;
+      stage.dataset.dir = instant ? "" : (dir || "");
+    }
+    tabs.forEach(function (t, i) {
+      // position on the wheel: 0 is the middle, -1 left, 1 right, 2 is out of sight behind
+      var o = ((i - idx + n + 1) % n) - 1;
+      var was = parseInt(t.dataset.o, 10);
+      t.classList.toggle("no-anim", !!instant || (!isNaN(was) && Math.abs(o - was) > 1));
+      t.dataset.o = o; t.style.setProperty("--o", o);
+    });
+    sw.offsetWidth;
+    tabs.forEach(function (t) { t.classList.remove("no-anim"); });
+    shown = idx;
     tabs.forEach(function (t) {
       var on = t.dataset.season === key;
       t.setAttribute("aria-selected", on ? "true" : "false");
@@ -131,6 +150,19 @@
     });
   });
   show(current, false, true);
+
+  // Swipe left or right anywhere on the season card to turn the wheel
+  if (stage) {
+    var sx = 0, sy = 0, tracking = false;
+    stage.addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true; }, { passive: true });
+    stage.addEventListener("touchend", function (e) {
+      if (!tracking) return; tracking = false;
+      var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      var n = tabs.length, to = (shown + (dx < 0 ? 1 : n - 1)) % n;
+      show(tabs[to].dataset.season, false, false, dx < 0 ? "next" : "prev");
+    }, { passive: true });
+  }
 
   // A paragraph that lights up word by word as it scrolls through the screen
   var lit = document.querySelector("[data-lit]");
