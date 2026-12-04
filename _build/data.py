@@ -29,7 +29,7 @@ def svg(paths):
 I = {
     "prev": svg('<path d="M15 5 8 12l7 7"/>'),
     "next": svg('<path d="m9 5 7 7-7 7"/>'),
-    "sms": svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>'),
+    "sms": svg('<path d="M19.5 11.5a7.5 7.5 0 0 1-10.9 6.7L4.5 19.5l1.2-4.1A7.5 7.5 0 1 1 19.5 11.5Z"/><path d="M8.75 11.5h.01M12 11.5h.01M15.25 11.5h.01"/>'),
     "mail": svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>'),
     "menu": '<span class="burger" aria-hidden="true"><span></span><span></span><span></span></span>',
 }

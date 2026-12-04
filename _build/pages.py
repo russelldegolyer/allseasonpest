@@ -192,8 +192,8 @@ def footer():
   </footer>
 
   <nav class="mobile-bar" aria-label="Book service">
-    <a class="mb-text" href="{SMS}">{I['sms']} Text</a>
     <a class="mb-mail" href="{MAILTO}">{I['mail']} Email</a>
+    <a class="mb-text" href="{SMS}">{I['sms']} Text</a>
   </nav>
 
   <script src="/js/site.js?v={JS_V}" defer></script>
