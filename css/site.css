@@ -2351,3 +2351,18 @@ body {
   .season-panel { padding-top: 14px; }
   .season-panel .h3 { font-size: 1.5rem; }
 }
+/* ---------- header: darker bar, and a small green "live" light beside the towns ---------- */
+@keyframes live { 0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 105, .55); } 60% { box-shadow: 0 0 0 6px rgba(52, 211, 105, 0); } }
+.locs { display: flex; align-items: center; gap: 10px; }
+.locs::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #34d369; box-shadow: 0 0 0 3px rgba(52, 211, 105, .18); }
+@media (prefers-reduced-motion: no-preference) { .locs::before { animation: live 2.4s ease-out infinite; } }
+.brand { background: var(--streak), linear-gradient(160deg, #141415 0%, #0b0b0c 100%); }
+@media (max-width: 899px) {
+  .header-inner { background: var(--streak), rgba(9, 9, 10, .88); border-color: rgba(255, 255, 255, .14); }
+  .brand, .brand:hover { background: none; }
+  .menu-toggle, .menu-toggle:hover { background: rgba(255, 255, 255, .09); }
+  /* the light and "Serving" hold still; only the town changes, in a slot wide enough for the longest name */
+  .locs { justify-content: center; gap: 9px; }
+  .locs-t { gap: 7px; }
+  .locs-v { width: 5.3em; text-align: left; }
+}
