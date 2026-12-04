@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261204a"
+CSS_V = "20261204b"
 JS_V = "11"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -32,7 +32,7 @@ def chips_from(html):
 
 def head(title, desc, path, preload_hero=False):
     url = SITE + path
-    og = {"/": "home", "/404": "home"}.get(path, path.strip("/"))
+    og = {"/": "home", "/404": "home", "/privacy": "home"}.get(path, path.strip("/"))
     og_alt = f"{title.split(' | ')[0]}. All Season Pest Control, Jonesboro, Arkansas. Text 870-919-7114."
     ld = f'\n  <script type="application/ld+json">{json.dumps(LD)}</script>' if path == "/" else ""
     sp = next((x for x in SPAGES if "/" + x["slug"] == path), None)
@@ -164,7 +164,7 @@ def footer():
       </div>
       <div class="ft-bottom">
         <span>&copy; <span data-year>2026</span> All Season Pest Control LLC</span>
-        <span>Jonesboro, Arkansas. Licensed in Arkansas.</span>
+        <span>Jonesboro, Arkansas. Licensed in Arkansas. <a href="/privacy">Privacy</a></span>
       </div>
     </div>
   </footer>
@@ -505,6 +505,32 @@ def spage_body(p):
 """
 
 
+# ======================= PRIVACY =======================
+_priv = [
+ ("What we collect", "Nothing. This website has no forms, no accounts, no cookies and no tracking or advertising tools."),
+ ("When you text or email us", "We get your phone number or email address and whatever you send us, such as your address and photos. We use it only to reply, quote, schedule and carry out your service."),
+ ("Who we share it with", "No one. We don’t sell, rent or trade customer information, and we don’t use it for advertising."),
+ ("Hosting", "The site is hosted by Vercel. Like any web host, it keeps standard server records, such as IP address and browser type, to keep the site running and secure."),
+ ("3D demo", "The demo page loads fonts from Google and its 3D engine from jsDelivr, so those services see a standard request from your browser when you open it."),
+ ("Removing your information", f"Text {PHONE_DISPLAY} or email {EMAIL} and we’ll delete your contact details and messages, apart from service records we’re required to keep."),
+ ("Changes", "If this policy changes, the new version will be posted on this page. Last updated December 2026."),
+]
+privacy = f"""    <section class="page-hero plain" aria-labelledby="page-title">
+      <div class="page-hero-body">
+        <h1 class="h1" id="page-title">Privacy</h1>
+        <p class="lead">The short version: this site doesn’t collect anything about you.</p>
+      </div>
+    </section>
+    <section class="section" aria-label="Privacy policy">
+      <div class="wrap">
+        <dl class="facts">
+""" + "\n".join(f'          <div class="fact"><dt class="label">{k}</dt><dd>{v}</dd></div>' for k, v in _priv) + """
+        </dl>
+      </div>
+    </section>
+"""
+
+
 pages = {
     "index.html": page("/", "Pest Control in Jonesboro &amp; Lake City, AR | All Season",
                        "Mobile pest control for homes in Jonesboro, Lake City and Northeast Arkansas. General pest, rodents, wasps, ticks and fleas, and German roaches. Text 870-919-7114 to book.",
@@ -515,6 +541,8 @@ pages = {
                        "All Season Pest Control is a local, licensed pest control company serving homes in Jonesboro and Lake City, AR. Text 870-919-7114 to book.", about, cta="plain"),
     "contact.html": page("/contact", "Contact and booking | All Season Pest Control",
                          f"Book pest control in Jonesboro and Lake City, AR. Text {PHONE_DISPLAY} or email {EMAIL}.", contact, cta=None),
+    "privacy.html": page("/privacy", "Privacy Policy | All Season Pest Control",
+                         "All Season Pest Control’s privacy policy. This website collects no personal information and uses no cookies or tracking.", privacy, cta=None),
     "404.html": page("/404", "Page not found | All Season Pest Control", "Page not found.", nf, cta=None),
 }
 for p in SPAGES:
