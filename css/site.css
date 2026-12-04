@@ -712,3 +712,18 @@ picture:not([class]) { display: contents; }
   .about-hero .page-hero-body { padding-top: 36px; }
   .how .checklist { grid-template-columns: 1fr; }
 }
+
+/* ---------- spacing pass ---------- */
+/* the first section under a photo card gets the same air above it as every other section */
+.hero + .section, .page-hero.has-photo + .section, .page-hero.full-photo + .section { padding-top: var(--sec); }
+/* season text lines up with the headings around it */
+.season-panel { padding-inline: 0; }
+/* chips inside a facts list are plain pills */
+.fact .chip a { color: inherit; text-decoration: none; }
+@media (max-width: 760px) {
+  /* labels sit above their text, so both get the full width */
+  .fact { grid-template-columns: 1fr; gap: 8px; padding: 20px 0; }
+  .fact dt { padding-top: 0; }
+  /* service rows keep one rhythm whether the description is one line or two */
+  .svc-rows .row-desc { min-height: 3.4em; }
+}
