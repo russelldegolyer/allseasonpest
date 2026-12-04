@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261204d"
-JS_V = "11"
+CSS_V = "20261204e"
+JS_V = "12"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -266,6 +266,7 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
     <section class="section" id="seasons" aria-labelledby="seasons-title">
       <div class="wrap">
         <div class="section-head">
+          <p class="tag">By season</p>
           <h2 class="h2" id="seasons-title">What’s out right now</h2>
         </div>
         <div class="switch" role="tablist" aria-label="Seasons">
@@ -294,6 +295,7 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
     <section class="section" aria-labelledby="field-title">
       <div class="wrap">
         <div class="section-head">
+          <p class="tag">From the field</p>
           <h2 class="h2" id="field-title">Found on the job</h2>
           <p class="lead">Every photo was taken on one of our jobs. Not sure what you’ve got? Text us a picture.</p>
         </div>
@@ -358,6 +360,7 @@ services = f"""    <section class="page-hero has-photo deep" aria-labelledby="pa
     <section class="section" aria-labelledby="not-title">
       <div class="wrap">
         <div class="section-head">
+          <p class="tag">Good to know</p>
           <h2 class="h2" id="not-title">What we don’t do</h2>
           <p class="lead">So you’re not left waiting on the wrong company, these are outside what we offer.</p>
         </div>
@@ -375,12 +378,22 @@ about = f"""    <section class="page-hero full-photo" aria-labelledby="page-titl
       </div>
     </section>
 
+    <section class="section section-tight" aria-label="At a glance">
+      <div class="wrap">
+        <dl class="stats">
+          <div class="stat"><dd>5.0</dd><dt>on Google, from 9 reviews</dt></div>
+          <div class="stat"><dd>$60–$200</dd><dt>for most services</dt></div>
+          <div class="stat"><dd>Unlimited</dd><dt>free re-services between visits</dt></div>
+        </dl>
+      </div>
+    </section>
+
     <section class="section" aria-labelledby="work-title">
       <div class="wrap split">
         <div class="split-photo">{pic("spray", "Treating along the brick foundation of a home", "(max-width: 860px) 100vw, 45vw", [700, 1100], 1100, 1344)}</div>
         <div>
           <h2 class="h2" id="work-title">How we work</h2>
-          <p class="lead">We come to your home, treat it the right way, and keep pest pressure low with a plan that makes sense for the house and the time of year. No recycled corporate scripts and no surprise billing.</p>
+          <p class="lead" data-lit>We come to your home, treat it the right way, and keep pest pressure low with a plan that makes sense for the house and the time of year. No recycled corporate scripts and no surprise billing.</p>
           <ul class="checklist">
             <li><strong>Outside first</strong><span>Stopping pests at the foundation and eaves before they get in, instead of a rushed spray-and-go visit.</span></li>
             <li><strong>Recurring service that builds</strong><span>Protection that holds up over time, not just the day of the visit.</span></li>
@@ -397,18 +410,16 @@ about = f"""    <section class="page-hero full-photo" aria-labelledby="page-titl
           <h2 class="h2" id="team-title">Who you’ll deal with</h2>
           <p class="lead">You’ll always know who you’re talking to.</p>
         </div>
-        <div class="team">
-          <div class="person">
-            <p class="label">Technician</p>
-            <h3 class="person-name">Russell</h3>
-            <p>Russell does the treatments and is the one you’ll see at your home. He’s a licensed pesticide applicator in Arkansas.</p>
-          </div>
-          <div class="person">
-            <p class="label">Customer support</p>
-            <h3 class="person-name">Zamir</h3>
-            <p>Zamir handles scheduling and questions. When you text or email us, he’s usually the one getting back to you.</p>
-          </div>
-        </div>
+        <ul class="roster">
+          <li class="roster-row">
+            <h3 class="roster-name">Russell</h3><p class="label">Technician</p>
+            <p class="roster-text">Russell does the treatments and is the one you’ll see at your home. He’s a licensed pesticide applicator in Arkansas.</p>
+          </li>
+          <li class="roster-row">
+            <h3 class="roster-name">Zamir</h3><p class="label">Customer support</p>
+            <p class="roster-text">Zamir handles scheduling and questions. When you text or email us, he’s usually the one getting back to you.</p>
+          </li>
+        </ul>
       </div>
     </section>
 

@@ -9,11 +9,13 @@
   if (toggle && nav) {
     toggle.addEventListener("click", function () {
       var open = nav.classList.toggle("is-open");
+      document.documentElement.classList.toggle("menu-open", open);
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
       toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
     });
     function closeMenu(refocus) {
       nav.classList.remove("is-open");
+      document.documentElement.classList.remove("menu-open");
       toggle.setAttribute("aria-expanded", "false");
       toggle.setAttribute("aria-label", "Open menu");
       if (refocus) toggle.focus();
@@ -129,4 +131,23 @@
     });
   });
   show(current, false, true);
+
+  // A paragraph that lights up word by word as it scrolls through the screen
+  var lit = document.querySelector("[data-lit]");
+  if (lit && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    var words = lit.textContent.trim().split(/\s+/);
+    lit.setAttribute("aria-label", lit.textContent.trim());
+    lit.innerHTML = words.map(function (w) { return '<span class="lit-w" aria-hidden="true">' + w + "</span>"; }).join(" ");
+    var spans = lit.querySelectorAll(".lit-w"), ticking = false;
+    function light() {
+      ticking = false;
+      var r = lit.getBoundingClientRect(), vh = window.innerHeight;
+      var p = (vh * 0.88 - r.top) / (r.height + vh * 0.38);
+      var n = Math.round(Math.max(0, Math.min(1, p)) * spans.length);
+      for (var i = 0; i < spans.length; i++) spans[i].classList.toggle("on", i < n);
+    }
+    window.addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(light); } }, { passive: true });
+    window.addEventListener("resize", light);
+    light();
+  }
 })();
