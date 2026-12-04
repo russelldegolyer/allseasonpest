@@ -15,11 +15,15 @@ def sms(body):
     return f"sms:{PHONE_E164}?&body=" + quote(body)
 
 
-SMS = sms("Hi, I'd like to set up pest service. My address is: ")
-SMS_PHOTO = sms("Hi, can you tell me what this is? (photo attached)")
-SMS_AREA = sms("Hi, are you able to service my address? It's: ")
-MAILTO = f"mailto:{EMAIL}?subject=" + quote("Pest service request") + "&body=" + quote(
-    "Name:\nAddress:\nWhat pests are you seeing:\nBest way to reach you:\n")
+FORM = ("Hi! I’m contacting All Season Pest Control.\n\n"
+        "Name:\n\nCity:\n\nService address (optional):\n\n"
+        "What pests are you noticing?\n\n"
+        "Where are you noticing them? (Inside, outside, garage, etc.)\n\n"
+        "Additional details or concerns:\n\nPhotos (optional):\n")
+SMS = sms(FORM)
+SMS_PHOTO = SMS
+SMS_AREA = SMS
+MAILTO = f"mailto:{EMAIL}?subject=" + quote("Pest service request") + "&body=" + quote(FORM)
 
 
 def svg(paths):
