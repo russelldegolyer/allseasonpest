@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261204n"
+CSS_V = "20261204o"
 JS_V = "13"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -91,13 +91,6 @@ def header(path):
     return f"""  <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="/" aria-label="All Season Pest Control, home">
-        <img src="/img/logo.svg" alt="All Season Pest Control" width="2288" height="980">
-      </a>
-      <p class="locs" aria-label="Serving Jonesboro, Lake City, Brookland, Paragould and Bono">
-        <span class="locs-k" aria-hidden="true">Serving</span>
-        <span class="locs-v" aria-hidden="true"><span class="locs-w">Jonesboro</span></span>
-      </p>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">{I['menu']}</button>
       <nav class="nav" id="site-nav" aria-label="Main">
 {links}
@@ -107,6 +100,13 @@ def header(path):
           <ul class="chips">{"".join(f'<li><a class="chip" href="{h}">{n}</a></li>' for h, n in [("/services#general-pest", "General pest"), ("/spider-control", "Spiders"), ("/ant-control", "Ants"), ("/rodent-control", "Rodents"), ("/wasp-control", "Wasps"), ("/tick-and-flea-control", "Ticks &amp; fleas"), ("/german-roach-control", "German roaches")])}</ul>
         </div>
       </nav>
+      <p class="locs" aria-label="Serving Jonesboro, Lake City, Brookland, Paragould and Bono">
+        <svg class="locs-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.400-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.400"/></svg>
+        <span class="locs-t" aria-hidden="true"><span class="locs-k">Serving</span><span class="locs-v"><span class="locs-w">Jonesboro</span></span></span>
+      </p>
+      <a class="brand" href="/" aria-label="All Season Pest Control, home">
+        <img src="/img/logo.svg" alt="All Season Pest Control" width="2288" height="980">
+      </a>
     </div>
   </header>
 """
