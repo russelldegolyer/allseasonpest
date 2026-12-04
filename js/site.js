@@ -150,4 +150,22 @@
     window.addEventListener("resize", light);
     light();
   }
+
+  // Header: the towns we serve, one at a time
+  var locW = document.querySelector(".locs-w");
+  if (locW) {
+    var towns = ["Jonesboro", "Lake City", "Brookland", "Paragould", "Bono"], ti = 0;
+    var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setInterval(function () {
+      if (document.hidden) return;
+      ti = (ti + 1) % towns.length;
+      if (still) { locW.textContent = towns[ti]; return; }
+      locW.classList.add("out");
+      setTimeout(function () {
+        locW.textContent = towns[ti];
+        locW.classList.remove("out"); locW.classList.add("pre");
+        locW.offsetWidth; locW.classList.remove("pre");
+      }, 320);
+    }, 2600);
+  }
 })();
