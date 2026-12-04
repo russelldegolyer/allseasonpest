@@ -1,0 +1,513 @@
+
+# =====================================================================
+# Templates (clean rebuild). Content comes from the data above.
+# =====================================================================
+CSS_V = "20261203u"
+JS_V = "11"
+
+I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
+SVC_BY_ID = {x["id"]: x for x in SERVICES}
+
+
+PHOTOS = os.path.join(OUT, "img", "photos")
+
+
+def pic(name, alt, sizes, widths, w, h, lazy=True, cls="", extra=""):
+    srcset = ", ".join(f"/img/photos/{name}-{x}.webp {x}w" for x in widths)
+    load = ' loading="lazy" decoding="async"' if lazy else ' fetchpriority="high"'
+    c = f' class="{cls}"' if cls else ""
+    img = (f'<img{c} src="/img/photos/{name}-{widths[-1]}.webp" srcset="{srcset}" sizes="{sizes}" '
+           f'alt="{alt}" width="{w}" height="{h}"{load}{extra}>')
+    # Smaller AVIF copies for browsers that support them; WebP stays as the fallback
+    if all(os.path.exists(os.path.join(PHOTOS, f"{name}-{x}.avif")) for x in widths):
+        av = ", ".join(f"/img/photos/{name}-{x}.avif {x}w" for x in widths)
+        return f'<picture><source type="image/avif" srcset="{av}" sizes="{sizes}">{img}</picture>'
+    return img
+
+
+def chips_from(html):
+    """Turn a plain <ul><li> list from the data into chip markup."""
+    return html.replace("<ul>", '<ul class="chips">').replace("<li>", '<li class="chip chip-sm">')
+
+
+def head(title, desc, path, preload_hero=False):
+    url = SITE + path
+    og = {"/": "home", "/404": "home"}.get(path, path.strip("/"))
+    og_alt = f"{title.split(' | ')[0]}. All Season Pest Control, Jonesboro, Arkansas. Text 870-919-7114."
+    ld = f'\n  <script type="application/ld+json">{json.dumps(LD)}</script>' if path == "/" else ""
+    pre = ""
+    if preload_hero:
+        pre = ('\n  <link rel="preload" as="image" type="image/avif" imagesrcset="/img/photos/spray-480.avif 480w, /img/photos/spray-700.avif 700w, '
+               '/img/photos/spray-900.avif 900w, /img/photos/spray-1100.avif 1100w" imagesizes="(max-width: 899px) 100vw, 52vw" fetchpriority="high">')
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{title}</title>
+  <meta name="description" content="{desc}">
+  <link rel="canonical" href="{url}">
+  <meta name="theme-color" content="#050505">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="All Season Pest Control">
+  <meta property="og:title" content="{title}">
+  <meta property="og:description" content="{desc}">
+  <meta property="og:url" content="{url}">
+  <meta property="og:image" content="{SITE}/img/og/{og}.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{og_alt}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="{SITE}/img/og/{og}.jpg">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/img/icon-192.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>{pre}
+  <link rel="stylesheet" href="/css/site.css?v={CSS_V}">
+  <script>document.documentElement.classList.add("js")</script>{ld}
+</head>
+<body>
+"""
+
+
+def header(path):
+    links = "\n".join(
+        f'        <a class="nav-link" href="{h}"{" aria-current=\"page\"" if h == path else ""}>{n}</a>' for h, n in NAV)
+    return f"""  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="All Season Pest Control, home">
+        <img src="/img/logo-240.webp" srcset="/img/logo-240.webp 240w, /img/logo-400.webp 400w" sizes="84px" alt="All Season Pest Control" width="600" height="257">
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">{I['menu']}</button>
+      <nav class="nav" id="site-nav" aria-label="Main">
+{links}
+        <a class="btn btn-primary btn-sm nav-cta" href="{SMS}">Text to book {I['sms']}</a>
+      </nav>
+    </div>
+  </header>
+"""
+
+
+def closing(photo=True):
+    bg = ""
+    if photo:
+        bg = """
+      <picture class="closing-bg">
+        <source media="(max-width: 700px)" type="image/avif" srcset="/img/photos/truck-dusk-tall-900.avif">
+        <source media="(max-width: 700px)" srcset="/img/photos/truck-dusk-tall-900.webp">
+        <source type="image/avif" srcset="/img/photos/truck-dusk-wide-1320.avif">
+        <img src="/img/photos/truck-dusk-wide-1320.webp" alt="All Season Pest Control truck parked in front of a brick home in Jonesboro at dusk" width="1320" height="900" loading="lazy" decoding="async">
+      </picture>"""
+    return f"""  <section class="closing" aria-labelledby="cta-title">
+    <div class="closing-card{'' if photo else ' plain'}">{bg}
+      <div class="closing-body">
+        <div class="closing-head">
+          <h2 class="label" id="cta-title">Seeing bugs? Text us.</h2>
+          <a class="closing-number" href="{SMS}" aria-label="Text {PHONE_DISPLAY}">{PHONE_DISPLAY}</a>
+        </div>
+        <p class="closing-text">We’re a mobile service, so we come to you in Jonesboro, Lake City and nearby. Send your address and what you’re seeing. A photo helps.</p>
+        <div class="btn-row closing-btns">
+          <a class="btn btn-primary" href="{SMS}">Text to book {I['sms']}</a>
+          <a class="btn" href="{MAILTO}">Email us {I['mail']}</a>
+        </div>
+      </div>
+    </div>
+  </section>
+"""
+
+
+def footer():
+    items = [(SVC_URL[s["id"]], s["short"]) for s in SERVICES] + [("/spider-control", "Spiders")]
+    svc = "\n".join(f'            <li><a href="{h}">{n}</a></li>' for h, n in items)
+    co = "\n".join(f'            <li><a href="{h}">{n}</a></li>' for h, n in [("/about", "About"), ("/demo", "3D demo"), ("/contact", "Contact")])
+    return f"""  <footer class="site-footer">
+    <div class="wrap">
+      <div class="ft-grid">
+        <div class="ft-brand-col">
+          <a class="ft-brand" href="/" aria-label="All Season Pest Control, home"><img src="/img/logo-400.webp" srcset="/img/logo-240.webp 240w, /img/logo-400.webp 400w, /img/logo-600.webp 600w" sizes="170px" alt="All Season Pest Control" width="600" height="257" loading="lazy"></a>
+          <p class="ft-tag">Mobile pest control for homes in Jonesboro, Lake City and the surrounding area.</p>
+        </div>
+        <nav class="ft-col" aria-label="Services">
+          <h2 class="label">Services</h2>
+          <ul>
+{svc}
+          </ul>
+        </nav>
+        <nav class="ft-col" aria-label="Company">
+          <h2 class="label">Company</h2>
+          <ul>
+{co}
+          </ul>
+        </nav>
+        <div class="ft-col ft-book">
+          <h2 class="label">Book service</h2>
+          <ul>
+            <li><a href="{SMS}">Text {PHONE_DISPLAY}</a></li>
+            <li><a href="{MAILTO}">{EMAIL}</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="ft-bottom">
+        <span>&copy; <span data-year>2026</span> All Season Pest Control LLC</span>
+        <span>Jonesboro, Arkansas. Licensed in Arkansas.</span>
+      </div>
+    </div>
+  </footer>
+
+  <nav class="mobile-bar" aria-label="Book service">
+    <a class="mb-text" href="{SMS}">{I['sms']} Text</a>
+    <a class="mb-mail" href="{MAILTO}">{I['mail']} Email</a>
+  </nav>
+
+  <script src="/js/site.js?v={JS_V}" defer></script>
+</body>
+</html>
+"""
+
+
+def page(path, title, desc, body, cta="photo", preload_hero=False):
+    end = closing(True) if cta == "photo" else closing(False) if cta == "plain" else ""
+    return (head(title, desc, path, preload_hero) + header(path)
+            + '\n  <main id="main">\n' + body + "  </main>\n\n" + end + footer())
+
+
+def carousel(cid, label, slides, cls):
+    return f"""        <div class="carousel {cls}" data-carousel>
+          <div class="car-track" id="{cid}" tabindex="0" aria-label="{label}">
+{slides}
+          </div>
+          <div class="car-nav">
+            <button class="car-btn" type="button" data-dir="-1" aria-controls="{cid}" aria-label="Previous">{I['prev']}</button>
+            <button class="car-btn" type="button" data-dir="1" aria-controls="{cid}" aria-label="Next">{I['next']}</button>
+          </div>
+        </div>"""
+
+
+def facts_html(facts):
+    return "\n".join(
+        f'              <div class="fact"><dt class="label">{k}</dt><dd>{chips_from(v)}</dd></div>' for k, v in facts)
+
+
+# ======================= HOME =======================
+season_tabs = "\n".join(
+    f'          <button class="season-seg" type="button" role="tab" id="tab-{k}" aria-controls="season-{k}" '
+    f'aria-selected="{"true" if k == "winter" else "false"}" data-season="{k}">'
+    f'<span class="season-name">{n}</span>'
+    f'<span class="season-months">{"".join(f"<span data-month=\"{m}\">{MONTHS[m]}</span>" for m in ms)}</span></button>'
+    for k, n, ms, *_ in SEASONS)
+
+season_panels = "\n".join(f"""        <div class="season-panel" role="tabpanel" id="season-{k}" aria-labelledby="tab-{k}" tabindex="0"{"" if k == "winter" else " hidden"}>
+          <div class="season-main">
+            <h3 class="h3">{headline}</h3>
+            <p>{text}</p>
+          </div>
+          <dl class="season-facts">
+            <div><dt class="label">Most active</dt><dd class="pests">{pests}</dd></div>
+            <div><dt class="label">What we focus on</dt><dd>{do}</dd></div>
+          </dl>
+        </div>""" for k, n, ms, headline, text, pests, do in SEASONS)
+
+rows = "\n".join(f"""          <li><a href="{SVC_URL[s['id']]}">
+            <span class="row-name">{s['name']}</span>
+            <span class="row-desc">{s['line']}</span>
+            <span class="label row-tag">{s['roster_tag']}</span>
+            <span class="go" aria-hidden="true">{I['next']}</span>
+          </a></li>""" for s in SERVICES)
+
+shots = "\n".join(f"""            <figure class="slide shot">
+              {pic(n, alt, "(max-width: 700px) 78vw, 380px", [420, 720], 720, 720, extra=' fetchpriority="low"')}
+              <figcaption><strong>{t}</strong><span>{where}</span></figcaption>
+            </figure>""" for n, t, where, alt in SPECIMENS)
+
+reviews = "\n".join(f"""            <figure class="slide review">
+              <span class="stars" aria-label="5 out of 5 stars">★★★★★</span>
+              <blockquote>“{t}”</blockquote>
+              <figcaption>{n}</figcaption>
+            </figure>""" for n, t in REVIEWS)
+
+hero_lines = "".join(f'<span class="line" style="--i:{i}"><span>{w}</span></span>' for i, w in enumerate(["Unlimited", "free", "re-services."]))
+
+home = f"""    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-media">
+        {pic("spray", "All Season technician spraying along the brick foundation of a home", "(max-width: 899px) 100vw, 52vw", [480, 700, 900, 1100], 1100, 1344, lazy=False)}
+      </div>
+      <div class="hero-body">
+        <p class="pill">Licensed in Arkansas</p>
+        <h1 class="hero-title" id="hero-title">{hero_lines}</h1>
+        <p class="lead">Mobile pest service for homes in Jonesboro, Lake City and the surrounding area. We treat the foundation, the eaves and the full yard.</p>
+        <div class="btn-row hero-btns">
+          <a class="btn btn-primary" href="{SMS}">Text {PHONE_DISPLAY} {I['sms']}</a>
+          <a class="btn" href="{MAILTO}">Email us {I['mail']}</a>
+        </div>
+        <p class="hero-rating"><a href="{GOOGLE}"><span class="stars" aria-hidden="true">★★★★★</span> 5.0 on Google, 9 reviews</a></p>
+      </div>
+    </section>
+
+    <section class="section" id="seasons" aria-labelledby="seasons-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 class="h2" id="seasons-title">What’s out right now</h2>
+        </div>
+        <div class="switch" role="tablist" aria-label="Seasons">
+{season_tabs}
+        </div>
+{season_panels}
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="services-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 class="h2" id="services-title">What we treat</h2>
+        </div>
+        <ul class="svc-rows">
+{rows}
+        </ul>
+        <div class="price">
+          <p class="price-fig">$60–$200</p>
+          <p class="price-text">Most services fall in this range, depending on your home and what we’re treating. Text us your address for an exact price.</p>
+        </div>
+        <p class="note">We don’t do termites, bed bugs, mosquitoes or weed control.</p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="field-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 class="h2" id="field-title">Found on the job</h2>
+          <p class="lead">Every photo was taken on one of our jobs. Not sure what you’ve got? Text us a picture.</p>
+        </div>
+{carousel("field-track", "Photos from our jobs", shots, "car-photos")}
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="reviews-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 class="h2" id="reviews-title">5.0 on Google</h2>
+          <p class="lead">All 9 of our Google reviews are 5 stars. <a href="{GOOGLE}">Read them on Google</a></p>
+        </div>
+{carousel("review-track", "Customer reviews", reviews, "car-reviews")}
+      </div>
+    </section>
+"""
+
+# ======================= SERVICES =======================
+jump = "".join(f'<li><a class="chip" href="#{s["id"]}">{s["short"]}</a></li>' for s in SERVICES)
+
+
+def svc_article(s, aid=None, name=None, intro=None, facts=None, link=True):
+    aid = aid or s["id"]
+    link_html = ""
+    if link:
+        href = "/spider-control" if s["id"] == "general-pest" else SVC_URL[s["id"]]
+        text = "Spider control in Jonesboro" if s["id"] == "general-pest" else s["name"] + " in Jonesboro"
+        link_html = f'\n            <p class="svc-link"><a href="{href}">{text}</a></p>'
+    return f"""        <article class="svc" id="{aid}" aria-labelledby="{aid}-title">
+          <div class="svc-head">
+            <h2 class="svc-name" id="{aid}-title">{name or s['name']}</h2>
+            <p class="label">{s['tag']}</p>
+          </div>
+          <div class="svc-body">
+            <p class="svc-intro">{intro or s['intro']}</p>
+            <dl class="facts">
+{facts_html(facts or s['facts'])}
+            </dl>{link_html}
+          </div>
+        </article>"""
+
+
+services = f"""    <section class="page-hero has-photo deep" aria-labelledby="page-title">
+      <div class="hero-media">
+        {pic("web-brush", "Web brush on a long pole in a front yard, with a white All Season truck parked on the street", "(max-width: 899px) 100vw, 48vw", [640, 1012], 1012, 1400, lazy=False, extra=' style="object-position: 50% 40%"')}
+      </div>
+      <div class="page-hero-body">
+        <h1 class="h1" id="page-title">What we treat</h1>
+        <p class="lead">What each service covers, how it’s done and what isn’t included. Services run $60 to $200, depending on your home and what we’re treating.</p>
+        <ul class="chips">{jump}</ul>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+{chr(10).join(svc_article(s) for s in SERVICES)}
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="not-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 class="h2" id="not-title">What we don’t do</h2>
+          <p class="lead">So you’re not left waiting on the wrong company, these are outside what we offer.</p>
+        </div>
+        <ul class="chips">{''.join(f'<li class="chip chip-struck">{n}</li>' for n in NOT_OFFERED)}</ul>
+      </div>
+    </section>
+"""
+
+# ======================= ABOUT =======================
+about = f"""    <section class="page-hero full-photo" aria-labelledby="page-title">
+      <div class="bg">{pic("truck-dusk-wide", "All Season Pest Control truck parked outside a home in Jonesboro at dusk", "100vw", [1320], 1320, 900, lazy=False)}</div>
+      <div class="page-hero-body">
+        <h1 class="h1" id="page-title">Local and easy to deal with</h1>
+        <p class="lead">All Season Pest Control is a small pest control company based in Jonesboro, Arkansas.</p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="work-title">
+      <div class="wrap split">
+        <div class="split-photo">{pic("spray", "Treating along the brick foundation of a home", "(max-width: 860px) 100vw, 45vw", [700, 1100], 1100, 1344)}</div>
+        <div>
+          <h2 class="h2" id="work-title">How we work</h2>
+          <p class="lead">We come to your home, treat it the right way, and keep pest pressure low with a plan that makes sense for the house and the time of year. No recycled corporate scripts and no surprise billing.</p>
+          <ul class="checklist">
+            <li><strong>Outside first</strong><span>Stopping pests at the foundation and eaves before they get in, instead of a rushed spray-and-go visit.</span></li>
+            <li><strong>Recurring service that builds</strong><span>Protection that holds up over time, not just the day of the visit.</span></li>
+            <li><strong>Free re-services</strong><span>If pests come back between visits, we come back. Unlimited.</span></li>
+            <li><strong>Clear communication</strong><span>What we treated, why, and what to expect next.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="team-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 class="h2" id="team-title">Who you’ll deal with</h2>
+          <p class="lead">You’ll always know who you’re talking to.</p>
+        </div>
+        <div class="team">
+          <div class="person">
+            <p class="label">Technician</p>
+            <h3 class="person-name">Russell</h3>
+            <p>Russell does the treatments and is the one you’ll see at your home. He’s a licensed pesticide applicator in Arkansas.</p>
+          </div>
+          <div class="person">
+            <p class="label">Customer support</p>
+            <h3 class="person-name">Zamir</h3>
+            <p>Zamir handles scheduling and questions. When you text or email us, he’s usually the one getting back to you.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="photo-strip">
+      <figure class="still">{pic("truck-woods", "All Season Pest Control truck on a wooded road near Jonesboro", "(max-width: 700px) 100vw, 33vw", [1012], 1012, 800)}</figure>
+      <figure class="still">{pic("web-brush", "Web brush on a long pole used to clear spider webs from eaves", "(max-width: 700px) 50vw, 33vw", [640, 1012], 1012, 1400, extra=' style="object-position: 50% 30%"')}</figure>
+      <figure class="still">{pic("truck-day", "All Season Pest Control truck on a service call in Northeast Arkansas", "(max-width: 700px) 50vw, 33vw", [1012], 1012, 750)}</figure>
+    </div>
+"""
+
+# ======================= CONTACT =======================
+contact = f"""    <section class="page-hero plain" aria-labelledby="page-title">
+      <div class="page-hero-body">
+        <h1 class="h1" id="page-title">Book service</h1>
+        <p class="lead">Text or email is the fastest way to reach us. We’ll get back to you to set a time.</p>
+      </div>
+    </section>
+
+    <section class="section" aria-label="Ways to reach us">
+      <div class="wrap">
+        <div class="contact-grid">
+          <a class="contact-block contact-text" href="{SMS}">
+            <span class="label">Text</span>
+            <span class="v">{PHONE_DISPLAY}</span>
+            <span class="s">Best for booking. Send a photo of the pest if you can.</span>
+          </a>
+          <a class="contact-block contact-mail" href="{MAILTO}">
+            <span class="label">Email</span>
+            <span class="v">{EMAIL.replace("@", "@<wbr>")}</span>
+            <span class="s">Good for longer questions or sending a few photos.</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap info-cols">
+        <div>
+          <h2 class="h3">What to send us</h2>
+          <ul>
+            <li>Your name and address</li>
+            <li>What pests you’re seeing, and where</li>
+            <li>A photo, if you have one</li>
+            <li>Days or times that work best</li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="h3">Where we go</h2>
+          <p>Jonesboro, Lake City and the surrounding area. If you’re close by and not sure, just ask.</p>
+        </div>
+        <div>
+          <h2 class="h3">What we don’t do</h2>
+          <p>Termites, bed bugs, mosquitoes, weed control, or wildlife like moles, snakes, skunks and squirrels.</p>
+        </div>
+      </div>
+    </section>
+"""
+
+nf = """    <section class="page-hero plain" aria-labelledby="page-title">
+      <div class="page-hero-body">
+        <h1 class="h1" id="page-title">This page got away</h1>
+        <p class="lead">The page you’re looking for doesn’t exist. Try one of these instead.</p>
+        <div class="btn-row">
+          <a class="btn btn-primary" href="/">Home</a>
+          <a class="btn" href="/services">Services</a>
+          <a class="btn" href="/contact">Contact</a>
+        </div>
+      </div>
+    </section>
+"""
+
+
+# ======================= SERVICE PAGES =======================
+def spage_body(p):
+    sv = SVC_BY_ID[p["svc"]]
+    name, alt, widths, w, h = p["photo"]
+    others = "".join(f'<li><a class="chip" href="/{o["slug"]}">{o["nav"]}</a></li>' for o in SPAGES if o is not p)
+    intro = (sv["intro"] + " We serve homes in Jonesboro, Lake City and the surrounding area. "
+             "Most services run $60 to $200, depending on your home and what we’re treating.")
+    art = svc_article(sv, aid="details", name="How it works", intro=intro, facts=p["sections"] or sv["facts"], link=False)
+    return f"""    <section class="page-hero has-photo" aria-labelledby="page-title">
+      <div class="hero-media">
+        {pic(name, alt, "(max-width: 899px) 100vw, 48vw", widths, w, h, lazy=False)}
+      </div>
+      <div class="page-hero-body">
+        <h1 class="h1" id="page-title">{p['h1']}</h1>
+        <p class="lead">{p['lead']}</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+{art}
+        <div class="others">
+          <h2 class="h3">Other services</h2>
+          <ul class="chips">{others}<li><a class="chip" href="/services">All services</a></li></ul>
+        </div>
+      </div>
+    </section>
+"""
+
+
+pages = {
+    "index.html": page("/", "Pest Control in Jonesboro &amp; Lake City, AR | All Season Pest Control",
+                       "Mobile pest control for homes in Jonesboro, Lake City and Northeast Arkansas. General pest, rodents, wasps, ticks and fleas, and German roaches. Text 870-919-7114 to book.",
+                       home, preload_hero=True),
+    "services.html": page("/services", "Pest Control Services in Jonesboro, AR | All Season Pest Control",
+                          "General pest control, rodent control, wasps, tick and flea yard treatment, and German roach treatment in Jonesboro and Lake City, AR.", services),
+    "about.html": page("/about", "About Us | All Season Pest Control, Jonesboro AR",
+                       "All Season Pest Control is a small, local pest control company in Jonesboro, Arkansas.", about, cta="plain"),
+    "contact.html": page("/contact", "Contact and booking | All Season Pest Control",
+                         f"Book pest control in Jonesboro and Lake City, AR. Text {PHONE_DISPLAY} or email {EMAIL}.", contact, cta=None),
+    "404.html": page("/404", "Page not found | All Season Pest Control", "Page not found.", nf, cta=None),
+}
+for p in SPAGES:
+    pages[p["slug"] + ".html"] = page("/" + p["slug"], p["title"], p["desc"], spage_body(p))
+
+for fname, html in pages.items():
+    with open(os.path.join(OUT, fname), "w") as f:
+        f.write(html)
+print("wrote", len(pages), "pages")

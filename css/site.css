@@ -165,7 +165,6 @@ main > .section:first-child { padding-top: var(--sec); }
     linear-gradient(90deg, rgba(255, 255, 255, 0) 18%, rgba(255, 255, 255, .5) 50%, rgba(255, 255, 255, 0) 82%) top / 100% 1px no-repeat,
     linear-gradient(180deg, #262629 0%, #131315 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 14px 34px -16px rgba(0, 0, 0, .9);
-  transition: border-color .16s var(--ease), transform .16s var(--ease);
 }
 .btn::after {
   content: ""; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 1px; pointer-events: none;
@@ -273,10 +272,6 @@ picture:not([class]) { display: contents; }
 }
 
 /* one entrance on load: the headline lines rise out of a soft blur */
-@media (prefers-reduced-motion: reduce) {
-  .switch-thumb, .burger > span, .btn, .menu-toggle, .season-seg, .car-btn, .mobile-bar a { transition-duration: 0s !important; }
-  .btn:active, .menu-toggle:active, .season-seg:active, .mobile-bar a:active, .car-btn:active { transform: none !important; }
-}
 @media (prefers-reduced-motion: no-preference) {
   .js .hero-title .line > span { animation: rise .9s var(--ease) both; animation-delay: calc(.12s + var(--i) * .08s); }
   .js .hero .pill, .js .hero .lead, .js .hero-btns, .js .hero-rating { animation: fade .9s var(--ease) .42s both; }
@@ -292,7 +287,6 @@ picture:not([class]) { display: contents; }
 .season-seg {
   appearance: none; position: relative; display: grid; gap: 6px; padding: 14px 16px; text-align: left; cursor: pointer;
   border-radius: var(--r-md); border: 1px solid transparent; background: transparent; color: var(--ink-2);
-  transition: background-color .16s var(--ease), color .16s var(--ease);
 }
 .season-seg:hover { background: rgba(255, 255, 255, .03); color: #fff; }
 /* the selected highlight glides between seasons with a little stretch */
@@ -372,7 +366,6 @@ picture:not([class]) { display: contents; }
 .car-btn {
   display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 50%; cursor: pointer;
   color: #f4f4f5; border: 1px solid var(--line-2); background: linear-gradient(180deg, #252528, #141416); box-shadow: var(--sheen);
-  transition: background-color .16s var(--ease), color .16s var(--ease), opacity .16s var(--ease);
 }
 .car-btn svg { width: 20px; height: 20px; }
 .car-btn:hover:not([disabled]) { background: #fff; color: #000; }
@@ -617,5 +610,5 @@ picture:not([class]) { display: contents; }
 .btn:active, .menu-toggle:active, .car-btn:active:not(:disabled) { transform: scale(.95); transition-duration: .16s, .16s, .16s, .16s, .08s; transition-timing-function: ease-out; }
 .season-seg:active { transform: scale(.96); transition-duration: .16s, .16s, .16s, .16s, .08s; transition-timing-function: ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .btn:active, .menu-toggle:active, .season-seg:active, .car-btn:active { transform: none; }
+  .btn:active, .menu-toggle:active, .season-seg:active, .car-btn:active, .mobile-bar a:active { transform: none; }
 }

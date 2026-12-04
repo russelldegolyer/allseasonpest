@@ -24,16 +24,7 @@
       ]
     },
     {
-      "source": "/(img|fonts)/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=2592000"
-        }
-      ]
-    },
-    {
-      "source": "/demo/textures/(.*)",
+      "source": "/(img|fonts|demo/textures)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -46,7 +37,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=3600"
+          "value": "public, max-age=31536000, immutable"
         }
       ]
     }

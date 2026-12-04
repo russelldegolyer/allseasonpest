@@ -1,28 +1,7 @@
 // All Season Pest Control
 (function () {
-  var root = document.documentElement;
-
-  // Hero entrance: start once the fonts are in, so the headline doesn't jump mid-animation
-  function ready() { root.classList.add("is-ready"); }
-  if (document.fonts && document.fonts.ready) {
-    var done = false;
-    var go = function () { if (!done) { done = true; requestAnimationFrame(ready); } };
-    document.fonts.ready.then(go);
-    setTimeout(go, 900);
-  } else {
-    ready();
-  }
-
   // iPhone Safari only shows the pressed state on buttons when the page listens for touches
   document.addEventListener("touchstart", function () {}, { passive: true });
-
-  // Header gets more compact once the page is scrolled
-  var header = document.querySelector(".site-header");
-  if (header) {
-    var onScroll = function () { header.classList.toggle("is-scrolled", window.scrollY > 24); };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-  }
 
   // Phone menu
   var toggle = document.querySelector(".menu-toggle");
