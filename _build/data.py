@@ -137,13 +137,13 @@ LD = {
     "name": "All Season Pest Control", "url": SITE + "/", "image": SITE + "/img/og/home.jpg", "logo": SITE + "/img/icon-512.png",
     "telephone": PHONE_E164, "email": EMAIL, "priceRange": "$60-$200",
     "address": {"@type": "PostalAddress", "addressLocality": "Jonesboro", "addressRegion": "AR", "addressCountry": "US"},
-    "areaServed": [{"@type": "City", "name": "Jonesboro, AR"}, {"@type": "City", "name": "Lake City, AR"},
+    "areaServed": [{"@type": "City", "name": "Jonesboro, AR"}, {"@type": "City", "name": "Lake City, AR"}, {"@type": "City", "name": "Brookland, AR"},
                    {"@type": "AdministrativeArea", "name": "Craighead County, AR"}],
     "sameAs": [GOOGLE],
     "description": "Mobile pest control for homes in Jonesboro, Lake City and the surrounding area of Northeast Arkansas.",
     "hasOfferCatalog": {"@type": "OfferCatalog", "name": "Pest control services", "itemListElement": [
         {"@type": "Offer", "itemOffered": {"@type": "Service", "name": n}} for n in
-        ["General pest control", "Spider control", "Rodent control", "Wasp and mud dauber control", "Tick and flea yard treatment", "German roach control"]]},
+        ["General pest control", "Ant control", "Spider control", "Rodent control", "Wasp and mud dauber control", "Tick and flea yard treatment", "German roach control"]]},
 }
 
 
@@ -161,6 +161,18 @@ SPAGES = [
      ("What we treat", "The garage, the foundation and the eaves, plus spot treatment across the yard where spiders hide. We also clear webs from the eaves with a web brush. Inside treatment is available if you want it."),
      ("What we find", "Mostly wolf spiders, from the yard into garages and floors. We also run into brown recluses, which like boxes, closets and quiet corners."),
      ("If they come back", "We treat every two months. If spiders show up between visits, text us and we come back out at no charge."),
+   ]},
+  {"slug": "ant-control", "svc": "general-pest", "nav": "Ants",
+   "title": "Ant Control in Jonesboro, AR | All Season Pest Control",
+   "desc": "Ant control for homes in Jonesboro, Lake City and Brookland, AR. Part of general pest service every two months, with free re-services if they come back. Text 870-919-7114.",
+   "h1": "Ant control in Jonesboro",
+   "lead": "Ants are covered by our general pest service. We treat around the outside of your home to stop them before they get in, and come back free if they show up between visits.",
+   "photo": ("spray", "Technician spraying the foundation of a brick home in Jonesboro", [480, 700, 900, 1100], 1100, 1344),
+   "sections": [
+     ("What we treat", "The foundation and eaves around the home, where ants trail in, plus spot treatment across the yard where it’s needed."),
+     ("Inside the home", "Interior treatment is available if ants are already inside. It isn’t required."),
+     ("How often", "Every two months, as part of general pest service. Ants aren’t a separate charge."),
+     ("If they come back", "Text us and we come back out at no charge. Re-services are unlimited."),
    ]},
   {"slug": "rodent-control", "svc": "rodent-control", "nav": "Rodents",
    "title": "Rodent Control in Jonesboro, AR | All Season Pest Control",
@@ -191,3 +203,19 @@ SPAGES = [
    "photo": ("spray", "Technician spraying the foundation of a brick home in Jonesboro", [480, 700, 900, 1100], 1100, 1344),
    "sections": None},
 ]
+
+def _town(slug, town, extra):
+    return {"slug": slug, "svc": "general-pest", "nav": town, "town": town,
+     "title": f"Pest Control in {town}, AR | All Season Pest Control",
+     "desc": f"Mobile pest control for homes in {town}, AR. Spiders, ants, wasps, rodents, ticks and fleas, and German roaches. Book by text: 870-919-7114.",
+     "h1": f"Pest control in {town}",
+     "lead": f"We come to homes in {town}. {extra} Book by text or email, and we’ll set up a time.",
+     "photo": ("truck-day", f"All Season Pest Control truck on a service call near {town}", [1012], 1012, 750),
+     "sections": [
+       ("General pest", "Ants, spiders, wasps, crickets and other common bugs. We treat the foundation, the eaves and the yard every two months, with free re-services between visits."),
+       ("Also available", '<ul><li><a href="/rodent-control">Rodents</a></li><li><a href="/tick-and-flea-control">Ticks and fleas</a></li><li><a href="/german-roach-control">German roaches</a></li></ul>'),
+       ("Booking", f"Text 870-919-7114 or email gmail@allseasonpestllc.com with your address in {town} and what you’re seeing. A photo helps."),
+     ]}
+
+SPAGES += [_town("lake-city", "Lake City", "It’s part of our regular route out of Jonesboro."),
+           _town("brookland", "Brookland", "It’s just up the road from Jonesboro and part of our regular service area.")]
