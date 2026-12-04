@@ -35,6 +35,19 @@ def head(title, desc, path, preload_hero=False):
     og = {"/": "home", "/404": "home"}.get(path, path.strip("/"))
     og_alt = f"{title.split(' | ')[0]}. All Season Pest Control, Jonesboro, Arkansas. Text 870-919-7114."
     ld = f'\n  <script type="application/ld+json">{json.dumps(LD)}</script>' if path == "/" else ""
+    sp = next((x for x in SPAGES if "/" + x["slug"] == path), None)
+    if sp:  # service pages: tell search engines which service this is, who provides it, and where it sits in the site
+        name = title.split(" | ")[0].split(" in Jonesboro")[0]
+        svc = {"@context": "https://schema.org", "@graph": [
+            {"@type": "Service", "name": name, "serviceType": name, "url": url, "description": desc,
+             "provider": {"@id": SITE + "/#business"},
+             "areaServed": [{"@type": "City", "name": "Jonesboro, AR"}, {"@type": "City", "name": "Lake City, AR"}]},
+            {"@type": "BreadcrumbList", "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": SITE + "/"},
+                {"@type": "ListItem", "position": 2, "name": "Services", "item": SITE + "/services"},
+                {"@type": "ListItem", "position": 3, "name": name, "item": url}]}]}
+        ld = f'\n  <script type="application/ld+json">{json.dumps(svc)}</script>'
+    canon = '<meta name="robots" content="noindex">' if path == "/404" else f'<link rel="canonical" href="{url}">'
     pre = ""
     if preload_hero:
         pre = ('\n  <link rel="preload" as="image" type="image/avif" imagesrcset="/img/photos/spray-480.avif 480w, /img/photos/spray-700.avif 700w, '
@@ -46,7 +59,7 @@ def head(title, desc, path, preload_hero=False):
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{title}</title>
   <meta name="description" content="{desc}">
-  <link rel="canonical" href="{url}">
+  {canon}
   <meta name="theme-color" content="#050505">
   <meta name="color-scheme" content="dark">
   <meta property="og:type" content="website">
