@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261204k"
+CSS_V = "20261204l"
 JS_V = "12"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -364,7 +364,7 @@ services = f"""    <section class="page-hero has-photo deep" aria-labelledby="pa
           <h2 class="h2" id="not-title">What we don’t do</h2>
           <p class="lead">So you’re not left waiting on the wrong company, these are outside what we offer.</p>
         </div>
-        <ul class="chips">{''.join(f'<li class="chip chip-struck">{n}</li>' for n in NOT_OFFERED)}</ul>
+        <ul class="chips chips-even">{''.join(f'<li class="chip chip-struck">{n}</li>' for n in NOT_OFFERED)}</ul>
       </div>
     </section>
 """

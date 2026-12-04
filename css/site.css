@@ -797,3 +797,13 @@ body { background: radial-gradient(120% 520px at 50% -160px, rgba(255, 255, 255,
   .still:first-child { grid-column: auto; }
   .still { aspect-ratio: 1; }
 }
+
+/* ---------- spacing pass 2 ---------- */
+/* "what we don't do": equal pills in even rows, no stray one on its own line */
+.chips-even { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 760px; }
+.chips-even .chip { justify-content: center; padding: 11px 12px; text-align: center; }
+@media (min-width: 700px) { .chips-even { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* a little more air between a section tag and its heading */
+.section-head .tag { margin-bottom: 6px; }
+/* the last service on the Services page doesn't add its own gap on top of the section's */
+.svc:last-child { padding-bottom: 0; }
