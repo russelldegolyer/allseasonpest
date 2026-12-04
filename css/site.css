@@ -779,10 +779,7 @@ body { background: radial-gradient(120% 520px at 50% -160px, rgba(255, 255, 255,
 .review, .contact-block, .roster-row { border-color: rgba(255, 255, 255, .13); }
 .site-footer { background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, 0) 220px); }
 
-/* ---------- photos step back: muted so they sit in the charcoal, and smaller ---------- */
-.hero-media img, .page-hero .hero-media img, .page-hero .bg img, .closing-bg img, .shot img, .still img, .split-photo img {
-  filter: saturate(.5) brightness(.86) contrast(1.04);
-}
+/* ---------- photos step back: smaller, in their true color ---------- */
 .car-photos { --slide: min(58vw, 250px); }
 .shot { aspect-ratio: 1; }
 .shot figcaption { left: 8px; right: 8px; bottom: 8px; padding: 10px 12px; }
