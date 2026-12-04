@@ -195,7 +195,7 @@ def footer():
 """
 
 
-def page(path, title, desc, body, cta="photo", preload_hero=False):
+def page(path, title, desc, body, cta="plain", preload_hero=False):
     end = closing(True) if cta == "photo" else closing(False) if cta == "plain" else ""
     return (head(title, desc, path, preload_hero) + header(path)
             + '\n  <main id="main">\n' + body + "  </main>\n\n" + end + footer())
