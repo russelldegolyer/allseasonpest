@@ -2288,3 +2288,7 @@ body {
 /* final touches: service rows keep their natural height; a little air under the "Other services" heading */
 @media (max-width: 760px) { .svc-rows .row-desc { min-height: 0; } }
 .link-list { margin-top: 14px; }
+@media (max-width: 700px) {
+  /* hero ends at the bottom of the first screen; only room for the floating bar stays below the rating */
+  .hero-body { min-height: calc(100svh - 76px - env(safe-area-inset-top) - 16px); padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
