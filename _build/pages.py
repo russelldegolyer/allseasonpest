@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261204g"
+CSS_V = "20261204i"
 JS_V = "12"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -61,7 +61,7 @@ def head(title, desc, path, preload_hero=False):
   <title>{title}</title>
   <meta name="description" content="{desc}">
   {canon}
-  <meta name="theme-color" content="#050505">
+  <meta name="theme-color" content="#141414">
   <meta name="color-scheme" content="dark">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="All Season Pest Control">
