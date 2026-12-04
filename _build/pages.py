@@ -173,7 +173,7 @@ def footer():
       </div>
       <div class="ft-bottom">
         <span>&copy; <span data-year>2026</span> All Season Pest Control LLC</span>
-        <span>Jonesboro, Arkansas. Licensed in Arkansas. <a href="/privacy">Privacy</a></span>
+        <span>Jonesboro, Arkansas. <a href="/privacy">Privacy</a></span>
       </div>
     </div>
   </footer>
@@ -256,7 +256,6 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
         {pic("spray", "All Season technician spraying along the brick foundation of a home", "(max-width: 899px) 100vw, 52vw", [480, 700, 900, 1100], 1100, 1344, lazy=False)}
       </div>
       <div class="hero-body">
-        <p class="pill">Licensed in Arkansas</p>
         <h1 class="hero-title" id="hero-title">{hero_lines}</h1>
         <p class="lead">Mobile pest service for homes in Jonesboro, Lake City and the surrounding area. We treat the foundation, the eaves and the full yard.</p>
         <div class="btn-row hero-btns">
