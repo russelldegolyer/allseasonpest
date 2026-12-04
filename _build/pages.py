@@ -551,7 +551,7 @@ pages = {
     "services.html": page("/services", "Pest Control Services in Jonesboro, AR | All Season Pest Control",
                           "General pest control, rodent control, wasps, tick and flea yard treatment, and German roach treatment in Jonesboro and Lake City, AR.", services),
     "about.html": page("/about", "About Us | All Season Pest Control, Jonesboro AR",
-                       "All Season Pest Control is a local, licensed pest control company serving homes in Jonesboro and Lake City, AR. Text 870-919-7114 to book.", about, cta="plain"),
+                       "All Season Pest Control is a local, licensed pest control company serving homes in Jonesboro and Lake City, AR. Text 870-919-7114 to book.", about, cta=None),
     "contact.html": page("/contact", "Contact and booking | All Season Pest Control",
                          f"Book pest control in Jonesboro and Lake City, AR. Text {PHONE_DISPLAY} or email {EMAIL}.", contact, cta=None),
     "privacy.html": page("/privacy", "Privacy Policy | All Season Pest Control",
