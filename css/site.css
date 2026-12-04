@@ -778,3 +778,25 @@ body { background: radial-gradient(120% 520px at 50% -160px, rgba(255, 255, 255,
 /* cards and tiles: a shade lighter, with a clearer edge */
 .review, .contact-block, .roster-row { border-color: rgba(255, 255, 255, .13); }
 .site-footer { background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, 0) 220px); }
+
+/* ---------- photos step back: muted so they sit in the charcoal, and smaller ---------- */
+.hero-media img, .page-hero .hero-media img, .page-hero .bg img, .closing-bg img, .shot img, .still img, .split-photo img {
+  filter: saturate(.5) brightness(.86) contrast(1.04);
+}
+.car-photos { --slide: min(58vw, 250px); }
+.shot { aspect-ratio: 1; }
+.shot figcaption { left: 8px; right: 8px; bottom: 8px; padding: 10px 12px; }
+.shot figcaption strong { font-size: .94rem; }
+.still { height: clamp(150px, 16vw, 230px); }
+@media (min-width: 701px) { .car-photos { --slide: clamp(220px, 20vw, 290px); } }
+@media (max-width: 899px) {
+  /* inner pages: the photo header is a band, not a full screen */
+  .page-hero.has-photo .page-hero-body { min-height: 0; padding-top: 22svh; }
+  .hero-media::after { background: linear-gradient(180deg, rgba(25, 25, 26, .2) 0%, rgba(25, 25, 26, .25) 45%, rgba(25, 25, 26, .82) 68%, rgba(25, 25, 26, .97) 86%, #19191a 100%); }
+}
+@media (max-width: 700px) {
+  .still, .still:first-child { aspect-ratio: 16 / 9; height: auto; }
+  .photo-strip { grid-template-columns: 1fr 1fr 1fr; }
+  .still:first-child { grid-column: auto; }
+  .still { aspect-ratio: 1; }
+}
