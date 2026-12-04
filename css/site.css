@@ -2366,3 +2366,14 @@ body {
   .locs-t { gap: 7px; }
   .locs-v { width: 5.3em; text-align: left; }
 }
+/* the live light breathes: the dot swells a touch while a ring spreads out and fades */
+@keyframes live { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(52, 211, 105, .7); } 45% { transform: scale(1.25); } 80%, 100% { transform: scale(1); box-shadow: 0 0 0 9px rgba(52, 211, 105, 0); } }
+@media (prefers-reduced-motion: no-preference) { .locs::before { animation: live 1.8s ease-out infinite; } }
+@media (max-width: 899px) {
+  /* towns sit to the left, beside the menu button, and a little smaller */
+  .header-inner { grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; }
+  .locs { justify-content: flex-start; gap: 8px; }
+  .locs::before { width: 6px; height: 6px; }
+  .locs-t { font-size: .84rem; gap: 6px; }
+  .locs-v { width: auto; }
+}
