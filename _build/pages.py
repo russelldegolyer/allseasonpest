@@ -506,13 +506,13 @@ def spage_body(p):
 
 
 pages = {
-    "index.html": page("/", "Pest Control in Jonesboro &amp; Lake City, AR | All Season Pest Control",
+    "index.html": page("/", "Pest Control in Jonesboro &amp; Lake City, AR | All Season",
                        "Mobile pest control for homes in Jonesboro, Lake City and Northeast Arkansas. General pest, rodents, wasps, ticks and fleas, and German roaches. Text 870-919-7114 to book.",
                        home, preload_hero=True),
     "services.html": page("/services", "Pest Control Services in Jonesboro, AR | All Season Pest Control",
                           "General pest control, rodent control, wasps, tick and flea yard treatment, and German roach treatment in Jonesboro and Lake City, AR.", services),
     "about.html": page("/about", "About Us | All Season Pest Control, Jonesboro AR",
-                       "All Season Pest Control is a small, local pest control company in Jonesboro, Arkansas.", about, cta="plain"),
+                       "All Season Pest Control is a local, licensed pest control company serving homes in Jonesboro and Lake City, AR. Text 870-919-7114 to book.", about, cta="plain"),
     "contact.html": page("/contact", "Contact and booking | All Season Pest Control",
                          f"Book pest control in Jonesboro and Lake City, AR. Text {PHONE_DISPLAY} or email {EMAIL}.", contact, cta=None),
     "404.html": page("/404", "Page not found | All Season Pest Control", "Page not found.", nf, cta=None),
