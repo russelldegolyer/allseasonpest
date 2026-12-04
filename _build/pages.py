@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261203u"
+CSS_V = "20261204a"
 JS_V = "11"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -91,7 +91,7 @@ def header(path):
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="/" aria-label="All Season Pest Control, home">
-        <img src="/img/logo-240.webp" srcset="/img/logo-240.webp 240w, /img/logo-400.webp 400w" sizes="84px" alt="All Season Pest Control" width="600" height="257">
+        <img src="/img/logo.svg" alt="All Season Pest Control" width="2288" height="980">
       </a>
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">{I['menu']}</button>
       <nav class="nav" id="site-nav" aria-label="Main">
@@ -139,7 +139,7 @@ def footer():
     <div class="wrap">
       <div class="ft-grid">
         <div class="ft-brand-col">
-          <a class="ft-brand" href="/" aria-label="All Season Pest Control, home"><img src="/img/logo-400.webp" srcset="/img/logo-240.webp 240w, /img/logo-400.webp 400w, /img/logo-600.webp 600w" sizes="170px" alt="All Season Pest Control" width="600" height="257" loading="lazy"></a>
+          <a class="ft-brand" href="/" aria-label="All Season Pest Control, home"><img src="/img/logo.svg" alt="All Season Pest Control" width="2288" height="980" loading="lazy"></a>
           <p class="ft-tag">Mobile pest control for homes in Jonesboro, Lake City and the surrounding area.</p>
         </div>
         <nav class="ft-col" aria-label="Services">
