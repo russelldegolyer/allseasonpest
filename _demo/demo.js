@@ -1950,7 +1950,7 @@ var po = [
   },
   { p: 0.632, look: [103, 2.5, -664], pos: [93.3, 16, -687.8], fov: 30, exposure: 1.05, key: 1, aperture: 0.25, rim: 0.1, trace: 0 },
   { p: 0.658, look: [128, 5, -540], pos: [104, 42, -612], fov: 30, exposure: 1.22, key: 1, aperture: 0.3, rim: 0.1, trace: 0 },
-  { p: 0.672, look: [172.5, 35, -401], pos: [154, 32, -445], fov: 30, exposure: 1.34, key: 1, aperture: 0.25, rim: 0.1, trace: 0 },
+  { p: 0.672, look: [172.5, 37, -401], pos: [143, 44, -498], fov: 30, exposure: 1.3, key: 1, aperture: 0.4, rim: 0.1, trace: 0, pull: 1.15 },
   {
     p: 0.684,
     look: [178, 44, -403],
@@ -3359,17 +3359,29 @@ function Kr(s) {
         tt = 205,
         wt = new y.Mesh(new y.BoxGeometry(ct, tt, 5), new y.MeshStandardMaterial({ color: J, roughness: 0.45 }));
       (wt.position.y = tt / 2), dt.add(wt);
-      for (let [te, se] of [
-        [150, 70],
-        [60, 80],
-      ])
-        for (let oe of [-20, 20]) {
-          let Xt = new y.Mesh(
-            new y.BoxGeometry(30, se, 1.5),
-            new y.MeshStandardMaterial({ color: new y.Color(J).multiplyScalar(0.7), roughness: 0.5 }),
-          );
-          Xt.position.set(oe, te, 2.6), dt.add(Xt);
-        }
+      {
+        /* A real door: two raised panels below (a groove round each, the field proud of it), a
+           six-pane window above with the lit room behind it, a kick plate, a deadbolt and an
+           aluminium threshold. */
+        let dk = new y.MeshStandardMaterial({ color: new y.Color(J).multiplyScalar(0.55), roughness: 0.55 }),
+          fld = new y.MeshStandardMaterial({ color: new y.Color(J).multiplyScalar(1.12), roughness: 0.42 }),
+          bar = new y.MeshStandardMaterial({ color: J, roughness: 0.45 }),
+          brass = new y.MeshStandardMaterial({ color: 11901798, metalness: 0.85, roughness: 0.36 }),
+          glass = new y.MeshStandardMaterial({ color: 1708040, roughness: 0.12, metalness: 0.1, emissive: new y.Color(1, 0.7, 0.42), emissiveIntensity: 0.55 }),
+          add = (g, m, x, yy, z) => {
+            let o = new y.Mesh(g, m);
+            return o.position.set(x, yy, z), dt.add(o), o;
+          };
+        for (let oe of [-21, 21])
+          add(new y.BoxGeometry(31, 78, 0.6), dk, oe, 58, 2.5), add(new y.BoxGeometry(25, 72, 1.6), fld, oe, 58, 2.7), add(new y.BoxGeometry(19, 66, 2.2), bar, oe, 58, 2.7);
+        add(new y.BoxGeometry(66, 76, 0.8), dk, 0, 152, 2.5), add(new y.BoxGeometry(60, 70, 0.5), glass, 0, 152, 2.9);
+        for (let oe of [-10, 10]) add(new y.BoxGeometry(1.8, 70, 1.6), bar, oe, 152, 3);
+        add(new y.BoxGeometry(60, 1.8, 1.6), bar, 0, 152, 3);
+        add(new y.BoxGeometry(78, 13, 0.5), brass, 0, 11, 2.8);
+        add(new y.CylinderGeometry(3.6, 3.6, 0.8, 16).rotateX(Math.PI / 2), brass, ct / 2 - 12, 98, 2.9);
+        add(new y.CylinderGeometry(2.6, 2.6, 1.6, 16).rotateX(Math.PI / 2), brass, ct / 2 - 12, 116, 3.2);
+        add(new y.BoxGeometry(ct + 12, 2.4, 10), new y.MeshStandardMaterial({ color: 9211020, metalness: 0.7, roughness: 0.45 }), 0, 1.2, 3.5);
+      }
       for (let [te, se, oe, Xt] of [
         [ct + 22, 11, 0, tt + 5.5],
         [11, tt + 11, ct / 2 + 5.5, tt / 2],
@@ -3410,6 +3422,13 @@ function Kr(s) {
   at.position.set(Me.x, (C.floor - 15) / 2, C.z1 + 60), (at.castShadow = at.receiveShadow = !0), t.add(at);
   let Tt = new y.Mesh(new y.BoxGeometry(180, (C.floor - 15) / 2, 35), st);
   Tt.position.set(Me.x, (C.floor - 15) / 4, C.z1 + 137), (Tt.receiveShadow = !0), t.add(Tt);
+  for (let [W, Y, J] of [
+    [C.floor - 4.5, 34, 19],
+    [(C.floor - 4) * 0.5, 34, 53],
+  ]) {
+    let dt = new y.Mesh(new y.BoxGeometry(128, W - Gt.top, Y), st);
+    dt.position.set(vr.x, Gt.top + (W - Gt.top) / 2, C.z0 - J), (dt.castShadow = dt.receiveShadow = !0), t.add(dt);
+  }
   let Ct = -220,
     ht = new y.Group(),
     At = new y.Mesh(new y.BoxGeometry(76, 72, 76), new y.MeshStandardMaterial({ color: 9211794, roughness: 0.45, metalness: 0.35 }));
@@ -4546,7 +4565,7 @@ function ha(s, t, hw = 1.8) {
       l = Math.max(0, Math.min(1, ((s - n) * i + (t - o) * h) / (i * i + h * h)));
     if (Math.hypot(s - n - i * l, t - o - h * l) < hw) return !0;
   }
-  return Math.hypot(s - bo[0], t - bo[2]) < 8;
+  return Math.hypot(s - bo[0], t - bo[2]) < 12;
 }
 function jn({ cx: s, cz: t, w: e, d: n, count: o, seed: r = 3, height: a = [4, 10], avoid: i = null, segs: sg = 4 }) {
   let h = xt(r),
@@ -5490,24 +5509,54 @@ function ua(s) {
   {
     let D = xt(61),
       F = [];
-    for (let _t = 0; _t <= 14; _t++) {
-      let Ft = _t / 14,
-        $e = 7.5 * (1 - Ft) + 0.9 * Ft;
-      F.push(new x.Vector2($e, 2.6 * Math.pow(Math.sin((Ft * Math.PI) / 2), 1.4) * (1 - 0.25 * Ft * Ft)));
+    /* A fire ant mound: a low dome of loose, granular soil pushed up out of the turf, darker and
+       damp where it was dug last, with crumbs spilled round the foot of it and the entrance on top. */
+    let mR = 10.5,
+      mH = 6.2;
+    for (let _t = 0; _t <= 22; _t++) {
+      let Ft = _t / 22,
+        $e = mR * (1 - Ft) + 1.1 * Ft;
+      F.push(new x.Vector2($e, mH * Math.pow(Math.sin((Ft * Math.PI) / 2), 1.25) * (1 - 0.2 * Ft * Ft)));
     }
-    let B = new x.LatheGeometry(F.reverse(), 40),
-      I = B.attributes.position;
+    let B = new x.LatheGeometry(F, 64),
+      I = B.attributes.position,
+      mc = new Float32Array(I.count * 3);
     for (let _t = 0; _t < I.count; _t++) {
-      let Ft = I.getY(_t),
-        $e = (D() - 0.5) * 0.35 * Math.min(1, Ft + 0.2);
-      I.setXYZ(_t, I.getX(_t) * (1 + (D() - 0.5) * 0.08), Ft + $e, I.getZ(_t) * (1 + (D() - 0.5) * 0.08));
+      let Ft = I.getX(_t),
+        $e = I.getY(_t),
+        jo = I.getZ(_t),
+        ke = ao(Ft * 0.5, $e * 0.5, jo * 0.5, 3, 7) * 0.9 + ao(Ft * 1.7, $e * 1.7, jo * 1.7, 2, 11) * 0.35,
+        Co = Math.min(1, $e / 1.2 + 0.25),
+        ve = 1 + ke * 0.1 * Co,
+        sh = 0.8 + ke * 0.3 + ($e / mH) * 0.12;
+      I.setXYZ(_t, Ft * ve, $e + ke * 0.5 * Co, jo * ve), (mc[_t * 3] = 0.3 * sh), (mc[_t * 3 + 1] = 0.2 * sh), (mc[_t * 3 + 2] = 0.11 * sh);
     }
-    B.computeVertexNormals();
-    let ot = new x.MeshStandardMaterial({ color: 9074008, roughness: 1, flatShading: !0 }),
+    B.setAttribute("color", new x.BufferAttribute(mc, 3)), B.computeVertexNormals();
+    let ot = Cu(new x.MeshStandardMaterial({ vertexColors: !0, roughness: 1 }), { scale: 2.6, bump: 0.16, tone: 0.55, key: "mound" }),
       pt = new x.Mesh(B, ot);
-    pt.position.set(bo[0], -0.2, bo[2]), (pt.receiveShadow = !0), e.add(pt);
-    let bt = new x.Mesh(new x.CircleGeometry(0.75, 16), new x.MeshBasicMaterial({ color: 854535 }));
-    (bt.rotation.x = -Math.PI / 2), bt.position.set(bo[0], 2.15, bo[2]), e.add(bt);
+    pt.position.set(bo[0], -0.3, bo[2]), (pt.receiveShadow = pt.castShadow = !0), e.add(pt);
+    let bt = new x.Mesh(new x.CircleGeometry(1.05, 20), new x.MeshBasicMaterial({ color: 525314 }));
+    (bt.rotation.x = -Math.PI / 2), bt.position.set(bo[0], mH * 0.8 - 0.3 + 0.1, bo[2]), e.add(bt);
+    {
+      let cr = new x.InstancedMesh(new x.IcosahedronGeometry(1, 0), new x.MeshStandardMaterial({ color: 6441776, roughness: 1, flatShading: !0 }), 260),
+        cm = new x.Matrix4(),
+        cq = new x.Quaternion(),
+        ce2 = new x.Euler();
+      for (let _t = 0; _t < 260; _t++) {
+        let Ft = D() * Math.PI * 2,
+          $e = mR * (0.25 + Math.pow(D(), 0.6) * 1.05),
+          jo = Math.max(0, 1 - $e / mR),
+          ke = 0.1 + D() * D() * 0.26;
+        ce2.set(D() * 6, D() * 6, D() * 6),
+          cm.compose(
+            new x.Vector3(bo[0] + Math.cos(Ft) * $e, -0.3 + mH * Math.pow(Math.sin((jo * Math.PI) / 2), 1.25) * (1 - 0.2 * jo * jo) + ke * 0.5, bo[2] + Math.sin(Ft) * $e),
+            cq.setFromEuler(ce2),
+            new x.Vector3(ke, ke * 0.7, ke),
+          ),
+          cr.setMatrixAt(_t, cm);
+      }
+      (cr.receiveShadow = !0), e.add(cr);
+    }
     let Mt = [new x.Vector3(bo[0], 0.12, bo[2]), ...Ce.map(([_t, , Ft]) => new x.Vector3(_t, 0.12, Ft))],
       Lt = new x.CatmullRomCurve3(Mt),
       Bt = 80,
