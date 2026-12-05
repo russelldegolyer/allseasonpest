@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261205p"
-JS_V = "16"
+CSS_V = "20261205q"
+JS_V = "17"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -135,7 +135,7 @@ def closing(photo=True):
           <h2 class="label" id="cta-title">Seeing bugs? Text us.</h2>
           <a class="closing-number" href="{SMS}" aria-label="Text {PHONE_DISPLAY}">{PHONE_DISPLAY}</a>
         </div>
-        <p class="closing-text">We’re a mobile service, so we come to you in Jonesboro, Lake City and nearby. Send your address and what you’re seeing. A photo helps.</p>
+        <p class="closing-text"><span class="lit">We’re a mobile service, so we come to you in Jonesboro, Lake City and nearby. Send your address and what you’re seeing. A photo helps.</span></p>
         <div class="btn-row closing-btns">
           <a class="btn btn-primary" href="{SMS}">Text to book {I['sms']}</a>
           <a class="btn" href="{MAILTO}">Email us {I['mail']}</a>
@@ -328,7 +328,7 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
         </ul>
         <div class="price">
           <p class="price-fig">$60–$200</p>
-          <p class="price-text">Most services fall in this range, depending on your home and what we’re treating. Text us your address for an exact price.</p>
+          <p class="price-text"><span class="lit">Most services fall in this range, depending on your home and what we’re treating. Text us your address for an exact price.</span></p>
         </div>
         <p class="note">We don’t do termites, bed bugs, mosquitoes or weed control.</p>
       </div>
@@ -374,7 +374,7 @@ def svc_article(s, aid=None, name=None, intro=None, facts=None, link=True):
             <p class="label">{s['tag']}</p>
           </div>
           <div class="svc-body">
-            <p class="svc-intro">{intro or s['intro']}</p>
+            <p class="svc-intro"><span class="lit">{intro or s['intro']}</span></p>
             <dl class="facts">
 {facts_html(facts or s['facts'])}
             </dl>{link_html}
@@ -430,7 +430,7 @@ about = f"""    <section class="page-hero plain about-hero" aria-labelledby="pag
     <section class="section" aria-labelledby="work-title">
       <div class="wrap how">
         <h2 class="h2" id="work-title">How we work</h2>
-        <p class="statement" data-lit>We come to your home, treat it the right way, and keep pest pressure low with a plan that makes sense for the house and the time of year. No recycled corporate scripts and no surprise billing.</p>
+        <p class="statement" data-lit><span class="lit">We come to your home, treat it the right way, and keep pest pressure low with a plan that makes sense for the house and the time of year. No recycled corporate scripts and no surprise billing.</span></p>
         <ul class="checklist">
           <li><strong>Outside first</strong><span>Stopping pests at the foundation and eaves before they get in, instead of a rushed spray-and-go visit.</span></li>
           <li><strong>Recurring service that builds</strong><span>Protection that holds up over time, not just the day of the visit.</span></li>

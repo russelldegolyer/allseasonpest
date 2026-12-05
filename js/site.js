@@ -201,9 +201,10 @@
     });
   }
 
-  // A paragraph that lights up word by word as it scrolls through the screen
+  // A paragraph that lights up as it scrolls through the screen. Newer browsers do this in CSS alone (.lit); this is the fallback
   var lit = document.querySelector("[data-lit]");
-  if (lit && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  var cssLit = window.CSS && CSS.supports && CSS.supports("animation-timeline: view()");
+  if (lit && !cssLit && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     var words = lit.textContent.trim().split(/\s+/);
     lit.setAttribute("aria-label", lit.textContent.trim());
     lit.innerHTML = words.map(function (w) { return '<span class="lit-w" aria-hidden="true">' + w + "</span>"; }).join(" ");
