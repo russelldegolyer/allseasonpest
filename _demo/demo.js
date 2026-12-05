@@ -1994,9 +1994,9 @@ var po = [
   },
   { p: 0.701, look: [236, 60, -405], pos: [168, 92, -640], fov: 31, exposure: 1.02, key: 0.9, aperture: 0.3, rim: 0.1, trace: 0.05 },
   { p: 0.718, look: [280, 125, -405], pos: [70, 175, -1110], fov: 32, exposure: 1, key: 0.85, aperture: 0.3, rim: 0.08, trace: 0.1 },
-  { p: 0.778, look: [80, 150, -150], pos: [1050, 430, -1450], fov: 34, exposure: 1, key: 0.5, aperture: 0.6, rim: 0.06, trace: 0.6 },
-  { p: 0.832, look: [0, 165, 0], pos: [2050, 620, 900], fov: 34, exposure: 1, key: 0.5, aperture: 0.7, rim: 0.06, trace: 1 },
-  { p: 0.88, look: [-80, 160, 0], pos: [480, 360, 2150], fov: 34, exposure: 1, key: 0.5, aperture: 0.7, rim: 0.06, trace: 1 },
+  { p: 0.778, look: [80, 150, -150], pos: [1050, 430, -1450], fov: 34, exposure: 1, key: 0.5, aperture: 0.6, rim: 0.06, trace: 0.6, pull: 1.35 },
+  { p: 0.832, look: [0, 165, 0], pos: [2050, 620, 900], fov: 34, exposure: 1, key: 0.5, aperture: 0.7, rim: 0.06, trace: 1, pull: 1.7 },
+  { p: 0.88, look: [-80, 160, 0], pos: [480, 360, 2150], fov: 34, exposure: 1, key: 0.5, aperture: 0.7, rim: 0.06, trace: 1, pull: 1.7 },
   {
     p: 0.922,
     look: [-430, 105, 120],
@@ -2007,6 +2007,7 @@ var po = [
     aperture: 0.6,
     rim: 0.06,
     trace: 0.8,
+    pull: 1.28,
     tangent: { py: -3890.599, pz: -61472.906, tx: -12165.23, ty: -3303.058 },
   },
   { p: 0.938, look: [-590, 58, -205], pos: [-1229, 185, 791], fov: 32, exposure: 1, key: 0.7, aperture: 0.35, rim: 0.08, trace: 0.3 },
@@ -8673,7 +8674,7 @@ var cn = class {
         let l = n[i] || (n[i] = {});
         (l.id = a.id),
           (l.group = a.group),
-          (l.x = (o.x * 0.5 + 0.5) * t),
+          (l.x = Math.min(t - 24, Math.max(24, (o.x * 0.5 + 0.5) * t))),
           (l.y = (-o.y * 0.5 + 0.5) * e),
           (l.visible = h && o.z < 1 && Math.abs(o.x) < 0.95 && Math.abs(o.y) < 0.9);
       }),
@@ -9952,7 +9953,8 @@ function z0(s, t) {
     o !== er && ((er = o), document.documentElement.classList.toggle("bright-bg", o));
   }
   Ee && !Wt.moving && A0(),
-    (kt.adaptHold = !!Ee && !Wt.moving),
+    !Ee && !Wt.moving && WQ(),
+    (kt.adaptHold = (!!Ee || !wq || wq.length > 0) && !Wt.moving),
     ds && _0(s),
     yn &&
       yn.update(Wt.projectBugs(kt.width, kt.height, Eo, !pn() && Math.abs(n - e) < 1e-6 && !document.body.classList.contains("dip"), T0)),
@@ -10037,6 +10039,55 @@ function V0() {
   );
 }
 var Wa = ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap", "bumpMap"];
+/* Scenes ahead, drawn before they are reached. Compiling shaders is not enough on a phone: the
+   first real draw of a scene still has to upload its meshes and build its pipelines, which is the
+   stutter on a first pass that is gone on the second. So while the picture is still (and during
+   loading, for the first few), each stop and the stretch between is drawn once, unseen, from its
+   own camera, nearest ahead first. */
+var wq = null,
+  wcam = null,
+  wlast = 0,
+  wn4 = 0;
+function WV(s) {
+  let t = kt.renderer,
+    e = Wt.path.sample(me(s), { pos: [0, 0, 0], look: [0, 0, 0], params: {} });
+  wcam || (wcam = kt.camera.clone()),
+    wcam.copy(kt.camera),
+    wcam.position.fromArray(e.pos),
+    wcam.up.set(0, 1, 0),
+    wcam.lookAt(e.look[0], e.look[1], e.look[2]),
+    (wcam.fov = Math.min(75, e.fov * 1.7)),
+    wcam.clearViewOffset(),
+    wcam.updateProjectionMatrix(),
+    wcam.updateMatrixWorld();
+  let n = t.shadowMap.autoUpdate;
+  t.shadowMap.autoUpdate = !1;
+  try {
+    t.setRenderTarget(kt.mainTarget || null), t.render(kt.scene, wcam);
+  } catch {}
+  (t.shadowMap.autoUpdate = n), t.setRenderTarget(null);
+}
+function WQ() {
+  if (!wq) {
+    wq = [];
+    for (let e = 0; e < Vo.length; e++) {
+      let n = Vo[e][0],
+        o = me(Vo[(e + 1) % Vo.length][0] - n);
+      wq.push(n, me(n + o / 3), me(n + (2 * o) / 3));
+    }
+  }
+  let s = performance.now();
+  if (!wq.length || s - wlast < 140 || document.body.classList.contains("dip")) return;
+  wlast = s;
+  let t = 0,
+    e = 9,
+    n = wn4++ % 4 === 3;
+  for (let o = 0; o < wq.length; o++) {
+    let r = n ? me(Eo - wq[o]) : me(wq[o] - Eo);
+    r < e && ((e = r), (t = o));
+  }
+  WV(wq.splice(t, 1)[0]);
+}
 function A0() {
   let s = kt.renderer,
     t = performance.now();
@@ -10190,6 +10241,8 @@ async function G0() {
       kt.composer.render(1 / 60),
       r(0.9 + 0.05 * (l + 1), "Lighting"),
       await new Promise((c) => requestAnimationFrame(c));
+  for (let l of [0.096, 0.112, 0.126, 0.14, 0.153, 0.192, 0.923, 0.966])
+    WV(l), await new Promise((c) => requestAnimationFrame(c));
   if (
     ((Ee = V0()),
     (kt.dof.enabled = !1),
@@ -10223,6 +10276,7 @@ async function G0() {
     (window.__hsObstacles = () => Ja),
     (window.__stats = () => kt.summary()),
     (window.__warmLeft = (l) => (l && (Ee = null), Ee ? Ee.length : 0)),
+    (window.__viewsLeft = () => (wq ? wq.length : -1)),
     (window.__manual = () => kt.stop()),
     (window.__place = (l, c = 12, u = 1 / 30) => {
       It.reset(l);
