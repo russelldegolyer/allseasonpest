@@ -2304,13 +2304,13 @@ body {
   .js .season-stage[data-dir="next"] .season-panel { animation: season-next .42s var(--ease) both; }
   .js .season-stage[data-dir="prev"] .season-panel { animation: season-prev .42s var(--ease) both; }
 }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (hover: hover) {
   .season-stage::before {
     content: ""; position: absolute; left: -6%; right: -6%; top: -40px; height: 260px; z-index: -1; pointer-events: none;
     background: radial-gradient(60% 100% at 30% 0%, rgba(var(--tint), .13), rgba(var(--tint), 0) 70%); transition: background .5s var(--ease);
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
   .season-stage {
     margin-inline: calc(var(--inset) - var(--gutter)); padding: 8px 26px 30px; overflow: hidden; isolation: isolate;
     border-radius: var(--r-xl); border: 1px solid rgba(255, 255, 255, .13); box-shadow: var(--sheen);
@@ -2409,4 +2409,10 @@ body {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 4px 12px -6px rgba(0, 0, 0, .7);
   }
   .locs { gap: 10px; }
+}
+/* touch screens wider than a phone held upright (a phone on its side, a tablet): the season wheel fills the text column */
+@media (min-width: 761px) and (hover: none) and (pointer: coarse) {
+  .season-stage { margin-inline: 0; padding: 10px 34px 34px; }
+  .now-flag { width: 6px; height: 6px; padding: 0; overflow: hidden; font-size: 0; }
+  .season-panel { gap: 28px 56px; }
 }
