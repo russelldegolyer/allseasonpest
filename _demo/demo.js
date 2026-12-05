@@ -3149,7 +3149,7 @@ function Kr(s) {
       Pt = Y.ry,
       Dt = Y.len,
       qt = new y.Mesh(new y.BoxGeometry(Dt, 1.2, f), new y.MeshStandardMaterial({ color: 1710877, roughness: 0.7 }));
-    qt.position.set(0, C.floor + m + 0.6, -f / 2),
+    qt.position.set(0, C.floor + m + 0.6, -f / 2 - 0.2),
       qt.applyMatrix4(new y.Matrix4().makeRotationY(Pt)),
       qt.position.add(new y.Vector3(wt, 0, vt)),
       t.add(qt);
@@ -3306,8 +3306,8 @@ function Kr(s) {
     qt.position.set(W, (L.outletY + C.eaveY - 9) / 2, ct), t.add(qt);
     let te = new y.Mesh(new y.BoxGeometry(7, 5, 34), c);
     te.position.set(W, 8, Y + J * 22), t.add(te);
-    let se = new y.Mesh(new y.BoxGeometry(26, 3, 50), new y.MeshStandardMaterial({ color: 7170661, roughness: 0.9 }));
-    se.position.set(W, 1.5, Y + J * 45), t.add(se);
+    let se = new y.Mesh(new y.BoxGeometry(26, 4.4, 50), new y.MeshStandardMaterial({ color: 7170661, roughness: 0.9 }));
+    se.position.set(W, 2.2, Y + J * 45), t.add(se);
   }
   let z = [],
     G = new y.MeshStandardMaterial({ color: 1776670, roughness: 0.5 }),
