@@ -238,12 +238,12 @@ function dr(s = 512, t = 11) {
   );
 }
 function ur(s = 256, t = 17) {
-  return Xe(`paper${s}${t}`, () =>
+  return Xe(`paper2${s}${t}`, () =>
     io(s, {
       heightFn: (e, n) => Ye(e * 4, n * 30, { octaves: 4, period: 4, seed: t }),
       colorFn: (e, n, o) => {
         let r = Ye(e * 2, n * 12, { octaves: 3, period: 2, seed: t + 5 }),
-          a = r > 0.55 ? [0.42, 0.4, 0.37] : r > 0.42 ? [0.33, 0.3, 0.27] : [0.26, 0.24, 0.22],
+          a = r > 0.55 ? [0.64, 0.61, 0.55] : r > 0.42 ? [0.5, 0.46, 0.41] : [0.37, 0.34, 0.3],
           i = 0.8 + o * 0.4;
         return [a[0] * i, a[1] * i, a[2] * i];
       },
@@ -4586,7 +4586,7 @@ function jn({ cx: s, cz: t, w: e, d: n, count: o, seed: r = 3, height: a = [4, 1
     c.setX(v, c.getX(v) * (1 - E * 0.9)), c.setZ(v, E * E * 0.3);
   }
   l.computeVertexNormals();
-  let u = new x.MeshStandardMaterial({ color: 16777215, roughness: 0.7, side: x.DoubleSide }),
+  let u = new x.MeshStandardMaterial({ color: 16777215, roughness: 0.56, side: x.DoubleSide }),
     d = { time: { value: 0 } };
   (u.onBeforeCompile = (v) => {
     (v.uniforms.time = d.time),
@@ -4596,7 +4596,8 @@ function jn({ cx: s, cz: t, w: e, d: n, count: o, seed: r = 3, height: a = [4, 1
           `#include <common>
 uniform float time;
 varying float vGH;
-varying float vBX;`,
+varying float vBX;
+varying float vBH;`,
         )
         .replace(
           "#include <beginnormal_vertex>",
@@ -4613,7 +4614,12 @@ varying float vBX;`,
         float gust = pow(max(sin(ip.z * 0.0042 - ip.x * 0.0013 + time * 0.85), 0.), 5.) * (0.6 + 0.4 * sin(time * 0.31 + ip.x * 0.003));
         float w = sin(time*1.1 + ip.x*0.021 + ip.z*0.017) * 0.5 + sin(time*2.3 + ip.x*0.06) * 0.2 + gust * 1.4;
         transformed.z += w * position.y * position.y * 0.5;
-        transformed.x += w * position.y * 0.12;`,
+        transformed.x += w * position.y * 0.12;
+        // no two blades stand alike: each bows over by its own amount, the tall ones most
+        vBH = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453);
+        float bow = (0.06 + 0.5 * vBH * vBH) * position.y * position.y;
+        transformed.z += bow * length(instanceMatrix[1].xyz);
+        transformed.y -= bow * 0.3;`,
         ));
     let E = u.userData.baked ? "bakeGlowVis" : "1.";
     v.fragmentShader = v.fragmentShader
@@ -4621,7 +4627,8 @@ varying float vBX;`,
         "#include <common>",
         `#include <common>
 varying float vGH;
-varying float vBX;`,
+varying float vBX;
+varying float vBH;`,
       )
       .replace(
         "#include <color_fragment>",
@@ -4629,7 +4636,10 @@ varying float vBX;`,
         // dark down among the stems, lighter and a little dry toward the tip; a midrib and fine veins
         diffuseColor.rgb *= mix(0.34, 1., smoothstep(0., 0.7, vGH));
         diffuseColor.rgb *= (0.84 + 0.16 * smoothstep(0.03, 0.2, abs(vBX))) * (1. + 0.05 * sin(vBX * 44.));
-        diffuseColor.rgb *= mix(vec3(1.), vec3(1.22, 1.1, 0.72), smoothstep(0.72, 1., vGH) * 0.4);`,
+        diffuseColor.rgb *= mix(vec3(1.), vec3(1.22, 1.1, 0.72), smoothstep(0.72, 1., vGH) * 0.4);
+        // the odd blade gone to straw, and a paler underside
+        diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * vec3(2.1, 1.7, 0.85), smoothstep(0.9, 0.97, fract(vBH * 7.31)) * 0.75);
+        diffuseColor.rgb *= gl_FrontFacing ? 1. : 0.86;`,
       )
       .replace(
         "#include <lights_fragment_end>",
@@ -4642,7 +4652,7 @@ varying float vBX;`,
         #endif`,
       );
   }),
-    (u.customProgramCacheKey = () => "grass3");
+    (u.customProgramCacheKey = () => "grass4");
   let p = new x.InstancedMesh(l, u, o),
     f = new x.Matrix4(),
     m = new x.Quaternion(),
@@ -5015,7 +5025,7 @@ function ua(s) {
         Bt = Math.sin(Mt) * Math.cos(bt) * Lt,
         de = Math.cos(Mt) * Lt,
         xe = Math.sin(Mt) * Math.sin(bt) * Lt,
-        lt = (55 + o() * 45) * B * (1.15 - Lt * 0.45) * 0.72;
+        lt = (55 + o() * 45) * B * (1.15 - Lt * 0.45) * 0.6;
       _.compose(
         new x.Vector3(D + Bt * 230 * B, I + 60 * B + de * 200 * B, F + xe * 230 * B),
         q.setFromEuler(new x.Euler(o(), o() * 6, o())),
@@ -5026,7 +5036,8 @@ function ua(s) {
   }
   (Uo.castShadow = !0), e.add(Uo);
   let ps = 140,
-    qo = new x.InstancedMesh(new x.PlaneGeometry(1, 1), De, ge.length * ps),
+    psx = 130,
+    qo = new x.InstancedMesh(new x.PlaneGeometry(1, 1), De, ge.length * (ps + psx)),
     Je = 0;
   for (let [D, F, B] of ge) {
     let I = 520 * B;
@@ -5037,7 +5048,7 @@ function ua(s) {
         Lt = Math.sin(bt) * Math.cos(pt) * Mt,
         Bt = Math.cos(bt) * Mt,
         de = Math.sin(bt) * Math.sin(pt) * Mt,
-        xe = (75 + o() * 40) * B;
+        xe = (75 + o() * 40) * B * 0.88;
       _.compose(
         new x.Vector3(D + Lt * 225 * B, I + 60 * B + Bt * 205 * B, F + de * 225 * B),
         q.setFromEuler(new x.Euler(o() * 6, o() * 6, o() * 6)),
@@ -5045,6 +5056,36 @@ function ua(s) {
       ),
         qo.setMatrixAt(Je++, _);
     }
+  }
+  {
+    /* More, smaller sprays out at the edge of each crown, so the outline is leaves rather than
+       the rounded masses inside; and every spray its own shade of green. */
+    let rs = xt(301),
+      cv = new x.Color();
+    for (let [D, F, B] of ge) {
+      let I = 520 * B;
+      for (let ot = 0; ot < psx; ot++) {
+        let pt = rs() * Math.PI * 2,
+          bt = Math.acos(2 * rs() - 1),
+          Mt = 0.82 + rs() * 0.3,
+          xe = (48 + rs() * 34) * B;
+        _.compose(
+          new x.Vector3(
+            D + Math.sin(bt) * Math.cos(pt) * Mt * 235 * B,
+            I + 60 * B + Math.cos(bt) * Mt * 210 * B,
+            F + Math.sin(bt) * Math.sin(pt) * Mt * 235 * B,
+          ),
+          q.setFromEuler(new x.Euler(rs() * 6, rs() * 6, rs() * 6)),
+          new x.Vector3(xe, xe, xe),
+        ),
+          qo.setMatrixAt(Je++, _);
+      }
+    }
+    for (let D = 0; D < Je; D++) {
+      let F = 0.72 + rs() * 0.5;
+      qo.setColorAt(D, cv.setRGB(F * (0.9 + rs() * 0.2), F, F * (0.8 + rs() * 0.3)));
+    }
+    qo.count = Je;
   }
   (qo.castShadow = !0), e.add(qo);
   let Wo = new x.MeshStandardMaterial({ color: 1381914, roughness: 0.9 }),
@@ -5564,7 +5605,7 @@ function ua(s) {
       count: Math.floor(9500 * s.density),
       height: [4, 11],
       seed: 31,
-      segs: 2,
+      segs: 3,
       avoid: (D, F) => Math.hypot(D - Qe.pos[0] + 2, F - Qe.pos[2] - 3) < 10.5,
     }),
     jn({
@@ -5575,7 +5616,7 @@ function ua(s) {
       count: Math.floor(26e3 * s.density),
       height: [3, 9],
       seed: 37,
-      segs: 2,
+      segs: 3,
       avoid: (D, F) => ha(D, F, 3.1),
     }),
     jn({
@@ -5586,7 +5627,7 @@ function ua(s) {
       count: Math.floor(15e3 * s.density),
       height: [4, 11],
       seed: 43,
-      segs: 2,
+      segs: 3,
       avoid: (D, F) => Math.hypot(D - Dt, F - qt) < ut.bucketR + 1 || Math.hypot(D - Dt - 70, F - qt - 36) < 18,
     }),
   ];
