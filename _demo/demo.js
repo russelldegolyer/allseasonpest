@@ -870,9 +870,16 @@ var Bs = class {
   }
   degrade() {
     this.degradeLevel++,
-      this.degradeLevel === 1 && ((this.dof.enabled = !1), (this.ao.enabled = !1)),
-      this.degradeLevel === 2 && this.bloom && (this.bloom.enabled = !1);
+      this.degradeLevel === 1 && ((this._fxWas = { dof: this.dof.enabled, ao: this.ao.enabled }), (this.dof.enabled = !1), (this.ao.enabled = !1)),
+      this.degradeLevel === 2 && this.bloom && ((this._bloomWas = this.bloom.enabled), (this.bloom.enabled = !1));
     for (let t of this.degradeHooks) t(this.degradeLevel);
+  }
+  /* Give back the last effect that was switched off (levels 1 and 2 only; level 3 thins the scene and stays). */
+  restore() {
+    if (this.degradeLevel === 2) this.bloom && (this.bloom.enabled = this._bloomWas ?? !0), this.degradeLevel--;
+    else if (this.degradeLevel === 1) (this.dof.enabled = this._fxWas?.dof ?? !0), (this.ao.enabled = this._fxWas?.ao ?? !0), this.degradeLevel--;
+    else return !1;
+    return !0;
   }
   adapt(t) {
     if (!this.adaptive || this.time < (this.adaptiveDelay || 0)) return;
@@ -890,19 +897,39 @@ var Bs = class {
     if (((e.length = 0), this.time - this._lastAdapt < (n ? 1.2 : 2.5))) return;
     let a = Math.min(window.devicePixelRatio || 1, this.quality.maxDpr);
     if (n) {
-      let i = this.time < (this._capUntil ?? 0) ? Math.min(a, this._cap) : a;
-      r > 1 / 45 && this.pixelRatio > this.quality.minDpr + 0.05
-        ? ((this._cap = this.pixelRatio * 0.9),
-          (this._capUntil = this.time + 60),
+      /* Phones. Three rules:
+         1. A cut (lower resolution, or an effect off) is kept only if it made frames faster. If it
+            did not, the device is being held to its pace by something else (a 30 fps limit in Low
+            Power Mode, or a busy moment), so the cut is undone and that pace is accepted for a while.
+         2. When frames are comfortably fast, quality comes back: resolution first, then the effects.
+         3. A resolution that proved too heavy is avoided for a short while, not for the whole visit. */
+      let i = this.time < (this._capUntil ?? 0) ? Math.min(a, this._cap) : a,
+        c = this._cut;
+      if (((this._cut = null), c && r > c.before * 0.88)) {
+        c.res ? this.setPixelRatio(c.res) : this.restore(),
+          (this._pace = r),
+          (this._paceN = Math.min(8, (this._paceN || 0.5) * 2)),
+          (this._paceUntil = this.time + 20 * this._paceN),
+          (this._capUntil = 0),
+          (this._lastAdapt = this.time);
+        return;
+      }
+      c && (this._paceN = 0);
+      let h = r > 1 / 45 && !(this.time < (this._paceUntil ?? 0) && r < this._pace * 1.25);
+      h && this.pixelRatio > this.quality.minDpr + 0.05
+        ? ((this._cut = { before: r, res: this.pixelRatio }),
+          (this._cap = this.pixelRatio * 0.92),
+          (this._capUntil = this.time + 15),
           this.setPixelRatio(this.pixelRatio * (r > 1 / 36 ? 0.75 : 0.85)),
           (this._lastAdapt = this.time),
-          (this._noUpUntil = this.time + 5))
-        : r > 1 / 30 && this.degradeLevel < 3
-          ? (this.degrade(), (this._lastAdapt = this.time), (this._noUpUntil = this.time + 5))
-          : r < 1 / 57 &&
-            this.pixelRatio < i - 0.05 &&
+          (this._noUpUntil = this.time + 4))
+        : h && r > 1 / 30 && this.degradeLevel < 2
+          ? ((this._cut = { before: r }), this.degrade(), (this._lastAdapt = this.time), (this._noUpUntil = this.time + 4))
+          : r < 1 / 55 &&
             this.time > (this._noUpUntil ?? 0) &&
-            (this.setPixelRatio(Math.min(i, this.pixelRatio * 1.15)), (this._lastAdapt = this.time));
+            (this.pixelRatio < i - 0.05
+              ? (this.setPixelRatio(Math.min(i, this.pixelRatio * 1.15)), (this._lastAdapt = this.time))
+              : this.pixelRatio >= a - 0.05 && this.restore() && ((this._lastAdapt = this.time), (this._noUpUntil = this.time + 4)));
       return;
     }
     r > 1 / 45 && this.pixelRatio > this.quality.minDpr + 0.05
@@ -1524,7 +1551,6 @@ var ho = (s, t = [0, 0, 0]) => {
       "a mosquito leaves the eave; the camera lets it go out over the yard, picks it up low in the grass, and settles on a tick at the roots with the mosquito behind",
     ],
     [0.537, "bucket", "the mosquito flies on to the bucket and lands inside it: eggs and larvae"],
-    [0.568, "bucket2", "risen out of the bucket and round to its side"],
     [0.612, null, "down behind the anthill: ants coming out of it, the trail setting off through the grass toward the patio"],
     [0.632, "ants", "over the lawn toward the lit back of the house, down the ant trail to where it climbs onto the patio"],
     [0.672, null, "up the foundation with the ants as they climb into the gap under the siding"],
@@ -1613,14 +1639,14 @@ var po = [
     look: [-620, 8, -309],
     pos: [-662, 44, -250],
     fov: 26,
-    exposure: 1.04,
+    exposure: 1.16,
     key: 1,
     aperture: 0.1,
     rim: 0.12,
     trace: 0,
     keyY: 1.4,
   },
-  { p: 0.14, look: [-611, 41, -338], pos: [-652, 74, -282], fov: 16, exposure: 1.04, key: 1, aperture: 0.1, rim: 0.12, trace: 0 },
+  { p: 0.14, look: [-611, 41, -338], pos: [-652, 74, -282], fov: 16, exposure: 1.18, key: 1, aperture: 0.1, rim: 0.12, trace: 0 },
   { p: 0.166, look: [-622, 110, -380], pos: [-790, 132, -430], fov: 30, exposure: 1.03, key: 0.95, aperture: 0.3, rim: 0.1, trace: 0 },
   { p: 0.192, look: [-605, 195, -405], pos: [-980, 195, -740], fov: 36, exposure: 1.03, key: 0.85, aperture: 0.6, rim: 0.08, trace: 0 },
   { p: 0.228, look: [-560, 258, -432], pos: [-700, 205, -505], fov: 31, exposure: 1.03, key: 0.95, aperture: 0.3, rim: 0.12, trace: 0 },
@@ -1771,14 +1797,14 @@ var po = [
     trace: 0,
   },
   { p: 0.632, look: [103, 2.5, -664], pos: [93.3, 16, -687.8], fov: 30, exposure: 1.05, key: 1, aperture: 0.25, rim: 0.1, trace: 0 },
-  { p: 0.658, look: [128, 5, -540], pos: [104, 42, -612], fov: 30, exposure: 1.05, key: 1, aperture: 0.3, rim: 0.1, trace: 0 },
-  { p: 0.672, look: [172.5, 35, -401], pos: [154, 32, -445], fov: 30, exposure: 1.05, key: 1, aperture: 0.25, rim: 0.1, trace: 0 },
+  { p: 0.658, look: [128, 5, -540], pos: [104, 42, -612], fov: 30, exposure: 1.22, key: 1, aperture: 0.3, rim: 0.1, trace: 0 },
+  { p: 0.672, look: [172.5, 35, -401], pos: [154, 32, -445], fov: 30, exposure: 1.34, key: 1, aperture: 0.25, rim: 0.1, trace: 0 },
   {
     p: 0.684,
     look: [178, 44, -403],
     pos: [145, 85, -530],
     fov: 33,
-    exposure: 1.05,
+    exposure: 1.2,
     key: 1,
     aperture: 0.4,
     rim: 0.1,
@@ -8736,7 +8762,7 @@ var Sa = (s, t = document) => t.querySelector(s),
       "Loxosceles reclusa",
       "A shy spider with a venomous bite that can need a doctor. It\u2019s common in and around Northeast Arkansas homes.",
       "Woodpiles, stored boxes, closets, garages: the dry, undisturbed gaps behind things nobody moves.",
-      "Our exterior-first general pest service treats the foundation, the edges and the hiding places around the house. If they turn up between visits, we come back at no charge.",
+      "Our general pest service treats the foundation, the edges and the hiding places around the house. If they turn up between visits, we come back at no charge.",
       "General pest (spiders, ants and more)",
     ],
     cellar: [
@@ -8760,8 +8786,8 @@ var Sa = (s, t = document) => t.querySelector(s),
       "Polistes",
       "They sting to defend the nest, and a nest started under an eave or by a door keeps growing all summer.",
       "Under eaves and soffits, porch ceilings, gutters, shutters, grill covers and play sets.",
-      "Wasp control: we take care of active nests and treat the eaves where they like to start new ones.",
-      "Wasp control",
+      "Wasps are part of general pest service: we knock down and treat nests on every visit, and come back free if they rebuild.",
+      "General pest (spiders, ants and more)",
     ],
     mosquito: [
       "Asian tiger mosquito",
@@ -9792,6 +9818,11 @@ async function G0() {
     R0(),
     gn(),
     window.addEventListener("resize", gn),
+    (() => {
+      let l = document.getElementById("scene"), c = 0, u = screen.orientation?.type ?? window.orientation;
+      let d = () => { let p = screen.orientation?.type ?? window.orientation; p !== u && ((u = p), l.classList.add("cut"), clearTimeout(c), (c = setTimeout(() => l.classList.remove("cut"), 380))); };
+      window.addEventListener("orientationchange", d), window.addEventListener("resize", d);
+    })(),
     document.fonts?.ready.then(gn),
     window.addEventListener(
       "pointermove",
