@@ -985,10 +985,10 @@ var jt = { anchor: [-628, 4, -305], slab: { x0: -715, x1: -600, z0: -400, z1: 36
     [0.44, [-226, 17, -932]],
     [0.458, [-215.5, 2.2, -945]],
     [0.484, [-198, 17, -966]],
-    [0.52, [-116, 48, -1087]],
-    [0.53, [-111, 37.5, -1098]],
-    [0.536, [-111.7, 33.4, -1104.2]],
-    [0.6, [-111.7, 33.4, -1104.2]],
+    [0.52, [-114, 50, -1094]],
+    [0.53, [-109, 37.5, -1082]],
+    [0.536, [-108.3, 33.4, -1075.8]],
+    [0.6, [-108.3, 33.4, -1075.8]],
   ],
   li = 0.536,
   yr = (s, t) =>
@@ -1740,14 +1740,16 @@ var Ao = {
             ? 1.15
             : Gr(s) && Gr(t)
               ? Ar.scale
-              : Bk(s) && Bk(t)
-                ? 1.6
+              : Tk(s) && Tk(t)
+                ? 1.5
+                : Bk(s) && Bk(t)
+                  ? 1.2
                 : Dr(s) && Dr(t)
                   ? wi
                   : Fz(s) && Fz(t)
                     ? 1.25
                     : 1,
-    weight: (s) => 1 + Ar.extra * gi(s, 0.25, 0.262, 0.358, 0.374) + 1.7 * gi(s, 0.418, 0.438, 0.4585, 0.459),
+    weight: (s) => 1 + Ar.extra * gi(s, 0.25, 0.262, 0.358, 0.374) + 1.7 * gi(s, 0.418, 0.438, 0.4585, 0.459) + 6 * gi(s, 0.508, 0.515, 0.5372, 0.5376),
   },
   Ar = { extra: 1.2, scale: 1.62 };
 function Pr(s) {
@@ -1764,6 +1766,9 @@ function Ev(s) {
 }
 function Bk(s) {
   return s >= 0.536 && s <= 0.613;
+}
+function Tk(s) {
+  return s >= 0.457 && s <= 0.538;
 }
 function Fz(s) {
   return s >= 0.671 && s <= 0.719;
@@ -1880,68 +1885,34 @@ var po = [
     trace: 0,
     keyY: 1.4,
   },
+  /* The camera gets round behind the bucket ahead of the mosquito, so it flies toward the lens
+     and the bucket stop already looks back across the lawn at the house. From there the move to
+     the anthill is a straight push in toward the house, with no swing round afterwards. */
   {
     p: 0.492,
-    look: Ei(ho(0.492), Fe(uo, [0, 30, 0]), 0.35),
-    pos: ho(0.492, [-28, 26, 44]),
-    fov: 31,
-    exposure: 1.05,
-    key: 1,
-    aperture: 0.1,
-    rim: 0.22,
-    trace: 0,
-  },
-  {
-    p: 0.514,
-    look: ho(0.514),
-    pos: ho(0.514, [-24, 34, 54]),
-    fov: 31,
+    look: Ei(ho(0.492), Fe(uo, [0, 30, 0]), 0.3),
+    pos: ho(0.492, [-34, 26, -16]),
+    fov: 32,
     exposure: 1.05,
     key: 1,
     aperture: 0.12,
-    rim: 0.16,
+    rim: 0.22,
     trace: 0,
-    pull: 1.3,
   },
-  /* The bucket, from far enough back to read as a bucket: the whole rim, the water in it, the
-     mosquito on the inside wall above the waterline, and the lawn round it. */
-  { p: 0.522, look: Fe(uo, [0, 33, -6]), pos: Fe(uo, [-12, 68, 62]), fov: 31, exposure: 1.05, key: 1, aperture: 0.16, rim: 0.14, trace: 0, pull: 1.4 },
+  { p: 0.514, look: ho(0.514), pos: ho(0.514, [-6, 20, -66]), fov: 36, exposure: 1.05, key: 1, aperture: 0.2, rim: 0.16, trace: 0, pull: 1.2 },
   {
     p: 0.537,
-    look: Fe(uo, [3, 31, -7]),
-    pos: Fe(uo, [-9, 66, 52]),
-    fov: 28,
+    look: Fe(uo, [3, 43, 10]),
+    pos: Fe(uo, [-10, 63, -47]),
+    fov: 46,
     exposure: 1.06,
     key: 1,
-    aperture: 0.14,
+    aperture: 0.5,
     rim: 0.14,
     trace: 0,
-    pull: 1.5,
+    pull: 1.25,
   },
-  {
-    p: 0.558,
-    look: Fe(uo, [0, 27, -3]),
-    pos: Fe(uo, [-34, 56, 38]),
-    fov: 31,
-    exposure: 1.04,
-    key: 0.95,
-    aperture: 0.16,
-    rim: 0.12,
-    trace: 0,
-  },
-  {
-    p: 0.568,
-    look: Fe(uo, [2, 20, 0]),
-    pos: Fe(uo, [-78, 64, 6]),
-    fov: 32,
-    exposure: 1.03,
-    key: 0.9,
-    aperture: 0.22,
-    rim: 0.12,
-    trace: 0,
-    pull: 1.5,
-    tangent: { ty: 0 },
-  },
+  { p: 0.566, look: Fe(uo, [60, 30, 120]), pos: Fe(uo, [0, 78, -10]), fov: 36, exposure: 1.04, key: 0.9, aperture: 0.4, rim: 0.12, trace: 0 },
   { p: 0.59, look: [70, 8, -745], pos: [-60, 75, -950], fov: 32, exposure: 1.02, key: 0.85, aperture: 0.3, rim: 0.1, trace: 0 },
   {
     p: 0.612,
@@ -5697,7 +5668,7 @@ function pa(s, t) {
     let Z = (r() - 0.5) * (r() < 0.75 ? 1.6 : 4.5),
       st = Be + 0.2 + Math.pow(r(), 1.6) * 2.3,
       at = ts(st) * Math.cos(Math.PI / 96) - 0.012;
-    M.set(n + Math.sin(Z) * at, st, o - Math.cos(Z) * at), b.set(0, -Z, 0, "YXZ"), m.setFromEuler(b);
+    M.set(n - Math.sin(Z) * at, st, o + Math.cos(Z) * at), b.set(0, Math.PI - Z, 0, "YXZ"), m.setFromEuler(b);
     let Tt = new nt.Quaternion().setFromAxisAngle(new nt.Vector3(0, 0, 1), (r() - 0.5) * 1.6);
     m.multiply(Tt);
     let Ct = 0.042 + r() * 0.014;
@@ -5799,8 +5770,8 @@ function fa() {
     e = -0.12,
     n = Be + 2.1,
     o = ts(n),
-    r = new nt.Vector3(-Math.sin(e), 0, Math.cos(e)),
-    a = new nt.Vector3(s + Math.sin(e) * o, n, t - Math.cos(e) * o);
+    r = new nt.Vector3(Math.sin(e), 0, -Math.cos(e)),
+    a = new nt.Vector3(s - Math.sin(e) * o, n, t + Math.cos(e) * o);
   return { wall: a, n: r, pos: a.clone().addScaledVector(r, 0.2) };
 }
 import * as Ae from "three";
@@ -10223,7 +10194,7 @@ async function G0() {
   }
   document.documentElement.classList.add("film");
   let e = (l, c) => {
-      (La.style.width = `${Math.round(l * 100)}%`), c && (mn.textContent = c);
+      (La.style.transform = `scaleX(${Math.min(1, l).toFixed(3)})`), (document.getElementById("loaderPct").textContent = `${Math.round(Math.min(1, l) * 100)}%`), c && (mn.textContent = c);
     },
     n = new URLSearchParams(location.search),
     o = n.get("bake") === "0" ? null : Cr();
@@ -10233,10 +10204,10 @@ async function G0() {
     await o,
     (Wt = new cn(kt));
   let r = (l, c) => {
-    (La.style.width = `${Math.round(l * 100)}%`), c && (mn.textContent = c);
+    (La.style.transform = `scaleX(${Math.min(1, l).toFixed(3)})`), (document.getElementById("loaderPct").textContent = `${Math.round(Math.min(1, l) * 100)}%`), c && (mn.textContent = c);
   };
   try {
-    await Wt.build((l, c) => r(0.25 + l * 0.55, c === "Done" ? "Lighting" : c));
+    await Wt.build((l, c) => r(0.25 + l * 0.5, c === "Done" ? "Lighting" : c));
   } catch (l) {
     console.error(l), Cs();
     return;
@@ -10302,17 +10273,20 @@ async function G0() {
     qe("#brandLink").addEventListener("click", (l) => {
       l.preventDefault(), zs(), It.goToPhase(me(Pe.toScroll(Xo[0].land)));
     }),
-    r(0.84, "Lighting"),
+    r(0.78, "Lighting"),
     await new Promise((l) => requestAnimationFrame(l));
   let h = me(Pe.toFilm(No));
   for (let l = 0; l < 2; l++)
     Wt.update(1 / 60, l / 60, h, So, 1),
       l === 0 && (kt.shafts.strength = Math.max(kt.shafts.strength, 0.5)),
       kt.composer.render(1 / 60),
-      r(0.9 + 0.05 * (l + 1), "Lighting"),
+      r(0.8 + 0.03 * (l + 1), "Lighting"),
       await new Promise((c) => requestAnimationFrame(c));
-  for (let l of [0.096, 0.112, 0.126, 0.14, 0.153, 0.192, 0.923, 0.966])
-    WV(l), await new Promise((c) => requestAnimationFrame(c));
+  {
+    let l = [0.096, 0.112, 0.126, 0.14, 0.153, 0.192, 0.923, 0.966];
+    for (let c = 0; c < l.length; c++)
+      WV(l[c]), r(0.86 + (0.14 * (c + 1)) / l.length, "Getting the first scenes ready"), await new Promise((u) => requestAnimationFrame(u));
+  }
   if (
     ((Ee = V0()),
     (kt.dof.enabled = !1),

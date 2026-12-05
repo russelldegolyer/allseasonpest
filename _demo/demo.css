@@ -65,14 +65,30 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .loader { position: fixed; inset: 0; z-index: 80; background: var(--ink); display: grid; place-content: center; gap: 18px; justify-items: center; transition: opacity .9s ease .1s, visibility 0s linear 1s; }
 .loader-mark { margin: 0; line-height: 0; }
 .logo-loader { width: min(420px, 78vw); height: auto; display: block; }
-.loader-track { width: min(260px, 60vw); height: 1px; background: var(--line); overflow: hidden; }
-.loader-bar { display: block; height: 100%; width: 0; background: var(--crimson); box-shadow: 0 0 10px var(--crimson); transition: width .35s ease; }
+.loader > * { position: relative; }
+/* Everything that moves here is a transform or an opacity animation, which the browser keeps
+   running on its own while the page is busy building the scene, so the screen never looks stuck. */
+.loader-glow { position: absolute; left: 50%; top: 50%; width: min(760px, 130vw); aspect-ratio: 1.7; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(145,24,13,.36), rgba(145,24,13,.1) 55%, rgba(145,24,13,0) 72%);
+  transform: translate(-50%, -60%); animation: ldGlow 2.8s ease-in-out infinite; will-change: transform, opacity; }
+@keyframes ldGlow { 0%, 100% { opacity: .4; transform: translate(-50%, -60%) scale(.92); } 50% { opacity: 1; transform: translate(-50%, -60%) scale(1.08); } }
+.loader-track { width: min(300px, 66vw); height: 2px; background: rgba(241,237,232,.14); overflow: hidden; border-radius: 2px; margin-top: 6px; }
+.loader-bar { display: block; height: 100%; width: 100%; background: var(--crimson); box-shadow: 0 0 12px var(--crimson); transform: scaleX(0); transform-origin: 0 50%; transition: transform .6s cubic-bezier(.2,.7,.2,1); will-change: transform; }
+.loader-sweep { position: absolute; inset: 0 auto 0 0; width: 34%; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.8), rgba(255,255,255,0)); animation: ldSweep 1.3s linear infinite; will-change: transform; }
+@keyframes ldSweep { from { transform: translateX(-110%); } to { transform: translateX(310%); } }
+.loader-row { display: flex; align-items: center; gap: 10px; min-height: 1em; }
 .loader-text { font: 500 .68rem/1 var(--f-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--ash); }
+.loader-pct { font: 500 .68rem/1 var(--f-mono); letter-spacing: .08em; color: var(--paper, #f1ede8); min-width: 3ch; text-align: right; }
+.loader-dots { display: inline-flex; gap: 4px; }
+.loader-dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--crimson); animation: ldDot 1.2s ease-in-out infinite; will-change: opacity, transform; }
+.loader-dots i:nth-child(2) { animation-delay: .2s; } .loader-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes ldDot { 0%, 70%, 100% { opacity: .25; transform: scale(.8); } 35% { opacity: 1; transform: scale(1.25); } }
+.loader-note { font: 400 .78rem/1.4 var(--f-body, inherit); color: var(--ash); opacity: .75; max-width: 30ch; text-align: center; }
 .loader.done { opacity: 0; visibility: hidden; pointer-events: none; }
 /* hand-off: the backdrop clears onto the opening shot as the logo glides up into the header */
 .logo-loader { transform-origin: 50% 50%; transition: transform 1.2s cubic-bezier(.65,0,.2,1); }
 .loader.leaving { background: transparent; pointer-events: none; transition: background 1s ease .15s; }
-.loader.leaving .loader-track, .loader.leaving .loader-text { opacity: 0; transition: opacity .35s ease; }
+.loader.leaving .loader-track, .loader.leaving .loader-row, .loader.leaving .loader-note, .loader.leaving .loader-glow { opacity: 0; animation: none; transition: opacity .35s ease; }
 .loader.leaving.done { transition: opacity .25s ease, visibility 0s linear .3s; }
 .handoff .brand-word { opacity: 0; }
 
@@ -390,7 +406,7 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
   .nav-actions .btn-sm { padding: 0 12px; font-size: .74rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nav-phone .dot, .hs-dot::before, .scroll-hint::after { animation: none; }
+  .nav-phone .dot, .hs-dot::before, .scroll-hint::after, .loader-glow, .loader-dots i { animation: none; }
   .btn-solid::before, .drawer { transition-duration: .01s; }
 }
 
