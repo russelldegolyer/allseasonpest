@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261205q"
+CSS_V = "20261205r"
 JS_V = "17"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -232,7 +232,7 @@ FAQ = [
  ("What if the bugs come back between visits?", "Text us and we come back out at no charge. Re-services are unlimited."),
  ("Do you have to come inside my home?", "No. We treat the foundation, the eaves and the yard from outside. Interior and garage treatment is available if you want it. German roaches are the exception, since they live indoors."),
  ("Which towns do you serve?", 'Jonesboro, <a href="/lake-city">Lake City</a>, <a href="/brookland">Brookland</a>, <a href="/paragould">Paragould</a>, <a href="/bono">Bono</a> and the surrounding area. If you’re close by and not sure, just ask.'),
- ("Do you treat termites, bed bugs or mosquitoes?", "No. We don’t do termites, bed bugs, mosquitoes, weed control or wildlife like moles, snakes, skunks and squirrels."),
+ ("Do you treat termites, bed bugs or mosquitoes?", "Those are outside what we do. We focus on everyday pests, rodents, wasps, ticks and fleas, and German roaches. For termites, bed bugs, mosquitoes, weed control or wildlife, a specialist is your best bet."),
  ("How do I book?", f'Text {PHONE_DISPLAY} or email {EMAIL} with your address and what you’re seeing. A photo helps.'),
 ]
 import re as _re2
@@ -330,7 +330,6 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
           <p class="price-fig">$60–$200</p>
           <p class="price-text"><span class="lit">Most services fall in this range, depending on your home and what we’re treating. Text us your address for an exact price.</span></p>
         </div>
-        <p class="note">We don’t do termites, bed bugs, mosquitoes or weed control.</p>
       </div>
     </section>
 
@@ -389,22 +388,13 @@ services = f"""    <section class="page-hero has-photo deep" aria-labelledby="pa
       <div class="page-hero-body">
         <h1 class="h1" id="page-title">What we treat</h1>
         <p class="lead">What each service covers, how it’s done and what isn’t included. Services run $60 to $200, depending on your home and what we’re treating.</p>
+        <p class="note">We don’t handle termites, bed bugs, mosquitoes, weed control or wildlife.</p>
       </div>
     </section>
 
     <section class="section">
       <div class="wrap">
 {chr(10).join(svc_article(s) for s in SERVICES)}
-      </div>
-    </section>
-
-    <section class="section" aria-labelledby="not-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 class="h2" id="not-title">What we don’t do</h2>
-          <p class="lead">So you’re not left waiting on the wrong company, these are outside what we offer.</p>
-        </div>
-        <ul class="chips chips-even">{''.join(f'<li class="chip chip-struck">{n}</li>' for n in NOT_OFFERED)}</ul>
       </div>
     </section>
 """
@@ -494,6 +484,11 @@ contact = f"""    <section class="page-hero plain" aria-labelledby="page-title">
     <section class="section">
       <div class="wrap info-cols">
         <div>
+          <h2 class="h3">Where we go</h2>
+          <p>Jonesboro, Lake City, Brookland, Paragould, Bono and the surrounding area. If you’re close by and not sure, just ask.</p>
+          <p class="note">We don’t handle termites, bed bugs, mosquitoes, weed control or wildlife.</p>
+        </div>
+        <div>
           <h2 class="h3">What to send us</h2>
           <ul>
             <li>Your name and address</li>
@@ -501,14 +496,6 @@ contact = f"""    <section class="page-hero plain" aria-labelledby="page-title">
             <li>A photo, if you have one</li>
             <li>Days or times that work best</li>
           </ul>
-        </div>
-        <div>
-          <h2 class="h3">Where we go</h2>
-          <p>Jonesboro, Lake City, Brookland, Paragould, Bono and the surrounding area. If you’re close by and not sure, just ask.</p>
-        </div>
-        <div>
-          <h2 class="h3">What we don’t do</h2>
-          <p>Termites, bed bugs, mosquitoes, weed control, or wildlife like moles, snakes, skunks and squirrels.</p>
         </div>
       </div>
     </section>
