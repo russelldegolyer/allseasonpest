@@ -1673,7 +1673,7 @@ var ho = (s, t = [0, 0, 0]) => {
     [0.08, "landing", "the opening: low on the slab with the brown recluse crawling in front of the logs"],
     [0.112, "spider", "eased back off the spider, the logs and the slab around it"],
     [0.14, "woodpile", "up off the slab to where the woodpile meets the siding: a cellar spider in the web between them"],
-    [0.192, null, "up past the corner and along the back eave: the nest revealed, the funnel weaver in the corner"],
+    [0.192, "eave", "up past the corner and along the back eave: the nest revealed, the funnel weaver in the corner"],
     [0.262, "nest", "into the paper wasp nest, from the house side"],
     [
       0.458,
@@ -1681,9 +1681,9 @@ var ho = (s, t = [0, 0, 0]) => {
       "a mosquito leaves the eave; the camera lets it go out over the yard, picks it up low in the grass, and settles on a tick at the roots with the mosquito behind",
     ],
     [0.537, "bucket", "the mosquito flies on to the bucket and lands inside it: eggs and larvae"],
-    [0.612, null, "down behind the anthill: ants coming out of it, the trail setting off through the grass toward the patio"],
+    [0.612, "anthill", "down behind the anthill: ants coming out of it, the trail setting off through the grass toward the patio"],
     [0.632, "ants", "over the lawn toward the lit back of the house, down the ant trail to where it climbs onto the patio"],
-    [0.672, null, "up the foundation with the ants as they climb into the gap under the siding"],
+    [0.672, "found", "up the foundation with the ants as they climb into the gap under the siding"],
     [0.684, "ants2", "along the crack to the foundation, the ants going in"],
     [0.718, "recurring", "the back door"],
     [0.812, "home", "pulling back along the back of the house and round: the house, with its hotspots"],
@@ -1747,9 +1747,9 @@ var Ao = {
                   : Fz(s) && Fz(t)
                     ? 1.25
                     : 1,
-    weight: (s) => 1 + Ar.extra * gi(s, 0.25, 0.262, 0.358, 0.374),
+    weight: (s) => 1 + Ar.extra * gi(s, 0.25, 0.262, 0.358, 0.374) + 1.7 * gi(s, 0.418, 0.438, 0.4585, 0.459),
   },
-  Ar = { extra: 1.2, scale: 1.4 };
+  Ar = { extra: 1.2, scale: 1.62 };
 function Pr(s) {
   return s >= 0.92 || s <= 0.081;
 }
@@ -1867,15 +1867,15 @@ var po = [
     tangent: { px: 3541.5473, py: -2903.7315, pz: -5414.4243 },
   },
   { p: 0.418, look: ho(0.418), pos: Bn(0.418, 13, 3), fov: 30, exposure: 1.04, key: 0.97, aperture: 0.12, rim: 0.3, trace: 0 },
-  { p: 0.44, look: ho(0.44), pos: Bn(0.44, 10, 2), fov: 30, exposure: 1.05, key: 1, aperture: 0.09, rim: 0.3, trace: 0 },
+  { p: 0.44, look: ho(0.44), pos: Bn(0.44, 7.5, 1.6), fov: 30, exposure: 1.05, key: 1, aperture: 0.09, rim: 0.3, trace: 0 },
   {
     p: 0.458,
     look: [Qe.pos[0], 0.3, Qe.pos[2]],
-    pos: [Qe.pos[0] - 3.2, 1.05, Qe.pos[2] + 4],
+    pos: [Qe.pos[0] - 2.35, 0.86, Qe.pos[2] + 2.95],
     fov: 32,
     exposure: 1.06,
     key: 1,
-    aperture: 0.06,
+    aperture: 0.17,
     rim: 0.3,
     trace: 0,
     keyY: 1.4,
@@ -6122,6 +6122,63 @@ function ee({
   });
   return h && ((c.normalMap = pr().normalMap), (c.normalScale = new et.Vector2(a, a))), ga(c), i && os(c, i), c;
 }
+/* Cuticle. Up close an insect is not a smooth painted shell: the surface is finely wrinkled and
+   pitted, and it catches the light unevenly. This adds that relief (as a bump worked out from a
+   3-D pattern, so it needs no texture coordinates), with the gloss broken up to match, and fades
+   it out once it would be finer than a pixel. */
+function Cu(s, { scale: t = 60, bump: e = 0.004, tone: n = 0.3, key: o = "" } = {}) {
+  let r = s.onBeforeCompile,
+    a = s.customProgramCacheKey?.() || "";
+  return (
+    (s.onBeforeCompile = (i, h) => {
+      r?.call(s, i, h),
+        (i.vertexShader = i.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying vec3 vCuP;")
+          .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCuP = position;")),
+        (i.fragmentShader = i.fragmentShader
+          .replace(
+            "#include <common>",
+            `#include <common>
+varying vec3 vCuP;
+float cuH3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float cuN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(cuH3(i), cuH3(i + vec3(1, 0, 0)), f.x), mix(cuH3(i + vec3(0, 1, 0)), cuH3(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(cuH3(i + vec3(0, 0, 1)), cuH3(i + vec3(1, 0, 1)), f.x), mix(cuH3(i + vec3(0, 1, 1)), cuH3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+float cuHt = 0.5, cuPit = 0., cuFd = 0.;`,
+          )
+          .replace(
+            "#include <color_fragment>",
+            `#include <color_fragment>
+{ vec3 q = vCuP * ${t.toFixed(1)};
+  cuFd = 1. - smoothstep(0.35, 1.1, length(fwidth(q)));
+  if (cuFd > 0.001) {
+    cuHt = cuN(q * vec3(1., 1., 0.45)) * 0.5 + cuN(q * 2.7 + 3.1) * 0.32 + cuN(q * 6.9 + 9.7) * 0.18;
+    cuPit = smoothstep(0.66, 0.82, cuN(q * 4.3 + 17.));
+    diffuseColor.rgb *= mix(1., (1. - ${n.toFixed(2)} * 0.5 + ${n.toFixed(2)} * cuHt) * (1. - 0.28 * cuPit), cuFd);
+  } }`,
+          )
+          .replace(
+            "#include <roughnessmap_fragment>",
+            `#include <roughnessmap_fragment>
+roughnessFactor = clamp(roughnessFactor + ((cuHt - 0.5) * 0.3 + cuPit * 0.2) * cuFd, 0.12, 1.);`,
+          )
+          .replace(
+            "#include <normal_fragment_maps>",
+            `#include <normal_fragment_maps>
+if (cuFd > 0.001) {
+  float hh = (cuHt - cuPit * 0.7) * ${e.toFixed(5)} * cuFd;
+  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+  vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+  float det = dot(sx, r1);
+  vec3 g = sign(det) * (dFdx(hh) * r1 + dFdy(hh) * r2);
+  normal = normalize(abs(det) * normal - g);
+}`,
+          ));
+    }),
+    (s.customProgramCacheKey = () => `${a}|cu${t}${e}${n}${o}`),
+    s
+  );
+}
 function Js(s = 328965) {
   return ga(new et.MeshPhysicalMaterial({ color: s, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, metalness: 0.1 }));
 }
@@ -7436,6 +7493,8 @@ function Ji() {
     M = S.clone();
   return (
     (M.opacity = 0.28),
+    Cu(s, { scale: 40, bump: 0.0014, tone: 0.24, key: "mq" }),
+    Cu(u, { scale: 70, bump: 0.0008, tone: 0.2, key: "mql" }),
     (nn = { body: s, bodyGeo: n, abGeo: o, eyeGeo: a, eyeMat: r, mouthGeo: l, dark: c, legMat: u, wingGeo: p, wingMat: S, ghostMat: M }),
     nn
   );
@@ -7670,7 +7729,7 @@ function e0({ seed: s = 3, legs: t = !0 } = {}) {
 var rn = class {
   constructor({ center: t, radius: e = 3.5, speed: n = 0.45, scale: o = 1.35, seed: r = 3 } = {}) {
     (this.center = new mt.Vector3(...t)), (this.radius = e), (this.speed = n), (this.scale = o), (this.group = new mt.Group());
-    let a = new mt.MeshPhysicalMaterial({ vertexColors: !0, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 });
+    let a = Cu(new mt.MeshPhysicalMaterial({ vertexColors: !0, roughness: 0.46, clearcoat: 0.45, clearcoatRoughness: 0.32, sheen: 0.2, sheenRoughness: 0.6, sheenColor: new mt.Color(13402979) }), { scale: 46, bump: 0.0016, tone: 0.3, key: "tick" });
     (this.body = new mt.Mesh(e0({ seed: r, legs: !1 }), a)),
       (this.body.userData.noOcclude = !0),
       (this.root = new mt.Group()),
@@ -7705,8 +7764,8 @@ var rn = class {
             .add(new mt.Vector3(0, l - m.y, 0)),
           T = new mt.CatmullRomCurve3([new mt.Vector3(), S, M, g], !1, "catmullrom", 0.2),
           R = 16,
-          v = 6,
-          E = new mt.TubeGeometry(T, R, 0.024, 5, !1),
+          v = 7,
+          E = new mt.TubeGeometry(T, R, 0.0155, 6, !1),
           w = E.attributes.position;
         for (let _ = 0; _ <= R; _++) {
           let q = _ / R,
@@ -8511,7 +8570,18 @@ var cn = class {
       this.wasp.update(k, A, U, 1), pe(n, 0.14, 0.16, 0.36, 0.38) > 0 && this.colony3.update(k, A, r ? 1 : 0.15);
     }
     if ((r && this.grounds.cellar && pe(n, 0.1, 0.115, 0.175, 0.2) > 0 && la(this.grounds.cellar, A), pe(n, 0.33, 0.35, 0.6, 0.62) > 0)) {
-      let U = vo(n, this._mq || (this._mq = [0, 0, 0])),
+      /* At the tick stop the mosquito does not hang in the frame: after a beat it flies on along
+         its route and out of the picture, and waits ahead until the film catches it up. */
+      let mqp = n;
+      if (n > 0.44 && n < 0.5) {
+        if (!this.moving && n > 0.452 && n < 0.466) {
+          this._mqIdle = (this._mqIdle || 0) + k;
+          if (this._mqIdle > 0.7)
+            (this._mqV = Math.min(0.017, (this._mqV || 0) + 0.011 * k)), (this._mqA = Math.min(0.497, Math.max(this._mqA || n, n) + this._mqV * k));
+        } else this._mqIdle = 0;
+        this._mqA > n && (mqp = n + (this._mqA - n) * Rt(0.44, 0.452, n));
+      } else (this._mqA = 0), (this._mqV = 0), (this._mqIdle = 0);
+      let U = vo(mqp, this._mq || (this._mq = [0, 0, 0])),
         N = Rt(0.524, 0.536, n),
         j = Rt(0.512, 0.533, n),
         P = 1 - j * 0.9;
