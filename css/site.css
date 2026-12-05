@@ -2462,3 +2462,42 @@ body {
   .season-name { font-size: 3rem; }
   .season-stage { padding: 12px 44px 40px; }
 }
+
+/* ---------- computers and tablets: the same touches the phone version has ---------- */
+/* photo and review rows can be grabbed and dragged with the mouse */
+@media (hover: hover) {
+  .car-track { cursor: grab; }
+  .carousel.dragging .car-track, [data-carousel].dragging .car-track { cursor: grabbing; scroll-snap-type: none; scroll-behavior: auto; user-select: none; }
+  [data-carousel].dragging .car-track * { pointer-events: none; }
+}
+/* common questions: heading on the left, questions fill the rest, like the service sections */
+@media (min-width: 1000px) {
+  .faq-wrap { display: grid; grid-template-columns: minmax(0, 308px) minmax(0, 1fr); gap: 0 clamp(40px, 6vw, 96px); align-items: start; }
+  .faq-wrap .section-head { margin-bottom: 0; position: sticky; top: 104px; }
+  .faq-wrap .faq { max-width: none; }
+}
+/* About: every row in the two-column list starts at the top, so titles and text line up across */
+.how .checklist li { align-content: start; }
+/* menu labels never break onto two lines */
+.nav-link { white-space: nowrap; }
+@media (min-width: 900px) and (max-width: 980px) { .nav-link { padding-inline: 12px; } }
+/* tablets held upright: the Email / Text bar floats at the bottom, as on phones */
+@media (min-width: 701px) and (max-width: 899px) {
+  body { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .mobile-bar {
+    position: fixed; z-index: 60; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 318px; padding: 5px; border-radius: 999px;
+    background: var(--streak), rgba(70, 70, 74, .62); border: 1px solid rgba(255, 255, 255, .2);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 20px 50px -10px rgba(0, 0, 0, .9);
+  }
+  .mobile-bar a { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 999px; color: #f4f4f5; text-decoration: none; font-weight: 500; font-size: .95rem; }
+  .mobile-bar svg { width: 30px; height: 30px; padding: 7px; border-radius: 50%; background: var(--chip-silver); color: #111; }
+  .mobile-bar .mb-text { background: #fff; color: #111113; }
+  .mobile-bar .mb-text svg { background: var(--chip-blue); color: #fff; }
+}
+@media (min-width: 701px) and (max-width: 899px) {
+  /* the floating bar replaces the hero's own buttons, and the hero leaves room for it */
+  .hero-btns { display: none; }
+  .hero-body { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+}

@@ -54,6 +54,31 @@
     track.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     update();
+    // On a computer the row can also be grabbed and dragged with the mouse
+    var down = false, moved = false, x0 = 0, s0 = 0;
+    track.addEventListener("pointerdown", function (e) {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      down = true; moved = false; x0 = e.clientX; s0 = track.scrollLeft;
+    });
+    window.addEventListener("pointermove", function (e) {
+      if (!down) return;
+      var dx = e.clientX - x0;
+      if (!moved && Math.abs(dx) < 6) return;
+      if (!moved) { moved = true; car.classList.add("dragging"); }
+      track.scrollLeft = s0 - dx;
+    });
+    function release() {
+      if (!down) return;
+      down = false;
+      if (!moved) return;
+      car.classList.remove("dragging");
+      var st = step();
+      track.scrollTo({ left: Math.round(track.scrollLeft / st) * st, behavior: "smooth" });
+    }
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    track.addEventListener("click", function (e) { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+    track.addEventListener("dragstart", function (e) { e.preventDefault(); });
   });
 
   // Long reviews show seven lines with a button for the rest

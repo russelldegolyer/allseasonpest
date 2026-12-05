@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261205n"
-JS_V = "15"
+CSS_V = "20261205p"
+JS_V = "16"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -239,7 +239,7 @@ import re as _re2
 FAQ_LD = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
     {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": _re2.sub(r"<[^>]+>", "", a)}} for q, a in FAQ]}
 faq_html = f"""    <section class="section" aria-labelledby="faq-title">
-      <div class="wrap">
+      <div class="wrap faq-wrap">
         <div class="section-head">
           <h2 class="h2" id="faq-title">Common questions</h2>
         </div>
