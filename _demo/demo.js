@@ -407,10 +407,14 @@ var ri = {
       vec4 sum = base; float wsum = 1.;
       float r = c0 * maxBlur;
       const float GA = 2.39996323;
-      for (int i = 1; i < 16; i++) {
+      // the spiral is turned by a different amount at every pixel, so a wide blur resolves into
+      // fine grain instead of ghost copies of every edge
+      float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      float rot = jit * 6.2831853;
+      for (int i = 1; i < TAPS; i++) {
         float fi = float(i);
-        float rr = sqrt(fi / 16.) * r;
-        vec2 o = vec2(cos(fi*GA), sin(fi*GA)) * rr / resolution;
+        float rr = sqrt((fi - 0.5 + (jit - 0.5) * 0.6) / float(TAPS - 1)) * r;
+        vec2 o = vec2(cos(fi*GA + rot), sin(fi*GA + rot)) * rr / resolution;
         float cs = coc(vUv + o);
         float w = smoothstep(0., 1., cs * maxBlur - rr + 1.);
         vec4 s = clean(texture2D(tColor, vUv + o));
@@ -553,7 +557,7 @@ var ri = {
     constructor(t) {
       super(),
         (this.engine = t),
-        (this.dofQuad = new kn(new yt.ShaderMaterial(ri))),
+        (this.dofQuad = new kn(new yt.ShaderMaterial({ ...ri, defines: { TAPS: t.quality?.mobile ? 16 : 28 } }))),
         (this.aoQuad = new kn(new yt.ShaderMaterial(ai))),
         (this.shaftQuad = new kn(new yt.ShaderMaterial(ii))),
         (this.needsSwap = !0);
@@ -1280,6 +1284,132 @@ vWthr = (modelMatrix * vec4(transformed, 1.)).xyz;`,
   let i = s.customProgramCacheKey?.() || "";
   return (s.customProgramCacheKey = () => `${i}|wthr${t}${n}${r}`), s;
 }
+/* The lawn. Its texture coordinates are taken from the world position relative to the camera
+   (snapped to whole tiles, so the picture doesn't move): a plane this big otherwise runs out of
+   float precision in a macro shot and the texture breaks into combs and bands. On top of the
+   photo: patchy macro variation, faint mowing stripes round the house, and, close to the lens,
+   the same photo again at finer scales so the ground never magnifies into blur, shading to the
+   thatch and soil that lie between the blades. */
+var LwS = { value: new Ut.Vector2() };
+function Lw(s, { period: t = 7, amount: e = 0.25, tile: n = 110 } = {}) {
+  let o = s.onBeforeCompile;
+  s.onBeforeCompile = (a, i) => {
+    o?.call(s, a, i),
+      (a.uniforms.lawnSnap = LwS),
+      (a.vertexShader = a.vertexShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+uniform vec2 lawnSnap;
+varying vec2 vLawnW;`,
+        )
+        .replace(
+          "#include <uv_vertex>",
+          `#include <uv_vertex>
+        { vec2 lw = (modelMatrix * vec4(position, 1.)).xz;
+          vLawnW = lw;
+          vec2 rel = (lw - lawnSnap) / ${n.toFixed(1)};
+          #ifdef USE_MAP
+          vMapUv = rel;
+          #endif
+          #ifdef USE_NORMALMAP
+          vNormalMapUv = rel;
+          #endif
+          #ifdef USE_ROUGHNESSMAP
+          vRoughnessMapUv = rel;
+          #endif
+          #ifdef USE_AOMAP
+          vAoMapUv = rel;
+          #endif
+        }`,
+        )),
+      (a.fragmentShader = a.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+        varying vec2 vLawnW;
+        float mvH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float mvN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+          return mix(mix(mvH(i), mvH(i + vec2(1, 0)), f.x), mix(mvH(i + vec2(0, 1)), mvH(i + vec2(1, 1)), f.x), f.y); }`,
+        )
+        .replace(
+          "#include <map_fragment>",
+          `#include <map_fragment>
+        { vec2 q = vLawnW / ${(n * t).toFixed(1)};
+          float v = mvN(q) * 0.6 + mvN(q * 2.7 + 13.1) * 0.3 + mvN(q * 7.3 + 5.7) * 0.1;
+          diffuseColor.rgb *= 1. + (v - 0.5) * ${(e * 2).toFixed(3)};
+          // drier, yellower patches here and there
+          float dry = smoothstep(0.58, 0.8, mvN(q * 3.1 + 41.7) * 0.7 + mvN(q * 11.3 + 7.9) * 0.3);
+          diffuseColor.rgb *= mix(vec3(1.), vec3(1.16, 1.04, 0.74), dry * 0.5);
+          float dist = length(vViewPosition);
+          // mowing stripes: alternate passes lean the blades opposite ways (the yard only, and
+          // gone before they could shimmer in the distance)
+          { float sx = vLawnW.x * 0.7071 + vLawnW.y * 0.7071 + (mvN(vLawnW / 600.) - 0.5) * 26.;
+            float st = sin(sx * 3.14159265 / 53.);
+            st = st / sqrt(st * st + 0.12);
+            float yard = (1. - smoothstep(1700., 2500., length(vLawnW - vec2(0., -300.)))) * (1. - smoothstep(900., 5200., dist))
+              * (1. - smoothstep(0.2, 0.6, fwidth(sx) / 53.));
+            diffuseColor.rgb *= 1. + st * 0.055 * yard; }
+          // the photo again, finer, where the lens is close
+          vec3 mean = vec3(0.1261, 0.1609, 0.0347);
+          float k1 = 1. - smoothstep(70., 420., dist), k2 = 1. - smoothstep(6., 70., dist);
+          if (k1 > 0.001) {
+            vec3 d1 = texture2D(map, vMapUv * 6.7 + vec2(0.37, 0.11)).rgb;
+            diffuseColor.rgb *= mix(vec3(1.), clamp(d1 / mean, 0.35, 2.4), 0.8 * k1);
+          }
+          if (k2 > 0.001) {
+            vec3 d2 = texture2D(map, vMapUv * 43. + vec2(0.71, 0.53)).rgb;
+            float l2 = dot(d2, vec3(0.3, 0.6, 0.1)) / 0.1378;
+            diffuseColor.rgb *= mix(1., clamp(l2, 0.3, 2.6), 0.85 * k2);
+            // thatch and soil under the blades
+            float soil = 1. - smoothstep(4., 38., dist);
+            float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+            diffuseColor.rgb = mix(diffuseColor.rgb, lum * vec3(1.5, 1.08, 0.66), 0.7 * soil) * (1. - 0.25 * soil);
+          }
+        }`,
+        )
+        .replace(
+          "#include <lights_fragment_end>",
+          `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        { // a lawn is standing blades, not a flat sheet: under a low sun they catch far more light
+          // than the ground they stand on (so the turf matches the real blades growing out of it)
+          float graze = 1. - clamp(dot(normal, directionalLights[0].direction), 0., 1.);
+          float lawnFar = smoothstep(25., 160., length(vViewPosition));
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.95, 1.1, 0.8) * directionalLights[0].color * graze * 0.1 * lawnFar * ${s.userData.baked ? "bakeGlowVis" : "1."};
+        }
+        #endif`,
+        ));
+  };
+  let r = s.customProgramCacheKey?.() || "";
+  return (s.customProgramCacheKey = () => `${r}|lawn${t}${e}`), s;
+}
+/* Fine detail for surfaces the lens gets close to: the surface's own photo again at finer scales,
+   as a ratio to its average colour, faded in with nearness. A texture made for a wall seen from
+   across the yard otherwise magnifies into blur in a macro shot. */
+function Fd(s, { mean: t, scale: e = 5.3, near: n = 40, far: o = 260, micro: r = 23, amount: a = 0.8 } = {}) {
+  let i = s.onBeforeCompile;
+  s.onBeforeCompile = (l, c) => {
+    i?.call(s, l, c),
+      (l.fragmentShader = l.fragmentShader.replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        { float fdD = length(vViewPosition);
+          float fdK = 1. - smoothstep(${n.toFixed(1)}, ${o.toFixed(1)}, fdD);
+          if (fdK > 0.001) {
+            vec3 fd = texture2D(map, vMapUv * ${e.toFixed(2)} + vec2(0.37, 0.11)).rgb;
+            diffuseColor.rgb *= mix(vec3(1.), clamp(fd / vec3(${t.map((u) => u.toFixed(4)).join(", ")}), 0.4, 2.2), ${a.toFixed(2)} * fdK);
+            float fdM = 1. - smoothstep(6., 46., fdD);
+            if (fdM > 0.001) {
+              vec3 fm = texture2D(map, vMapUv * ${r.toFixed(2)} + vec2(0.71, 0.53)).rgb;
+              diffuseColor.rgb *= mix(1., clamp(dot(fm, vec3(0.3, 0.6, 0.1)) / ${(0.3 * t[0] + 0.6 * t[1] + 0.1 * t[2]).toFixed(4)}, 0.45, 2.), 0.7 * fdM);
+            }
+          } }`,
+      ));
+  };
+  let h = s.customProgramCacheKey?.() || "";
+  return (s.customProgramCacheKey = () => `${h}|fine${e}${n}${o}`), s;
+}
 function ws(s, { period: t = 6, amount: e = 0.22 } = {}) {
   let n = s.onBeforeCompile;
   s.onBeforeCompile = (r, a) => {
@@ -1598,7 +1728,25 @@ var Ao = {
     minDur: 1.1,
     maxDur: 3.4,
     turnLimit: 100,
-    scale: (s, t) => (Pr(s) && Pr(t) ? 1.35 : Gr(s) && Gr(t) ? Ar.scale : Dr(s) && Dr(t) ? wi : 1),
+    /* Slower where the camera has the furthest to turn in the least room: the woodpile and the
+       climb to the eave, the swing from the bucket down behind the anthill, and the short hops
+       along the foundation to the back door. */
+    scale: (s, t) =>
+      Pr(s) && Pr(t)
+        ? 1.35
+        : Wd(s) && Wd(t)
+          ? 1.45
+          : Ev(s) && Ev(t)
+            ? 1.15
+            : Gr(s) && Gr(t)
+              ? Ar.scale
+              : Bk(s) && Bk(t)
+                ? 1.6
+                : Dr(s) && Dr(t)
+                  ? wi
+                  : Fz(s) && Fz(t)
+                    ? 1.25
+                    : 1,
     weight: (s) => 1 + Ar.extra * gi(s, 0.25, 0.262, 0.358, 0.374),
   },
   Ar = { extra: 1.2, scale: 1.4 };
@@ -1607,6 +1755,18 @@ function Pr(s) {
 }
 function Gr(s) {
   return s >= 0.261 && s <= 0.459;
+}
+function Wd(s) {
+  return s >= 0.079 && s <= 0.193;
+}
+function Ev(s) {
+  return s >= 0.191 && s <= 0.263;
+}
+function Bk(s) {
+  return s >= 0.536 && s <= 0.613;
+}
+function Fz(s) {
+  return s >= 0.671 && s <= 0.719;
 }
 var wi = 2.2;
 function Dr(s) {
@@ -1632,23 +1792,41 @@ var po = [
     aperture: 0.08,
     rim: 0.12,
     trace: 0,
-    tangent: { ty: 30, tz: -118.75, tod: 0.15347 },
+    tangent: { px: 0, py: 0, pz: 0, tx: 150, ty: 30, tz: -118.75, fov: 0, exposure: 0, tod: 0.15347 },
   },
+  /* The woodpile, wider and calmer. From the macro on the recluse the camera pulls back and up to
+     show the whole stack against the siding (the spider small on the slab in front of it); then
+     it moves in on the corner where the stack meets the wall, wide enough to read the web and the
+     cellar spider in it; then it backs away round the west side, the stack still in view, before
+     rising to the eave. `pull` backs the camera off further on upright phones. */
   {
     p: 0.112,
-    look: [-620, 8, -309],
-    pos: [-662, 44, -250],
-    fov: 26,
-    exposure: 1.16,
+    look: [-650, 30, -350],
+    pos: [-768, 84, -160],
+    fov: 30,
+    exposure: 1.12,
     key: 1,
-    aperture: 0.1,
+    aperture: 0.34,
     rim: 0.12,
     trace: 0,
     keyY: 1.4,
+    pull: 1.3,
   },
-  { p: 0.14, look: [-611, 41, -338], pos: [-652, 74, -282], fov: 16, exposure: 1.18, key: 1, aperture: 0.1, rim: 0.12, trace: 0 },
-  { p: 0.166, look: [-622, 110, -380], pos: [-790, 132, -430], fov: 30, exposure: 1.03, key: 0.95, aperture: 0.3, rim: 0.1, trace: 0 },
-  { p: 0.192, look: [-605, 195, -405], pos: [-980, 195, -740], fov: 36, exposure: 1.03, key: 0.85, aperture: 0.6, rim: 0.08, trace: 0 },
+  { p: 0.14, look: [-615, 42, -340], pos: [-664, 64, -246], fov: 22, exposure: 1.16, key: 1, aperture: 0.16, rim: 0.12, trace: 0 },
+  { p: 0.153, look: [-613, 56, -360], pos: [-812, 104, -318], fov: 30, exposure: 1.12, key: 1, aperture: 0.4, rim: 0.12, trace: 0 },
+  { p: 0.166, look: [-611, 118, -388], pos: [-905, 148, -505], fov: 32, exposure: 1.05, key: 0.95, aperture: 0.45, rim: 0.1, trace: 0 },
+  {
+    p: 0.192,
+    look: [-605, 195, -405],
+    pos: [-980, 195, -740],
+    fov: 36,
+    exposure: 1.03,
+    key: 0.85,
+    aperture: 0.6,
+    rim: 0.08,
+    trace: 0,
+    tangent: { px: 0, py: 833.3333, pz: 0, tx: 903.8462, ty: 2632.134, tz: -872.8288, fov: 0, exposure: 0 },
+  },
   { p: 0.228, look: [-560, 258, -432], pos: [-700, 205, -505], fov: 31, exposure: 1.03, key: 0.95, aperture: 0.3, rim: 0.12, trace: 0 },
   {
     p: 0.262,
@@ -1716,26 +1894,29 @@ var po = [
   {
     p: 0.514,
     look: ho(0.514),
-    pos: ho(0.514, [-14, 20, 26]),
+    pos: ho(0.514, [-24, 34, 54]),
     fov: 31,
     exposure: 1.05,
     key: 1,
-    aperture: 0.1,
+    aperture: 0.12,
     rim: 0.16,
     trace: 0,
-    pull: 1.5,
+    pull: 1.3,
   },
-  { p: 0.522, look: Fe(uo, [-1, 33, -8]), pos: Fe(uo, [-6, 52, 38]), fov: 31, exposure: 1.05, key: 1, aperture: 0.14, rim: 0.14, trace: 0 },
+  /* The bucket, from far enough back to read as a bucket: the whole rim, the water in it, the
+     mosquito on the inside wall above the waterline, and the lawn round it. */
+  { p: 0.522, look: Fe(uo, [0, 33, -6]), pos: Fe(uo, [-12, 68, 62]), fov: 31, exposure: 1.05, key: 1, aperture: 0.16, rim: 0.14, trace: 0, pull: 1.4 },
   {
     p: 0.537,
-    look: Fe(uo, [-1.4, 32.6, -12]),
-    pos: Fe(uo, [-3.5, 42.5, 16]),
-    fov: 30,
+    look: Fe(uo, [3, 31, -7]),
+    pos: Fe(uo, [-9, 66, 52]),
+    fov: 28,
     exposure: 1.06,
     key: 1,
-    aperture: 0.12,
+    aperture: 0.14,
     rim: 0.14,
     trace: 0,
+    pull: 1.5,
   },
   {
     p: 0.558,
@@ -2475,14 +2656,14 @@ var xs = {
     vec3 T = normalize(vT), V = normalize(cameraPosition - vW);
     // a tight glint (only a short stretch of each thread lines up with the light) on a faint sheen
     float hk = kk(T, normalize(keyDir + V)), hg = kk(T, normalize(glowDir + V));
-    float spec = pow(hk, 900.) * 4. + pow(hk, 60.) * 0.2 + pow(hg, 500.) * 1.6;
+    float spec = pow(hk, 900.) * 2.6 + pow(hk, 60.) * 0.14 + pow(hg, 500.) * 1.2;
     float diff = kk(T, keyDir) * 0.07;
     vec3 col = ambient * 0.9 + keyColor * (diff + spec * glint) * vVar + glowColor * (0.03 + spec * 0.2 * glint) * vVar;
     // soft across the ribbon, so a 1-pixel thread is a smooth line, not a stair-stepped bar
     float across = 1. - smoothstep(0.35, 1., abs(vSide));
     // a glinting thread scatters light well beyond its width, so it shows even when it's far thinner
     // than a pixel; a thread facing away from the light all but disappears, as real silk does
-    float a = opacity * across * clamp(vFade * (0.22 + 2.4 * spec * glint), 0., 1.);
+    float a = opacity * across * clamp(vFade * (0.17 + 1.7 * spec * glint), 0., 0.85);
     if (a < 0.003) discard;
     gl_FragColor = vec4(col, a);
   }`;
@@ -2891,14 +3072,17 @@ function Kr(s) {
     r = (W) =>
       Pn(
         o.found
-          ? Ns(
-              new y.MeshStandardMaterial({
-                ...Re({ ...o.found, size: [110, 110] }, { w: W, h: C.floor }),
-                color: 13223357,
-                normalScale: new y.Vector2(0.8, 0.8),
-              }),
-              n.normalMap,
-              { scale: 110 / 12, strength: 0.45 },
+          ? Fd(
+              Ns(
+                new y.MeshStandardMaterial({
+                  ...Re({ ...o.found, size: [110, 110] }, { w: W, h: C.floor }),
+                  color: 13223357,
+                  normalScale: new y.Vector2(0.8, 0.8),
+                }),
+                n.normalMap,
+                { scale: 110 / 12, strength: 0.45 },
+              ),
+              { mean: [0.1469, 0.1271, 0.0992], scale: 6.1 },
             )
           : new y.MeshStandardMaterial({ ...Po(n, W / 36, C.floor / 36), roughness: 0.95, normalScale: new y.Vector2(0.45, 0.45) }),
         { splash: [0, 14], dust: [0.3, 0.26, 0.21], amount: 0.15, streaks: 0, damp: 0.18 },
@@ -4381,20 +4565,20 @@ function Qs(s, t, e, n, o, r) {
   return a.position.set((s + t) / 2, (o - 2) / 2, (e + n) / 2), (a.receiveShadow = !0), a;
 }
 var bo = [Ce[0][0] - 2.5, 0, Ce[0][2] - 7];
-function ha(s, t) {
+function ha(s, t, hw = 1.8) {
   for (let e = 0; e < Ce.length - 1; e++) {
     let [n, , o] = Ce[e],
       [r, , a] = Ce[e + 1],
       i = r - n,
       h = a - o,
       l = Math.max(0, Math.min(1, ((s - n) * i + (t - o) * h) / (i * i + h * h)));
-    if (Math.hypot(s - n - i * l, t - o - h * l) < 1.8) return !0;
+    if (Math.hypot(s - n - i * l, t - o - h * l) < hw) return !0;
   }
   return Math.hypot(s - bo[0], t - bo[2]) < 8;
 }
-function jn({ cx: s, cz: t, w: e, d: n, count: o, seed: r = 3, height: a = [4, 10], avoid: i = null }) {
+function jn({ cx: s, cz: t, w: e, d: n, count: o, seed: r = 3, height: a = [4, 10], avoid: i = null, segs: sg = 4 }) {
   let h = xt(r),
-    l = new x.PlaneGeometry(1, 1, 1, 4);
+    l = new x.PlaneGeometry(1, 1, 1, sg);
   l.translate(0, 0.5, 0);
   let c = l.attributes.position;
   for (let v = 0; v < c.count; v++) {
@@ -4411,12 +4595,19 @@ function jn({ cx: s, cz: t, w: e, d: n, count: o, seed: r = 3, height: a = [4, 1
           "#include <common>",
           `#include <common>
 uniform float time;
-varying float vGH;`,
+varying float vGH;
+varying float vBX;`,
+        )
+        .replace(
+          "#include <beginnormal_vertex>",
+          `#include <beginnormal_vertex>
+        // a blade is folded along its midrib, not flat: turn the normal out toward each edge
+        objectNormal = normalize(objectNormal + vec3((uv.x - 0.5) * 1.5, 0., 0.));`,
         )
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
-        vGH = position.y;
+        vGH = position.y; vBX = uv.x - 0.5;
         vec4 ip = instanceMatrix * vec4(0.,0.,0.,1.);
         // steady sway, plus gusts: soft fronts that roll across the lawn from the field
         float gust = pow(max(sin(ip.z * 0.0042 - ip.x * 0.0013 + time * 0.85), 0.), 5.) * (0.6 + 0.4 * sin(time * 0.31 + ip.x * 0.003));
@@ -4429,7 +4620,16 @@ varying float vGH;`,
       .replace(
         "#include <common>",
         `#include <common>
-varying float vGH;`,
+varying float vGH;
+varying float vBX;`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        // dark down among the stems, lighter and a little dry toward the tip; a midrib and fine veins
+        diffuseColor.rgb *= mix(0.34, 1., smoothstep(0., 0.7, vGH));
+        diffuseColor.rgb *= (0.84 + 0.16 * smoothstep(0.03, 0.2, abs(vBX))) * (1. + 0.05 * sin(vBX * 44.));
+        diffuseColor.rgb *= mix(vec3(1.), vec3(1.22, 1.1, 0.72), smoothstep(0.72, 1., vGH) * 0.4);`,
       )
       .replace(
         "#include <lights_fragment_end>",
@@ -4437,12 +4637,12 @@ varying float vGH;`,
         #if NUM_DIR_LIGHTS > 0
         {
           float back = pow(max(dot(-geometryViewDir, directionalLights[0].direction), 0.), 4.);
-          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.15, 1.25, 0.55) * directionalLights[0].color * back * smoothstep(0.15, 0.9, vGH) * 0.9 * ${E};
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.15, 1.25, 0.55) * directionalLights[0].color * back * smoothstep(0.15, 0.9, vGH) * 0.75 * ${E};
         }
         #endif`,
       );
   }),
-    (u.customProgramCacheKey = () => "grass2");
+    (u.customProgramCacheKey = () => "grass3");
   let p = new x.InstancedMesh(l, u, o),
     f = new x.Matrix4(),
     m = new x.Quaternion(),
@@ -4472,7 +4672,7 @@ varying float vGH;`,
     g.setRGB(
       0.06 + h() * 0.035 + A * 0.07 + _ * 0.035,
       0.11 + h() * 0.06 + A * 0.035 + w * 0.025 + _ * 0.02,
-      0.045 + h() * 0.025 - _ * 0.01,
+      0.036 + h() * 0.022 - _ * 0.01,
     ),
       p.setColorAt(R, g),
       R++;
@@ -4552,14 +4752,14 @@ function ua(s) {
     h = mr(512, 31),
     l = Ze("lawn"),
     c = l
-      ? ws(
+      ? Lw(
           new x.MeshStandardMaterial({
             ...Re(l, { w: i, h: a }),
-            color: 12106926,
+            color: 11454153,
             envMapIntensity: 0.35,
             normalScale: new x.Vector2(0.6, 0.6),
           }),
-          { period: 7, amount: 0.25 },
+          { period: 7, amount: 0.3 },
         )
       : new x.MeshStandardMaterial({
           ...Jo(h, i / 300, a / 300),
@@ -4578,14 +4778,17 @@ function ua(s) {
     m = jt.slab,
     b = (D, F) =>
       p
-        ? Ns(
-            new x.MeshStandardMaterial({
-              ...Re({ ...p, size: [90, 90] }, { w: D, h: F }),
-              color: 15526112,
-              normalScale: new x.Vector2(0.9, 0.9),
-            }),
-            d.normalMap,
-            { scale: 5.5, strength: 0.3 },
+        ? Fd(
+            Ns(
+              new x.MeshStandardMaterial({
+                ...Re({ ...p, size: [90, 90] }, { w: D, h: F }),
+                color: 15526112,
+                normalScale: new x.Vector2(0.9, 0.9),
+              }),
+              d.normalMap,
+              { scale: 5.5, strength: 0.3 },
+            ),
+            { mean: [0.1469, 0.1271, 0.0992] },
           )
         : new x.MeshStandardMaterial({ ...Jo(d, D / 36, F / 36), roughness: 0.94, normalScale: new x.Vector2(0.8, 0.8) });
   e.add(Qs(m.x0, m.x1, m.z0, m.z1, m.top, b(m.x1 - m.x0, m.z1 - m.z0))),
@@ -4651,6 +4854,54 @@ function ua(s) {
         k.setMatrixAt(A++, _);
     }
   (k.castShadow = !0), (k.receiveShadow = !0), e.add(k);
+  {
+    /* Shrubs with leaves: each rounded mass becomes a dark core, and sprays of leaves stand off
+       its surface, facing outward and turned at random, so the outline is foliage, not facets. */
+    let lv = Mr()?.leaves;
+    if (lv) {
+      (E.flatShading = !1), E.color.set(1188628), (E.roughness = 0.95), (E.needsUpdate = !0);
+      let rs = xt(211),
+        per = 96,
+        lm = new x.MeshStandardMaterial({ map: lv, alphaTest: 0.5, side: x.DoubleSide, roughness: 0.72, color: 9479282 }),
+        cards = new x.InstancedMesh(new x.PlaneGeometry(1, 1), lm, k.count * per),
+        m4 = new x.Matrix4(),
+        bm = new x.Matrix4(),
+        pv = new x.Vector3(),
+        nv = new x.Vector3(),
+        qv = new x.Quaternion(),
+        q2 = new x.Quaternion(),
+        sv = new x.Vector3(),
+        cv = new x.Color(),
+        zA = new x.Vector3(0, 0, 1),
+        n = 0;
+      for (let B = 0; B < k.count; B++) {
+        k.getMatrixAt(B, bm);
+        for (let I = 0; I < per; I++) {
+          let cy = 1 - rs() * 1.5,
+            ph = rs() * Math.PI * 2,
+            sr = Math.sqrt(Math.max(0, 1 - cy * cy));
+          nv.set(sr * Math.cos(ph), cy, sr * Math.sin(ph));
+          let rad = 1 + ao(nv.x * 3, nv.y * 3, nv.z * 3, 3, 5) * 0.35;
+          pv
+            .copy(nv)
+            .multiplyScalar(rad * (0.9 + rs() * 0.14))
+            .applyMatrix4(bm),
+            (nv.x += (rs() - 0.5) * 0.9),
+            (nv.y += (rs() - 0.5) * 0.9 + 0.15),
+            (nv.z += (rs() - 0.5) * 0.9),
+            nv.transformDirection(bm),
+            qv.setFromUnitVectors(zA, nv).multiply(q2.setFromAxisAngle(zA, rs() * Math.PI * 2));
+          let sz = 22 + rs() * 15,
+            br = 0.7 + rs() * 0.55;
+          cards.setMatrixAt(n, m4.compose(pv, qv, sv.set(sz, sz, 1))),
+            cards.setColorAt(n, cv.setRGB(br * (0.9 + rs() * 0.2), br, br * (0.82 + rs() * 0.25))),
+            n++;
+        }
+        bm.decompose(pv, qv, sv), k.setMatrixAt(B, m4.compose(pv, qv, sv.multiplyScalar(0.9)));
+      }
+      (k.instanceMatrix.needsUpdate = !0), (cards.castShadow = !0), (cards.receiveShadow = !0), e.add(cards);
+    }
+  }
   let L = ut.fenceZ,
     z = hr(512, 15, [0.3, 0.22, 0.16]),
     G = Ze("fence"),
@@ -4823,10 +5074,10 @@ function ua(s) {
       let B = F.getContext("2d"),
         I = xt(51),
         ot = B.createRadialGradient(256 / 2 + 6, 256 / 2 - 4, 4, 256 / 2, 256 / 2, 256 / 2);
-      ot.addColorStop(0, "#7a5a3a"),
-        ot.addColorStop(0.7, "#8e6a45"),
-        ot.addColorStop(0.88, "#6b4c30"),
-        ot.addColorStop(0.93, "#3a2818"),
+      ot.addColorStop(0, "#96724a"),
+        ot.addColorStop(0.55, "#a88258"),
+        ot.addColorStop(0.86, "#8f6b44"),
+        ot.addColorStop(0.92, "#4a3320"),
         ot.addColorStop(1, "#2a1c10"),
         (B.fillStyle = ot),
         B.fillRect(0, 0, 256, 256);
@@ -5301,7 +5552,46 @@ function ua(s) {
   let ar = jn({ cx: 150, cz: -720, w: 700, d: 120, count: Math.floor(26e3 * s.density), height: [3, 8], seed: 9, avoid: ha });
   e.add(ar.mesh);
   let ir = jn({ cx: jt.slab.x0 - 60, cz: -100, w: 120, d: 700, count: Math.floor(14e3 * s.density), height: [3, 8], seed: 13 });
-  return e.add(ir.mesh), { group: e, grass: [rr, ar, ir], bulbs: Z, bulbMat: N, nbWin: zo, cellar: t };
+  e.add(ir.mesh);
+  /* Thick grass where the lens gets down into it: behind the tick, along the ant trail, and round
+     the bucket. Lighter blades (half the triangles) because there are so many. */
+  let gDense = [
+    jn({
+      cx: Qe.pos[0] + 16,
+      cz: Qe.pos[2] - 22,
+      w: 100,
+      d: 100,
+      count: Math.floor(9500 * s.density),
+      height: [4, 11],
+      seed: 31,
+      segs: 2,
+      avoid: (D, F) => Math.hypot(D - Qe.pos[0] + 2, F - Qe.pos[2] - 3) < 10.5,
+    }),
+    jn({
+      cx: 80,
+      cz: -735,
+      w: 130,
+      d: 210,
+      count: Math.floor(26e3 * s.density),
+      height: [3, 9],
+      seed: 37,
+      segs: 2,
+      avoid: (D, F) => ha(D, F, 3.1),
+    }),
+    jn({
+      cx: Dt,
+      cz: qt,
+      w: 170,
+      d: 170,
+      count: Math.floor(15e3 * s.density),
+      height: [4, 11],
+      seed: 43,
+      segs: 2,
+      avoid: (D, F) => Math.hypot(D - Dt, F - qt) < ut.bucketR + 1 || Math.hypot(D - Dt - 70, F - qt - 36) < 18,
+    }),
+  ];
+  for (let D of gDense) e.add(D.mesh);
+  return { group: e, grass: [rr, ar, ir, ...gDense], bulbs: Z, bulbMat: N, nbWin: zo, cellar: t };
 }
 import * as nt from "three";
 import { mergeGeometries as Ui } from "three/addons/utils/BufferGeometryUtils.js";
@@ -8048,7 +8338,7 @@ var cn = class {
       }
     }
     (this.pointer.x = Te(this.pointer.x, o.x * r, 3, t)), (this.pointer.y = Te(this.pointer.y, o.y * r, 3, t));
-    let c = pe(n, 0.03, 0.065, 0.118, 0.132),
+    let c = pe(n, 0.03, 0.065, 0.086, 0.106),
       u = this._track || (this._track = new Q.Vector3());
     if (this.spider) {
       let U = jt.anchor,
@@ -8100,7 +8390,7 @@ var cn = class {
         i.updateProjectionMatrix(),
         (this._shiftDirty = !1);
     }
-    i.updateMatrixWorld();
+    i.updateMatrixWorld(), LwS.value.set(Math.round(i.position.x / 110) * 110, Math.round(i.position.z / 110) * 110);
     let g = h.r;
     c > 0 && this.spider && (g += (i.position.distanceTo(this.spider.group.getWorldPosition(this._v2)) - g) * c),
       p.amt > 0.001 && (g += (i.position.distanceTo(p.p) - g) * p.amt),
@@ -8108,7 +8398,7 @@ var cn = class {
       (a.ao.radius = Math.min(60, Math.max(0.6, h.r * 0.06))),
       (this._moving = Te(this._moving ?? 0, this.moving ? 1 : 0, this.moving ? 6 : 1.6, t)),
       (a.dof.range = Math.max(0.05, h.r * l.aperture * (1 + 1.4 * this._moving))),
-      (a.dof.maxBlur = a.quality.mobile ? 3.5 : 5),
+      (a.dof.maxBlur = a.quality.mobile ? 4 : 6.5),
       this._f.setFromMatrixColumn(i.matrixWorld, 2),
       this._r.setFromMatrixColumn(i.matrixWorld, 0);
     let T = this._v
