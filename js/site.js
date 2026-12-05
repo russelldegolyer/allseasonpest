@@ -162,6 +162,18 @@
       var n = tabs.length, to = (shown + (dx < 0 ? 1 : n - 1)) % n;
       show(tabs[to].dataset.season, false, false, dx < 0 ? "next" : "prev");
     }, { passive: true });
+
+    // the same with a mouse: drag the card left or right
+    var mx = null;
+    stage.addEventListener("pointerdown", function (e) { if (e.pointerType === "mouse" && e.button === 0) { mx = e.clientX; } });
+    stage.addEventListener("pointermove", function (e) { if (mx !== null && Math.abs(e.clientX - mx) > 8) stage.classList.add("dragging"); });
+    window.addEventListener("pointerup", function (e) {
+      if (mx === null) return;
+      var dx = e.clientX - mx; mx = null; stage.classList.remove("dragging");
+      if (Math.abs(dx) < 50) return;
+      var n = tabs.length, to = (shown + (dx < 0 ? 1 : n - 1)) % n;
+      show(tabs[to].dataset.season, false, false, dx < 0 ? "next" : "prev");
+    });
   }
 
   // A paragraph that lights up word by word as it scrolls through the screen

@@ -2304,13 +2304,13 @@ body {
   .js .season-stage[data-dir="next"] .season-panel { animation: season-next .42s var(--ease) both; }
   .js .season-stage[data-dir="prev"] .season-panel { animation: season-prev .42s var(--ease) both; }
 }
-@media (min-width: 761px) and (hover: hover) {
+@media not all {
   .season-stage::before {
     content: ""; position: absolute; left: -6%; right: -6%; top: -40px; height: 260px; z-index: -1; pointer-events: none;
     background: radial-gradient(60% 100% at 30% 0%, rgba(var(--tint), .13), rgba(var(--tint), 0) 70%); transition: background .5s var(--ease);
   }
 }
-@media (max-width: 760px), (hover: none) and (pointer: coarse) {
+@media all {
   .season-stage {
     margin-inline: calc(var(--inset) - var(--gutter)); padding: 8px 26px 30px; overflow: hidden; isolation: isolate;
     border-radius: var(--r-xl); border: 1px solid rgba(255, 255, 255, .13); box-shadow: var(--sheen);
@@ -2411,7 +2411,7 @@ body {
   .locs { gap: 10px; }
 }
 /* touch screens wider than a phone held upright (a phone on its side, a tablet): the season wheel fills the text column */
-@media (min-width: 761px) and (hover: none) and (pointer: coarse) {
+@media (min-width: 761px) {
   .season-stage { margin-inline: 0; padding: 10px 34px 34px; }
   .now-flag { width: 6px; height: 6px; padding: 0; overflow: hidden; font-size: 0; }
   .season-panel { gap: 28px 56px; }
@@ -2449,4 +2449,16 @@ body {
 @media (min-width: 900px) {
   .closing-card.plain .closing-body { grid-template-columns: auto minmax(0, 25em); justify-content: space-between; }
   .closing-card.plain .closing-number { font-size: clamp(2.6rem, 6.4vw, 6rem); }
+}
+/* computers: the wheel can be dragged with the mouse, and the neighbors show they're clickable */
+@media (hover: hover) {
+  .season-stage { cursor: grab; }
+  .season-stage.dragging { cursor: grabbing; }
+  .season-seg:not([data-o="0"]):hover { opacity: .7; }
+}
+@media (min-width: 1000px) {
+  .switch, .has-thumb.switch { height: 112px; }
+  .season-seg, .has-thumb .season-seg, .season-seg[aria-selected="true"], .has-thumb .season-seg[aria-selected="true"] { height: 112px; }
+  .season-name { font-size: 3rem; }
+  .season-stage { padding: 12px 44px 40px; }
 }
