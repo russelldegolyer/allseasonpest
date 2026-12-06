@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261205r"
+CSS_V = "20261205s"
 JS_V = "17"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -330,6 +330,7 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
           <p class="price-fig">$60–$200</p>
           <p class="price-text"><span class="lit">Most services fall in this range, depending on your home and what we’re treating. Text us your address for an exact price.</span></p>
         </div>
+        <p class="not-treat"><span class="label">What we don’t treat</span>Termites, bed bugs, mosquitoes, weed control, and wildlife like moles, snakes, skunks and squirrels.</p>
       </div>
     </section>
 
@@ -388,7 +389,7 @@ services = f"""    <section class="page-hero has-photo deep" aria-labelledby="pa
       <div class="page-hero-body">
         <h1 class="h1" id="page-title">What we treat</h1>
         <p class="lead">What each service covers, how it’s done and what isn’t included. Services run $60 to $200, depending on your home and what we’re treating.</p>
-        <p class="note">We don’t handle termites, bed bugs, mosquitoes, weed control or wildlife.</p>
+        <p class="not-treat"><span class="label">What we don’t treat</span>Termites, bed bugs, mosquitoes, weed control, and wildlife like moles, snakes, skunks and squirrels.</p>
       </div>
     </section>
 
@@ -486,7 +487,7 @@ contact = f"""    <section class="page-hero plain" aria-labelledby="page-title">
         <div>
           <h2 class="h3">Where we go</h2>
           <p>Jonesboro, Lake City, Brookland, Paragould, Bono and the surrounding area. If you’re close by and not sure, just ask.</p>
-          <p class="note">We don’t handle termites, bed bugs, mosquitoes, weed control or wildlife.</p>
+          <p class="not-treat"><span class="label">What we don’t treat</span>Termites, bed bugs, mosquitoes, weed control, and wildlife like moles, snakes, skunks and squirrels.</p>
         </div>
         <div>
           <h2 class="h3">What to send us</h2>
