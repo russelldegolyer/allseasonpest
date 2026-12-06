@@ -4667,3 +4667,10 @@ body .season-seg .season-name.season-name { padding-bottom: 4px; }
 @media (min-width:900px) and (max-width:1019px) {
   body .header-inner.header-inner { gap: 8px; }
 }
+/* Phase 6: service and town heroes on computers size to their content instead of filling the whole screen.
+   Headline starts 128 from the top like the other pages; 48 under the lead, then the section's own 64. */
+@media (min-width:900px) {
+  body .type-hero .page-hero-body.page-hero-body { min-height: 0; padding-bottom: 48px; }
+}
+/* when two service blocks stack, the next block's top line is the divider, so the last row doesn't add a second one */
+body .svc:has(+ .svc) .facts .fact:last-child { border-bottom: 0; }

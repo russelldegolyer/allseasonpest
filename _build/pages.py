@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261207x"
+CSS_V = "20261207y"
 JS_V = "31"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -38,7 +38,7 @@ def chips_from(html):
 
 def head(title, desc, path, preload_hero=False):
     url = SITE + path
-    og = {"/": "home", "/404": "home", "/privacy": "home", "/ant-control": "spider-control", "/lake-city": "home", "/brookland": "home", "/paragould": "home", "/bono": "home"}.get(path, path.strip("/"))
+    og = {"/": "home", "/404": "home", "/privacy": "home", }.get(path, path.strip("/"))
     og_alt = f"{title.split(' | ')[0]}. All Season Pest Control, Jonesboro, Arkansas. Text 870-919-7114."
     ld = f'\n  <script type="application/ld+json">{json.dumps(LD)}</script>\n  <script type="application/ld+json">{json.dumps(FAQ_LD)}</script>' if path == "/" else ""
     sp = next((x for x in SPAGES if "/" + x["slug"] == path), None)
@@ -48,11 +48,14 @@ def head(title, desc, path, preload_hero=False):
         svc = {"@context": "https://schema.org", "@graph": [
             {"@type": "Service", "name": name, "serviceType": name, "url": url, "description": desc,
              "provider": {"@id": SITE + "/#business"},
-             "areaServed": [{"@type": "City", "name": f"{town}, AR"}] if town else [{"@type": "City", "name": "Jonesboro, AR"}, {"@type": "City", "name": "Lake City, AR"}, {"@type": "City", "name": "Brookland, AR"}, {"@type": "City", "name": "Paragould, AR"}, {"@type": "City", "name": "Bono, AR"}]},
+             "areaServed": [{"@type": "City", "name": f"{town}, AR", "containedInPlace": {"@type": "AdministrativeArea", "name": f"{sp['county']}, AR"}}] if town else [{"@type": "City", "name": "Jonesboro, AR"}, {"@type": "City", "name": "Lake City, AR"}, {"@type": "City", "name": "Brookland, AR"}, {"@type": "City", "name": "Paragould, AR"}, {"@type": "City", "name": "Bono, AR"}]},
             {"@type": "BreadcrumbList", "itemListElement": [
                 {"@type": "ListItem", "position": 1, "name": "Home", "item": SITE + "/"},
                 ] + ([] if town else [{"@type": "ListItem", "position": 2, "name": "Services", "item": SITE + "/services"}]) + [
                 {"@type": "ListItem", "position": 2 if town else 3, "name": name, "item": url}]}]}
+        if sp.get("faq"):
+            svc["@graph"].append({"@type": "FAQPage", "mainEntity": [
+                {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": _re2.sub(r"<[^>]+>", "", a)}} for q, a in sp["faq"]]})
         ld = f'\n  <script type="application/ld+json">{json.dumps(svc)}</script>'
     # About, Contact, Services: say what kind of page it is and point at the business, with a breadcrumb
     kind = {"/about": "AboutPage", "/contact": "ContactPage", "/services": "CollectionPage"}.get(path)
@@ -246,17 +249,21 @@ FAQ = [
 import re as _re2
 FAQ_LD = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
     {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": _re2.sub(r"<[^>]+>", "", a)}} for q, a in FAQ]}
-faq_html = f"""    <section class="section" aria-labelledby="faq-title">
+def faq_block(items, title="Common questions"):
+    return f"""    <section class="section" aria-labelledby="faq-title">
       <div class="wrap faq-wrap">
         <div class="section-head">
-          <h2 class="h2" id="faq-title">Common questions</h2>
+          <h2 class="h2" id="faq-title">{title}</h2>
         </div>
         <div class="faq">
-""" + "\n".join(f'          <details class="faq-item"><summary><h3>{q}</h3><span class="faq-plus" aria-hidden="true"></span></summary><p>{a}</p></details>' for q, a in FAQ) + """
+""" + "\n".join(f'          <details class="faq-item"><summary><h3>{q}</h3><span class="faq-plus" aria-hidden="true"></span></summary><p>{a}</p></details>' for q, a in items) + """
         </div>
       </div>
     </section>
 """
+
+
+faq_html = faq_block(FAQ)
 
 # ======================= HOME =======================
 season_tabs = "\n".join(
@@ -385,7 +392,7 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
 # ======================= SERVICES =======================
 
 
-def svc_article(s, aid=None, name=None, intro=None, facts=None, link=True):
+def svc_article(s, aid=None, name=None, intro=None, facts=None, link=True, tag=None):
     aid = aid or s["id"]
     link_html = ""
     if link:
@@ -395,7 +402,7 @@ def svc_article(s, aid=None, name=None, intro=None, facts=None, link=True):
     return f"""        <article class="svc" id="{aid}" aria-labelledby="{aid}-title">
           <div class="svc-head">
             <h2 class="svc-name" id="{aid}-title">{name or s['name']}</h2>
-            <p class="label">{s['tag']}</p>
+            <p class="label">{tag or s['tag']}</p>
           </div>
           <div class="svc-body">
             <p class="svc-intro"><span class="lit">{intro or s['intro']}</span></p>
@@ -561,13 +568,33 @@ def spage_body(p):
     others = "".join(f'<li><a href="/{o["slug"]}">{o["nav"]}</a></li>' for o in SPAGES if o is not p and not o.get("town"))
     intro = (sv["intro"] + " We serve homes in Jonesboro, Lake City, Brookland, Paragould, Bono and the surrounding area. "
              "Most services run $60 to $200, depending on your home and what we’re treating.")
-    art = svc_article(sv, aid="details", name="How it works", intro=intro, facts=p["sections"] or sv["facts"], link=False)
+    town = p.get("town")
+    if town:
+        art = (svc_article(sv, aid="area", name=f"Around {town}", intro=p["area"], facts=p["notes"], link=False, tag=f"{p['county']}, AR") + "\n"
+               + svc_article(sv, aid="details", name="How service works", intro=sv["intro"], facts=p["sections"], link=False))
+        towns = [("/", "Jonesboro")] + [("/" + o["slug"], o["nav"]) for o in SPAGES if o.get("town") and o is not p]
+        links = f"""        <div class="others">
+          <h2 class="h3">Services</h2>
+          <ul class="link-list">{others}<li><a href="/services">All services</a></li></ul>
+        </div>
+        <div class="others">
+          <h2 class="h3">Other towns we serve</h2>
+          <ul class="link-list">{"".join(f'<li><a href="{u}">{n}</a></li>' for u, n in towns)}</ul>
+        </div>"""
+    else:
+        intro = (sv["intro"] + " We serve homes in Jonesboro, Lake City, Brookland, Paragould, Bono and the surrounding area. "
+                 "Most services run $60 to $200, depending on your home and what we’re treating.")
+        art = svc_article(sv, aid="details", name="How it works", intro=intro, facts=p["sections"] or sv["facts"], link=False)
+        links = f"""        <div class="others">
+          <h2 class="h3">Other services</h2>
+          <ul class="link-list">{others}<li><a href="/services">All services</a></li></ul>
+        </div>"""
     head = f"""    <section class="page-hero type-hero" aria-labelledby="page-title">
       <div class="page-hero-body">"""
     h1 = big_h1(p['h1'])
-    if p.get("town"):
+    if town:
         # keep "in Lake City" together so the town never splits across lines
-        h1 = h1.replace(" in " + p["town"], " in&nbsp;" + p["town"].replace(" ", "&nbsp;"))
+        h1 = h1.replace(" in " + town, " in&nbsp;" + town.replace(" ", "&nbsp;"))
     return head + f"""
         <h1 class="h1" id="page-title">{h1}</h1>
         <script src="/js/fit.js?v={JS_V}"></script>
@@ -578,13 +605,10 @@ def spage_body(p):
     <section class="section">
       <div class="wrap">
 {art}
-        <div class="others">
-          <h2 class="h3">{"Services" if p.get("town") else "Other services"}</h2>
-          <ul class="link-list">{others}<li><a href="/services">All services</a></li></ul>
-        </div>
+{links}
       </div>
     </section>
-"""
+""" + (faq_block(p["faq"]) if p.get("faq") else "")
 
 
 # ======================= PRIVACY =======================
@@ -642,7 +666,7 @@ llms = f"""# All Season Pest Control
 
 > Locally owned mobile pest control for homes in Jonesboro, Arkansas and the surrounding area of Northeast Arkansas. Book by text at {PHONE_DISPLAY} or email {EMAIL}.
 
-- Service area: Jonesboro, {", ".join(_towns)} and Craighead County, AR
+- Service area: Jonesboro, {", ".join(_towns)}, and Craighead and Greene counties, AR
 - Main service: general pest control every two months, with free re-services between visits
 - Booking: text {PHONE_DISPLAY} or email {EMAIL}
 - Price range: $60 to $200

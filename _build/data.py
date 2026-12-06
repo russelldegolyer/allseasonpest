@@ -142,7 +142,7 @@ LD = {
     "telephone": PHONE_E164, "email": EMAIL, "priceRange": "$60-$200",
     "address": {"@type": "PostalAddress", "addressLocality": "Jonesboro", "addressRegion": "AR", "addressCountry": "US"},
     "areaServed": [{"@type": "City", "name": "Jonesboro, AR"}, {"@type": "City", "name": "Lake City, AR"}, {"@type": "City", "name": "Brookland, AR"}, {"@type": "City", "name": "Paragould, AR"}, {"@type": "City", "name": "Bono, AR"},
-                   {"@type": "AdministrativeArea", "name": "Craighead County, AR"}],
+                   {"@type": "AdministrativeArea", "name": "Craighead County, AR"}, {"@type": "AdministrativeArea", "name": "Greene County, AR"}],
     "sameAs": [GOOGLE],
     "description": "Mobile pest control for homes in Jonesboro, Lake City and the surrounding area of Northeast Arkansas.",
     "hasOfferCatalog": {"@type": "OfferCatalog", "name": "Pest control services", "itemListElement": [
@@ -208,12 +208,79 @@ SPAGES = [
    "sections": None},
 ]
 
-def _town(slug, town, extra):
-    return {"slug": slug, "svc": "general-pest", "nav": town, "town": town,
+PRICE_A = "Most of our services run $60 to $200, depending on your home and what we’re treating. Text us your address and what you’re seeing, and we’ll give you an exact price."
+
+# Town pages. Everything in "area" and "notes" is about the town itself (where it is, what the land is like)
+# or general pest behavior, written so it stays true. No claims about how often we're in a town or what we've found there.
+TOWNS = [
+  {"slug": "lake-city", "town": "Lake City", "county": "Craighead County", "og": ("truck-day", "16 miles east of Jonesboro, on the St. Francis River."),
+   "desc": "Pest control for homes in Lake City, AR, on the St. Francis River. Spiders, ants, wasps, mice and rats, every two months with free re-services. Text 870-919-7114.",
+   "lead": "We come out to homes in Lake City, about 16 miles east of Jonesboro on the St. Francis River. It’s part of our regular route out of Jonesboro, with the same service every two months and free re-services between visits.",
+   "area": "Lake City sits on the west bank of the St. Francis River, in the flat farm country of eastern Craighead County. It’s one of the county’s two county seats. Open fields and low, damp ground decide a lot about which bugs end up at the house.",
+   "notes": [
+     ("Fall and winter", "When the fields are cut and the weather cools off, mice look for a warm way in. Garages, sheds and crawl spaces are the usual first stop, so that’s the time to get <a href=\"/rodent-control\">rodent stations</a> set up."),
+     ("After heavy rain", "Low ground near the river stays wet. Crickets, millipedes and earwigs move up onto foundations and porches. They’re all covered by general pest service."),
+     ("Summer", "Paper wasps and mud daubers build on porches, carports and sheds. <a href=\"/wasp-control\">Wasps</a> are part of general pest service, not an extra charge."),
+     ("Mosquitoes", "We don’t treat for mosquitoes. People near the river ask about it a lot, so it’s good to know up front."),
+   ],
+   "faq": [
+     ("Do you come out to Lake City regularly?", "Yes. Lake City is part of our regular route out of Jonesboro. General pest service is every two months, and if bugs come back between visits we come back out at no charge."),
+     ("How much does pest control cost in Lake City?", PRICE_A),
+     ("Do you spray for mosquitoes?", "No. We don’t offer mosquito treatment. We handle everyday pests, rodents, wasps, ticks and fleas, and German roaches."),
+   ]},
+  {"slug": "brookland", "town": "Brookland", "county": "Craighead County", "og": ("spray", "8 miles northeast of Jonesboro, on Highway 49."),
+   "desc": "Pest control for homes in Brookland, AR, just northeast of Jonesboro. Ants, spiders, wasps, mice and more, with free re-services between visits. Text 870-919-7114.",
+   "lead": "We come out to homes in Brookland, about 8 miles northeast of Jonesboro on Highway 49. It’s just up the road and part of our regular service area.",
+   "area": "Brookland sits between Jonesboro and Paragould in northern Craighead County, and it has more than doubled in size since 2010. That means a lot of new neighborhoods right next to woods and open fields.",
+   "notes": [
+     ("New neighborhoods", "When land is cleared to build, the ants, spiders and mice that lived there go looking for the closest house. Homes on the edge of a field or tree line can see more of them in the first few years."),
+     ("Spring", "Ant trails start showing up along foundations, driveways and kitchen counters. We treat the foundation and eaves so they’re stopped outside."),
+     ("Winter", "Spiders move into garages, where it stays dark and quiet. Treating the garage in winter keeps them from building up before spring."),
+     ("Yards by the woods", "Ticks and fleas wait in shade and along tree lines. Our <a href=\"/tick-and-flea-control\">tick and flea yard treatment</a> is an add-on to general pest, outside only."),
+   ],
+   "faq": [
+     ("Is Brookland in your service area?", "Yes. Brookland is part of our regular service area, just up Highway 49 from Jonesboro."),
+     ("How much does pest control cost in Brookland?", PRICE_A),
+     ("We just moved into a new house. Do we need pest control?", "New homes near fields and woods often get ants, spiders and mice early on. General pest service every two months treats the foundation, the eaves and the yard so they’re stopped before they get in."),
+   ]},
+  {"slug": "paragould", "town": "Paragould", "county": "Greene County", "og": ("truck-woods", "20 miles north of Jonesboro, on Crowley’s Ridge."),
+   "desc": "Pest control for homes in Paragould, AR, on Crowley’s Ridge. Spiders, wasps, ticks and fleas, mice and more, with free re-services between visits. Text 870-919-7114.",
+   "lead": "We come out to homes in Paragould, about 20 miles north of Jonesboro up Highway 49. It’s part of our regular service area, with the same service every two months and free re-services between visits.",
+   "area": "Paragould is the county seat of Greene County, on the eastern edge of Crowley’s Ridge. The ridge is a long line of wooded hills with farmland on both sides, and all that shade and leaf litter gives bugs plenty of cover.",
+   "notes": [
+     ("Ticks", "Shaded yards and wood lines are where ticks wait for a ride. Our <a href=\"/tick-and-flea-control\">tick and flea yard treatment</a> goes after those spots. It’s an add-on to general pest, outside only."),
+     ("Spiders", "Wolf spiders wander in from wooded yards, and brown recluses hide in boxes, closets and quiet corners. In winter the garage is where they build up. <a href=\"/spider-control\">Spider control</a> is part of general pest."),
+     ("Wasps", "Paper wasps under the eaves and mud daubers on porches and sheds. They’re included with general pest, and we treat nests on every visit."),
+   ],
+   "faq": [
+     ("Do you come all the way to Paragould?", "Yes. Paragould is part of our regular service area. Text us your address and we’ll set up a time."),
+     ("How much does pest control cost in Paragould?", PRICE_A),
+     ("Can you treat my yard for ticks?", "Yes. Tick and flea yard treatment is an add-on to general pest service. It’s an outside treatment only, aimed at shade, pet areas and the edges of the yard."),
+   ]},
+  {"slug": "bono", "town": "Bono", "county": "Craighead County", "og": ("web-brush", "8 miles northwest of Jonesboro, on Highway 63."),
+   "desc": "Pest control for homes in Bono, AR, northwest of Jonesboro. Wasps on sheds and shops, mice, spiders and ants, with free re-services between visits. Text 870-919-7114.",
+   "lead": "We come out to homes in Bono, about 8 miles northwest of Jonesboro on Highway 63. It’s part of our regular service area.",
+   "area": "Bono sits on the west side of Crowley’s Ridge in northwestern Craighead County, where the hills give way to farmland. Homes out this way often have a shop, shed or barn out back, and those buildings draw their own bugs.",
+   "notes": [
+     ("Shops and sheds", "Wasps and mud daubers love sheds, shops and carports. They’re covered by general pest service, and if they rebuild between visits we come back at no charge."),
+     ("Fall", "When the fields around town are cut and it cools off, mice head for houses and outbuildings. That’s the time to get <a href=\"/rodent-control\">rodent stations</a> out."),
+     ("Pasture and tree lines", "Yards that back up to pasture or woods are where ticks and fleas wait. <a href=\"/tick-and-flea-control\">Tick and flea yard treatment</a> is an add-on to general pest, outside only."),
+   ],
+   "faq": [
+     ("Is Bono in your service area?", "Yes. Bono is part of our regular service area, up Highway 63 from Jonesboro."),
+     ("How much does pest control cost in Bono?", PRICE_A),
+     ("Do you treat sheds and shops?", "Yes. Wasp and mud dauber nests on sheds, shops and carports are covered by general pest service, along with spot treatment across the property where it’s needed."),
+   ]},
+]
+
+
+def _town(t):
+    town = t["town"]
+    return {"slug": t["slug"], "svc": "general-pest", "nav": town, "town": town, "county": t["county"],
      "title": f"Pest Control in {town}, AR | All Season Pest Control",
-     "desc": f"Mobile pest control for homes in {town}, AR. Spiders, ants, wasps, rodents, ticks and fleas, and German roaches. Book by text: 870-919-7114.",
-     "h1": f"Pest control in {town}",
-     "lead": f"We come to homes in {town}. {extra} Book by text or email, and we’ll set up a time.",
+     "desc": t["desc"], "h1": f"Pest control in {town}",
+     "lead": t["lead"] + " Book by text or email, and we’ll set up a time.",
+     "area": t["area"], "notes": t["notes"], "faq": t["faq"], "og": t["og"],
      "photo": ("truck-day", f"All Season Pest Control truck on a service call near {town}", [1012], 1012, 750),
      "sections": [
        ("General pest", "Ants, spiders, wasps, crickets and other common bugs. We treat the foundation, the eaves and the yard every two months, with free re-services between visits."),
@@ -221,7 +288,41 @@ def _town(slug, town, extra):
        ("Booking", f"Text 870-919-7114 or email gmail@allseasonpestllc.com with your address in {town} and what you’re seeing. A photo helps."),
      ]}
 
-SPAGES += [_town("lake-city", "Lake City", "It’s part of our regular route out of Jonesboro."),
-           _town("brookland", "Brookland", "It’s just up the road from Jonesboro and part of our regular service area."),
-           _town("paragould", "Paragould", "It’s part of our regular service area."),
-           _town("bono", "Bono", "It’s part of our regular service area.")]
+SPAGES += [_town(t) for t in TOWNS]
+
+# Questions for each service page. Answers only use what's already stated elsewhere on the site.
+SERVICE_FAQ = {
+  "spider-control": [
+    ("Why are there so many spiders in my garage in winter?", "Garages stay dark, quiet and undisturbed all winter, which is perfect for spiders. Left alone, they multiply until spring. Treating the garage now keeps that from happening."),
+    ("Is spider control a separate service?", "No. Spiders are covered by our general pest service every two months. If they show up between visits, we come back out at no charge."),
+    ("Do you treat brown recluses?", "Yes. Brown recluses are covered along with other spiders. They like boxes, closets and quiet corners, so inside and garage treatment helps. Inside treatment is there if you want it."),
+  ],
+  "ant-control": [
+    ("Are ants an extra charge?", "No. Ants are covered by general pest service every two months."),
+    ("Do you need to treat inside for ants?", "Not usually. We stop them at the foundation and eaves. If ants are already inside, interior treatment is available."),
+    ("What if the ants come back?", "Text us and we come back out at no charge. Re-services are unlimited."),
+  ],
+  "rodent-control": [
+    ("When do mice usually move in?", "As it cools off in the fall, mice and rats push toward houses looking for shelter. Getting bait stations out before then helps."),
+    ("How often do you check on things?", "Follow-up visits are based on how much activity we’re seeing, not a one-size schedule. We keep checking until it drops off."),
+    ("Do you handle moles, snakes or squirrels?", "No. Rodent control covers mice and rats. For moles, snakes, skunks and squirrels, a wildlife specialist is your best bet."),
+  ],
+  "wasp-control": [
+    ("Is wasp nest removal extra?", "No. Wasps and mud daubers are part of our general pest service. We knock down and treat nests on every visit."),
+    ("What if they build again?", "Wasps and mud daubers like to rebuild. If new nests show up between visits, we come back and handle them at no charge."),
+    ("Where do you usually find nests?", "Eaves and soffits, porch and patio ceilings, sheds and outbuildings, play sets and fences."),
+  ],
+  "tick-and-flea-control": [
+    ("Do you treat for fleas inside the house?", "No. This is an outside yard treatment only. We don’t treat for fleas inside the home."),
+    ("Can I get tick and flea treatment by itself?", "It’s an add-on to a general pest service plan."),
+    ("Where in the yard do you treat?", "Where ticks and fleas live: shady spots, pet areas, and the edges of the yard where wildlife passes through."),
+  ],
+  "german-roach-control": [
+    ("Why doesn’t regular pest service take care of German roaches?", "German roaches live and breed indoors, so treating the outside doesn’t reach them. They need inside treatment and baiting."),
+    ("How long until they’re gone?", "We come back monthly until they’re gone. How fast depends on how bad it is and on keeping food and clutter down between visits. We’ll tell you what helps."),
+    ("What’s included?", "A detailed inspection, crack-and-crevice treatment, baiting and monthly follow-up visits."),
+  ],
+}
+for _p in SPAGES:
+    if _p["slug"] in SERVICE_FAQ:
+        _p["faq"] = SERVICE_FAQ[_p["slug"]]
