@@ -4337,3 +4337,40 @@ body:has(.privacy-page) { padding-bottom: 0; }
   body .go svg { width: 16px; height: 16px; }
   body .car-photos .shot { width: 240px; height: 240px; flex-basis: 240px; }
 }
+
+/* Phase 2 grid pass: Services page and the service pages, phones */
+@media (max-width:899px) {
+  /* page heroes */
+  body .page-hero h1.h1 { line-height: 48px; padding-bottom: 4px; }
+  body .page-hero .lead { margin-top: 24px; }
+  body .page-hero .not-treat { margin-top: 24px; padding-top: 16px; font-size: 15px; line-height: 24px; }
+  body .type-hero h1.h1 { font-size: 52px; line-height: 48px; padding-bottom: 4px; }
+
+  /* one service block */
+  body .svc-head { padding: 12px var(--gutter); }
+  body .svc-name { font-size: 32px; line-height: 36px; padding-bottom: 4px; }
+  body .svc-head .label { margin-top: 8px; }
+  body .svc-intro { font-size: 18px; line-height: 28px; }
+  body .facts { margin-top: 32px; }
+  body .fact { padding: 24px 0; gap: 8px; }
+  body .svc-link { margin-top: 32px; }
+
+  /* "… in Jonesboro" slider: same build as the menu's: 64 tall, 48 knob 8 in */
+  body .svc-link .swipe-go { box-sizing: border-box; height: 64px; padding: 0 24px 0 72px; }
+  body .svc-link .slide-knob { left: 7px; top: 7px; width: 48px; height: 48px; }
+  body .svc-link .slide-text { font-size: 16px; line-height: 24px; }
+
+  /* other services */
+  body h2.h3 { font-size: 24px; line-height: 28px; }
+  body .link-list { margin-top: 16px; gap: 12px 24px; }
+  body .link-list a { display: inline-block; font-size: 16px; line-height: 24px; padding-bottom: 3px; }   /* + 1px underline = 28 */
+}
+@media (max-width:899px) {
+  body .ft-col ul { gap: 8px; }                      /* 32 per row: 24 line + 8 */
+  body .ft-col li { line-height: 24px; height: 24px; }
+  body .ft-col li a { display: inline-block; vertical-align: top; }
+  body .ft-col .label { margin-bottom: 16px; }
+  body .ft-col h2.label + ul { margin-top: 0; }
+  body .ft-brand img { height: 72px; width: auto; }
+  body .ft-tag { margin-top: 16px; }
+}
