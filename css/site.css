@@ -4638,3 +4638,14 @@ body .season-seg .season-name.season-name { padding-bottom: 4px; }
   body .privacy-list.privacy-list > div { padding-bottom: 16px; }
   body .privacy-list dd { font-size: 14px; line-height: 20px; }
 }
+/* desktop header, final: Log in 40 like the links so the bar is 56 (40 + 8 + 8) */
+@media (min-width:900px) {
+  body .nav .login-top.login-top { height: 40px; min-height: 40px; margin-left: 4px; }
+}
+@media (min-width:900px) and (max-width:1139px) {
+  body .nav .nav-link.nav-link { padding-inline: 12px; }
+  body .nav .login-top.login-top { padding: 0 16px; }
+}
+@media (min-width:900px) and (max-width:1019px) {
+  body .header-inner.header-inner { gap: 8px; }
+}
