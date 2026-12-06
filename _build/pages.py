@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261207c"
+CSS_V = "20261207d"
 JS_V = "30"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -104,12 +104,13 @@ def header(path):
         <div class="nav-more">
           <p class="label">Services</p>
           <ul class="chips">{"".join(f'<li><a class="chip" href="{h}">{n}</a></li>' for h, n in [("/services#general-pest", "General pest"), ("/spider-control", "Spiders"), ("/ant-control", "Ants"), ("/rodent-control", "Rodents"), ("/wasp-control", "Wasps"), ("/tick-and-flea-control", "Ticks &amp; fleas"), ("/german-roach-control", "German roaches")])}</ul>
-          <a class="btn login-btn" href="{LOGIN}">Log in {I['next']}</a>
+          <a class="swipe-go swipe-red" href="{LOGIN}" aria-label="Log in to bugRoots"><span class="slide-text">Slide to log in</span><span class="slide-knob" aria-hidden="true">{I['next']}</span></a>
         </div>
       </nav>
       <p class="locs"><span class="vh">Serving Jonesboro, Lake City, Brookland, Paragould and Bono</span>
         <span class="locs-t" aria-hidden="true"><span class="locs-k">Serving</span><span class="locs-v"><span class="locs-w">Jonesboro</span></span></span>
       </p>
+      <a class="login-top" href="{LOGIN}"><span>Log in</span>{I['next']}</a>
       <a class="brand" href="/" aria-label="All Season Pest Control, home">
         <img src="/img/logo.svg" alt="All Season Pest Control" width="2288" height="980">
       </a>

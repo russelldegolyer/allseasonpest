@@ -3923,3 +3923,35 @@ html {
   .nav-more .login-btn svg { width: 30px; height: 30px; padding: 7px; border-radius: 50%; background: rgba(255, 255, 255, .16); color: #fff; }
   .nav-more .login-btn::after { display: none; }
 }
+/* ---------- bugRoots log in ---------- */
+/* phone menu: slide to log in, in the brand red */
+.nav-more .swipe-red { width: 100%; margin-top: 12px; background: linear-gradient(180deg, rgba(70, 10, 6, .75), rgba(110, 18, 10, .7)); border-color: rgba(255, 110, 90, .28); }
+.nav-more .swipe-red .slide-text { background-image: linear-gradient(100deg, rgba(255, 220, 214, .55) 0%, rgba(255, 220, 214, .55) 40%, #fff 50%, rgba(255, 220, 214, .55) 60%, rgba(255, 220, 214, .55) 100%); }
+.nav-more .swipe-red .slide-knob { background: linear-gradient(180deg, #d43a2b, #91180d); color: #fff; box-shadow: 0 4px 12px -3px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .3); }
+.nav-more .swipe-red::before { background: linear-gradient(90deg, rgba(212, 58, 43, .25), rgba(212, 58, 43, .05)); }
+/* computers: a compact red pill at the far right of the header */
+.login-top { display: none; }
+@media (min-width: 900px) {
+  .login-top {
+    order: 4; display: inline-flex; align-items: center; gap: 8px; margin-left: 18px; height: 44px; padding: 0 6px 0 18px; border-radius: 999px;
+    color: #fff; text-decoration: none; font-size: .92rem; font-weight: 500; white-space: nowrap;
+    background: linear-gradient(180deg, #b8261a 0%, #8a160c 100%); border: 1px solid rgba(255, 120, 100, .35);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 10px 24px -14px rgba(145, 24, 13, .9);
+    transition: filter .2s var(--ease), transform .2s var(--ease);
+  }
+  .login-top svg { width: 32px; height: 32px; padding: 8px; border-radius: 50%; background: rgba(255, 255, 255, .16); transition: transform .25s var(--ease); }
+  .login-top:hover { filter: brightness(1.1); }
+  .login-top:hover svg { transform: translateX(2px); }
+  .login-top:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+}
+@media (min-width: 900px) and (max-width: 1139px) {
+  .login-top { margin-left: 12px; padding: 0 16px; }
+  .login-top svg { display: none; }
+  .locs { margin-left: 14px; }
+  .nav-link { padding-inline: 11px; }
+}
+@media (min-width: 900px) and (max-width: 1019px) {
+  .header-inner { gap: 10px; }
+  .locs { margin-left: 6px; }
+  .login-top { margin-left: 8px; padding: 0 14px; }
+}
