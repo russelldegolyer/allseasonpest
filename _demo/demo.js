@@ -5251,8 +5251,12 @@ function buildHouse(s) {
         add(new THREE.BoxGeometry(60, 1.8, 1.6), bar, 0, 152, 3);
         add(new THREE.CylinderGeometry(3.6, 3.6, 0.8, 16).rotateX(Math.PI / 2), brass, ct / 2 - 12, 98, 2.9);
         add(new THREE.CylinderGeometry(2.6, 2.6, 1.6, 16).rotateX(Math.PI / 2), brass, ct / 2 - 12, 116, 3.2);
+        /* The threshold sits on a solid sill that runs down to the step below, so nothing hangs
+           in the air: the house floor is higher than the step (4.5 cm at the back, 15 at the
+           front), and the wall face is 2.7 cm behind the door. */
+        let drop = Y === "back" ? 4.5 : 15;
         add(
-          new THREE.BoxGeometry(ct + 12, 2.4, 10),
+          new THREE.BoxGeometry(ct + 12, 2.4, 9),
           new THREE.MeshStandardMaterial({
             color: 9211020,
             metalness: 0.7,
@@ -5260,8 +5264,18 @@ function buildHouse(s) {
           }),
           0,
           1.2,
-          3.5,
+          2,
         );
+        add(
+          new THREE.BoxGeometry(ct + 22, drop, 9.4),
+          new THREE.MeshStandardMaterial({
+            color: 8487039,
+            roughness: 0.9,
+          }),
+          0,
+          -drop / 2,
+          2,
+        ).receiveShadow = true;
       }
       for (let [te, se, oe, Xt] of [
         [ct + 22, 11, 0, tt + 5.5],
