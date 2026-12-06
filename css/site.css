@@ -4167,8 +4167,8 @@ body:has(.privacy-page) { padding-bottom: 0; }
   .privacy-list > div { padding: 11px 0 12px; }
   .privacy-page { padding-bottom: 12px; }
 }
-/* desktop: "Serving" sits just left of the nav pill, the pair hugs the right edge */
+/* desktop: "Serving" sits just right of the logo; the nav pill hugs the right edge */
 @media (min-width:900px) {
-  .header-inner > .locs { order: 2; margin: 0 clamp(24px, 2.4vw, 40px) 0 auto; }
+  .header-inner > .locs { order: 2; margin: 0 auto 0 clamp(24px, 2.4vw, 40px); }
   .header-inner > .nav { order: 3; margin-left: 0; }
 }
