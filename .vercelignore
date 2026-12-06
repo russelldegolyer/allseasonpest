@@ -4,3 +4,7 @@ _demo
 tools
 .githooks
 .github
+
+# test screenshots never ship
+/fit_*.png
+/x-*.png
