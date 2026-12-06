@@ -2722,3 +2722,21 @@ html { background: var(--bg); }
 @media (min-width: 900px) {
   .hero .hero-media img { width: 134%; max-width: none; margin-left: -6%; object-position: 50% 45%; }
 }
+/* ---------- desktop header: plain logo at the left, menu, then the town ticker at the far right ---------- */
+@media (min-width: 900px) {
+  .brand, .brand:hover { order: 1; background: none; border: 0; box-shadow: none; padding: 0; height: auto; }
+  .brand img { height: 44px; }
+  .nav { order: 2; margin-left: auto; }
+  .locs { order: 3; margin: 0 0 0 22px; }
+  .locs-v { width: 5.4em; }   /* room for the longest town, so the menu never shifts as names change */
+}
+@media (min-width: 900px) {
+  /* the ticker can sit over the photo now, so a soft dark glow (no edges) keeps it readable */
+  .locs { position: relative; isolation: isolate; }
+  .locs::after {
+    content: ""; position: absolute; z-index: -1; inset: -22px -30px -22px -26px; pointer-events: none;
+    background: radial-gradient(closest-side, rgba(12, 12, 13, .82), rgba(12, 12, 13, .55) 55%, rgba(12, 12, 13, 0));
+  }
+  .locs-t { text-shadow: 0 1px 10px rgba(0, 0, 0, .6); }
+  .locs-k { color: rgba(244, 244, 245, .62); }
+}
