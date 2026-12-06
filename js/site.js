@@ -166,7 +166,7 @@
 
   // Slide to open: drag the knob all the way across to go to the page. Let go early and it springs back.
   // Keyboard users can still press Enter on the link.
-  Array.prototype.forEach.call(document.querySelectorAll(".slide"), function (el) {
+  Array.prototype.forEach.call(document.querySelectorAll(".swipe-go"), function (el) {
     var knob = el.querySelector(".slide-knob"), x0 = 0, y0 = 0, dx = 0, max = 0, active = false, horiz = false, done = false, id = null;
     function set(v, anim) {
       el.classList.toggle("springing", !!anim);
