@@ -142,30 +142,6 @@
     }, 2600);
   }
 
-  // Service pages: the big headline grows to fill the space it has
-  var fitH = document.querySelector(".type-hero .h1");
-  if (fitH) {
-    var hero = fitH.closest(".type-hero"), body = fitH.parentNode, mq = window.matchMedia("(min-width: 900px)");
-    var fit = function () {
-      fitH.style.fontSize = "";
-      // computers: as big as fits the first screen. Phones and tablets: as big as fits across the width.
-      var room = mq.matches ? window.innerHeight - body.getBoundingClientRect().top - window.scrollY - (body.scrollHeight - fitH.offsetHeight) + 24 : 1e5;
-      var lo = 32, hi = mq.matches ? 260 : 150;
-      var cs = getComputedStyle(body), inner = body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      for (var i = 0; i < 14; i++) {
-        var mid = (lo + hi) / 2;
-        fitH.style.fontSize = mid + "px";
-        if (fitH.scrollWidth > inner || fitH.offsetHeight > room) hi = mid; else lo = mid;
-      }
-      // the italic leans past its box, so leave a little room for the slant
-      fitH.style.fontSize = Math.floor(lo * .95) + "px";
-    };
-    var fitT = 0;
-    window.addEventListener("resize", function () { clearTimeout(fitT); fitT = setTimeout(fit, 120); });
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
-    fit();
-  }
-
   // Slide to open. Touch: swipe the knob across (or flick it past halfway) to go to the page; let go early and it springs back.
   // Mouse: a plain click slides the knob across for you. Keyboard: Enter opens the link as usual.
   var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 12.5 4.5 4.5 8.5-10"/></svg>';

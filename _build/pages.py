@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261207w"
-JS_V = "30"
+CSS_V = "20261207x"
+JS_V = "31"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -69,7 +69,7 @@ def head(title, desc, path, preload_hero=False):
     pre = ""
     if preload_hero:
         pre = ('\n  <link rel="preload" as="image" type="image/avif" imagesrcset="/img/photos/spray-480.avif 480w, /img/photos/spray-700.avif 700w, '
-               '/img/photos/spray-900.avif 900w, /img/photos/spray-1100.avif 1100w" imagesizes="(max-width: 899px) 100vw, 52vw" fetchpriority="high">')
+               '/img/photos/spray-900.avif 900w, /img/photos/spray-1100.avif 1100w" imagesizes="(max-width: 899px) 85vw, 52vw" fetchpriority="high">')
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -95,7 +95,7 @@ def head(title, desc, path, preload_hero=False):
   <link rel="icon" type="image/png" href="/img/icon-192.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>{pre}
-  <link rel="stylesheet" href="/css/site.css?v={CSS_V}">
+  <link rel="stylesheet" href="/css/site.min.css?v={CSS_V}">
   <script>document.documentElement.classList.add("js")</script>{ld}
 </head>
 <body>
@@ -315,7 +315,7 @@ hero_lines = "".join(f'<span class="line" style="--i:{i}"><span>{w}</span></span
 
 home = f"""    <section class="hero" aria-labelledby="hero-title">
       <div class="hero-media">
-        {pic("spray", "All Season technician spraying along the brick foundation of a home", "(max-width: 899px) 100vw, 52vw", [480, 700, 900, 1100], 1100, 1344, lazy=False)}
+        {pic("spray", "All Season technician spraying along the brick foundation of a home", "(max-width: 899px) 85vw, 52vw", [480, 700, 900, 1100], 1100, 1344, lazy=False)}
       </div>
       <div class="hero-body">
         <h1 class="hero-title" id="hero-title">{hero_lines}</h1>
@@ -570,6 +570,7 @@ def spage_body(p):
         h1 = h1.replace(" in " + p["town"], " in&nbsp;" + p["town"].replace(" ", "&nbsp;"))
     return head + f"""
         <h1 class="h1" id="page-title">{h1}</h1>
+        <script src="/js/fit.js?v={JS_V}"></script>
         <p class="lead">{p['lead']}{demo_link}</p>
       </div>
     </section>

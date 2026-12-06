@@ -99,6 +99,24 @@
   font-style: normal;
   font-display: swap
 }
+/* stand-ins with Geist's and Barlow's measurements, so text doesn't move when the real font arrives */
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  size-adjust: 100.4%;
+  ascent-override: 100.6%;
+  descent-override: 29.9%;
+  line-gap-override: 0%
+}
+@font-face {
+  font-family: "Barlow Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("Arial");
+  font-weight: 700;
+  size-adjust: 87%;          /* matched on the uppercase headlines */
+  ascent-override: 114.9%;
+  descent-override: 23%;
+  line-gap-override: 0%
+}
 @font-face {
   font-family: "Geist Mono";
   src: url(/fonts/geist-mono.woff2)format("woff2");
@@ -107,7 +125,7 @@
   font-display: swap
 }
 :root {
-  --f: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f: "Geist", "Geist Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --bg: #141414;
   --ink: #f4f4f5;
@@ -2562,7 +2580,7 @@ body {
   padding-bottom: clamp(44px, 6vw, 84px)
 }
 .type-hero .h1 {
-  font-family: "Barlow", var(--f);
+  font-family: "Barlow", "Barlow Fallback", var(--f);
   font-weight: 700;
   font-style: italic;
   text-transform: uppercase;
