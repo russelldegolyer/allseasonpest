@@ -4341,10 +4341,11 @@ body:has(.privacy-page) { padding-bottom: 0; }
 /* Phase 2 grid pass: Services page and the service pages, phones */
 @media (max-width:899px) {
   /* page heroes */
-  body .page-hero h1.h1 { line-height: 48px; padding-bottom: 4px; }
+  body .page-hero:not(.type-hero) h1.h1 { font-size: 44px; line-height: 48px; padding-bottom: 4px; }
+  body .about-hero h1.h1 { font-size: 48px; line-height: 52px; }
   body .page-hero .lead { margin-top: 24px; }
   body .page-hero .not-treat { margin-top: 24px; padding-top: 16px; font-size: 15px; line-height: 24px; }
-  body .type-hero h1.h1 { font-size: 52px; line-height: 48px; padding-bottom: 4px; }
+  body .type-hero h1.h1 { padding-bottom: 4px; }   /* size is set by the fit script; line height stays proportional */
 
   /* one service block */
   body .svc-head { padding: 12px var(--gutter); }
@@ -4405,4 +4406,9 @@ body:has(.privacy-page) { padding-bottom: 0; }
   body .contact-block { padding: 32px 24px; gap: 8px; border-radius: 24px; }
   body .contact-text .v { font-size: 32px; line-height: 36px; padding-bottom: 4px; }
   body .contact-mail .v { font-size: 22px; line-height: 28px; padding-bottom: 4px; }
+}
+/* tablets: bigger page titles, line height kept 4 above the size */
+@media (min-width:701px) and (max-width:899px) {
+  body .page-hero:not(.type-hero) h1.h1 { font-size: 60px; line-height: 64px; }
+  body .about-hero h1.h1 { font-size: 72px; line-height: 76px; }
 }
