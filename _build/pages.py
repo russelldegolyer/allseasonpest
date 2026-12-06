@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261207g"
+CSS_V = "20261207h"
 JS_V = "30"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -447,13 +447,19 @@ about = f"""    <section class="page-hero plain about-hero" aria-labelledby="pag
           <h2 class="h2" id="team-title">Who you’ll deal with</h2>
           <p class="lead">You’ll always know who you’re talking to.</p>
         </div>
-        <ul class="roster">
-          <li class="roster-row">
-            <h3 class="roster-name">Russell</h3><p class="label">Technician</p>
+        <ul class="roster team">
+          <li class="person person-field">
+            <div class="person-top">
+              <span class="avatar" aria-hidden="true"><span>R</span><i class="avatar-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></i></span>
+              <div class="person-id"><h3 class="roster-name">Russell</h3><p class="label">Technician</p></div>
+            </div>
             <p class="roster-text">Russell does the treatments and is the one you’ll see at your home. He’s a licensed pesticide applicator in Arkansas.</p>
           </li>
-          <li class="roster-row">
-            <h3 class="roster-name">Zamir</h3><p class="label">Customer support</p>
+          <li class="person person-desk">
+            <div class="person-top">
+              <span class="avatar" aria-hidden="true"><span>Z</span><i class="avatar-badge">{I['sms']}</i></span>
+              <div class="person-id"><h3 class="roster-name">Zamir</h3><p class="label">Customer support</p></div>
+            </div>
             <p class="roster-text">Zamir handles scheduling and questions. When you text or email us, he’s usually the one getting back to you.</p>
           </li>
         </ul>

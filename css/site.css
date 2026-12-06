@@ -4117,3 +4117,49 @@ body:has(.privacy-page) { padding-bottom: 0; }
   .privacy-list > div { padding: 12px 0 14px; }
   .privacy-list dd { font-size: .9rem; line-height: 1.5; }
 }
+
+/* ---------- About: who you'll deal with ---------- */
+.team { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+@media (min-width: 760px) { .team { grid-template-columns: 1fr 1fr; gap: 18px; } }
+.person {
+  position: relative; overflow: hidden; isolation: isolate; display: grid; gap: 18px; align-content: start;
+  padding: clamp(22px, 3vw, 32px); border-radius: 26px;
+  background: var(--streak), linear-gradient(160deg, #2a2a2d 0%, #1c1c1e 62%, #19191a 100%);
+  box-shadow: 0 24px 60px -34px rgba(0, 0, 0, .95);
+}
+/* hairline edge, lit along the top */
+.person::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit; padding: 1px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .06) 40%, rgba(255, 255, 255, .04));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* each card carries a soft glow in its color: red for the field, message blue for the desk */
+.person::after { content: ""; position: absolute; z-index: -1; pointer-events: none; width: 340px; height: 340px; right: -150px; top: -170px; border-radius: 50%; filter: blur(10px); }
+.person-field::after { background: radial-gradient(closest-side, rgba(170, 32, 20, .3), rgba(170, 32, 20, 0)); }
+.person-desk::after { background: radial-gradient(closest-side, rgba(10, 132, 255, .2), rgba(10, 132, 255, 0)); }
+.person-top { display: flex; align-items: center; gap: 16px; }
+.avatar {
+  position: relative; flex: none; display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%;
+  background: linear-gradient(160deg, #3a3a3e, #202022);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 0 0 1px rgba(255, 255, 255, .1), 0 10px 24px -10px rgba(0, 0, 0, .9);
+}
+.avatar > span {
+  font-size: 1.7rem; font-weight: 500; letter-spacing: -.04em; line-height: 1;
+  background: linear-gradient(180deg, #fff 30%, #9a9aa0 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.avatar-badge {
+  position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  color: #fff; box-shadow: 0 0 0 3px #1f1f21, 0 6px 14px -6px rgba(0, 0, 0, .8);
+}
+.avatar-badge svg { width: 14px; height: 14px; }
+.person-field .avatar-badge { background: linear-gradient(180deg, #d43a2b, #91180d); }
+.person-desk .avatar-badge { background: var(--chip-blue); }
+.person-id { display: grid; gap: 6px; }
+.person .roster-name { font-size: clamp(1.55rem, 1.2rem + 1vw, 1.9rem); font-weight: 500; letter-spacing: -.035em; line-height: 1; color: #fff; }
+.person .label { margin: 0; display: inline-flex; align-items: center; gap: 8px; }
+.person .label::before { content: ""; width: 6px; height: 6px; border-radius: 50%; }
+.person-field .label::before { background: #d43a2b; box-shadow: 0 0 8px rgba(212, 58, 43, .8); }
+.person-desk .label::before { background: #2f8cff; box-shadow: 0 0 8px rgba(47, 140, 255, .8); }
+.person .roster-text { margin: 0; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, .07); color: #c8c8cd; font-size: 1.02rem; line-height: 1.6; text-wrap: pretty; max-width: 36em; }
+@media (max-width: 759px) { .person .roster-text { font-size: .98rem; } .avatar { width: 56px; height: 56px; } }
