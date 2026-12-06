@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261206r"
-JS_V = "23"
+CSS_V = "20261206s"
+JS_V = "25"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -373,7 +373,7 @@ def svc_article(s, aid=None, name=None, intro=None, facts=None, link=True):
     if link:
         href = "/spider-control" if s["id"] == "general-pest" else SVC_URL[s["id"]]
         text = "Spider control in Jonesboro" if s["id"] == "general-pest" else s["name"] + " in Jonesboro"
-        link_html = f'\n            <p class="svc-link"><a class="btn btn-sm" href="{href}">{text} {I["next"]}</a></p>'
+        link_html = f'\n            <p class="svc-link"><a class="slide" href="{href}"><span class="slide-text">{text}</span><span class="slide-knob" aria-hidden="true">{I["next"]}</span></a></p>'
     return f"""        <article class="svc" id="{aid}" aria-labelledby="{aid}-title">
           <div class="svc-head">
             <h2 class="svc-name" id="{aid}-title">{name or s['name']}</h2>

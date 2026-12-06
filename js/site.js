@@ -164,6 +164,51 @@
     fit();
   }
 
+  // Slide to open: drag the knob all the way across to go to the page. Let go early and it springs back.
+  // Keyboard users can still press Enter on the link.
+  Array.prototype.forEach.call(document.querySelectorAll(".slide"), function (el) {
+    var knob = el.querySelector(".slide-knob"), x0 = 0, y0 = 0, dx = 0, max = 0, active = false, horiz = false, done = false, id = null;
+    function set(v, anim) {
+      el.classList.toggle("springing", !!anim);
+      knob.style.transform = "translateX(" + v + "px)";
+      el.style.setProperty("--p", max ? (v / max).toFixed(3) : 0);
+    }
+    el.addEventListener("pointerdown", function (e) {
+      if (done || (e.pointerType === "mouse" && e.button !== 0)) return;
+      max = el.clientWidth - knob.offsetWidth - 2 * knob.offsetLeft;
+      x0 = e.clientX; y0 = e.clientY; dx = 0; active = true; horiz = false; id = e.pointerId;
+    });
+    el.addEventListener("pointermove", function (e) {
+      if (!active || e.pointerId !== id) return;
+      var mx = e.clientX - x0, my = e.clientY - y0;
+      if (!horiz) {
+        if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { active = false; return; }
+        if (Math.abs(mx) < 6) return;
+        horiz = true; el.classList.add("dragging");
+        try { el.setPointerCapture(id); } catch (err) {}
+      }
+      dx = Math.max(0, Math.min(max, mx)); set(dx);
+    });
+    function end() {
+      if (!active) return; active = false; el.classList.remove("dragging");
+      if (horiz && dx >= max * .88) {
+        done = true; set(max, true); el.classList.add("opened");
+        setTimeout(function () { window.location.href = el.href; }, 260);
+        setTimeout(function () { done = false; el.classList.remove("opened"); set(0); }, 1500);
+      } else { set(0, true); }
+    }
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+    el.addEventListener("lostpointercapture", function (e) { if (e.target === el) end(); });
+    el.addEventListener("dragstart", function (e) { e.preventDefault(); });
+    el.addEventListener("click", function (e) {
+      if (e.detail === 0 || done) return;   // Enter key, or a finished slide
+      e.preventDefault();
+      if (!horiz) { el.classList.remove("nudge"); void el.offsetWidth; el.classList.add("nudge"); }
+    });
+    window.addEventListener("pageshow", function () { done = false; el.classList.remove("opened"); set(0); });
+  });
+
   // Seasons: open on the current season and mark the current month
   var tabs = Array.prototype.slice.call(document.querySelectorAll(".season-seg"));
   if (!tabs.length) return;
