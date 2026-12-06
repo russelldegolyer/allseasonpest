@@ -382,7 +382,7 @@ main>.section:first-child {
   height: 2.2px;
   border-radius: 2px;
   background: currentColor;
-  transition: transform .42s cubic-bezier(.34, 1.4, .64, 1), opacity .2s var(--ease)
+  transition: transform .24s var(--ease), opacity .16s var(--ease)
 }
 .burger>span:nth-child(1) {
   top: 5px
@@ -449,7 +449,7 @@ main>.section:first-child {
     visibility: hidden;
     transform: translateY(-8px) scale(.985);
     transform-origin: top right;
-    transition: opacity .18s var(--ease), transform .26s var(--ease), visibility 0s linear .26s
+    transition: opacity .12s ease-in, transform .18s ease-in, visibility 0s linear .18s   /* closes ~30% faster than it opens */
   }
   .nav.is-open {
     opacity: 1;
@@ -1600,7 +1600,7 @@ picture:not([class]) {
     font-weight: 500;
     font-size: 1rem;
     letter-spacing: -.01em;
-    transition: transform .5s cubic-bezier(.34, 1.56, .64, 1)
+    transition: transform .16s var(--ease)
   }
   .mobile-bar a:active {
     transform: scale(.93);
@@ -1659,8 +1659,8 @@ picture:not([class]) {
 }
 .btn, .car-btn, .menu-toggle, .season-seg {
   transition-property: border-color, background-color, color, opacity, transform;
-  transition-duration: .16s, .16s, .16s, .16s, .5s;
-  transition-timing-function: var(--ease), var(--ease), var(--ease), var(--ease), cubic-bezier(.34, 1.56, .64, 1)
+  transition-duration: .16s;
+  transition-timing-function: var(--ease)
 }
 .btn:active, .car-btn:active:not(:disabled), .menu-toggle:active {
   transform: scale(.95);
@@ -2409,7 +2409,7 @@ body {
     transform: translateX(calc(-50% + var(--o, 0)*36cqw)) scale(.5);
     opacity: .42;
     transform-origin: 50% 46%;
-    transition: transform .5s cubic-bezier(.3, 1.2, .5, 1), opacity .35s var(--ease)
+    transition: transform .42s cubic-bezier(.65, 0, .35, 1), opacity .3s cubic-bezier(.65, 0, .35, 1)
   }
   .season-seg[data-o="0"] {
     transform: translateX(-50%) scale(1);
@@ -4009,13 +4009,14 @@ html {
 }
 /* the menu's contents rise in one after another as it opens */
 @media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
-  .nav.is-open > * { animation: fade-up .42s var(--ease) both; }
-  .nav.is-open > :nth-child(1) { animation-delay: .03s; }
-  .nav.is-open > :nth-child(2) { animation-delay: .06s; }
-  .nav.is-open > :nth-child(3) { animation-delay: .09s; }
-  .nav.is-open > :nth-child(4) { animation-delay: .12s; }
-  .nav.is-open > :nth-child(5) { animation-delay: .15s; }
-  .nav.is-open > .nav-more { animation-delay: .2s; }
+  /* whole menu is in place by ~300ms: rows 20ms apart, 200ms each */
+  .nav.is-open > * { animation: fade-up .2s var(--ease) both; }
+  .nav.is-open > :nth-child(1) { animation-delay: 0s; }
+  .nav.is-open > :nth-child(2) { animation-delay: .02s; }
+  .nav.is-open > :nth-child(3) { animation-delay: .04s; }
+  .nav.is-open > :nth-child(4) { animation-delay: .06s; }
+  .nav.is-open > :nth-child(5) { animation-delay: .08s; }
+  .nav.is-open > .nav-more { animation-delay: .1s; }
 }
 @media (max-width: 899px) {
   .nav-more .chips { gap: 8px; }
