@@ -147,8 +147,6 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .beat > p:not(.eyebrow):not(.specimen):not(.tagline):not(.hint) { color: var(--body); max-width: 31rem; font-size: 1.06rem; line-height: 1.62; }
 .eyebrow { margin: 0; text-shadow: 0 1px 2px rgba(0,0,0,.7), 0 0 14px rgba(0,0,0,.55); font: 500 .72rem/1.2 var(--f-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--ember); display: flex; align-items: center; gap: 12px; }
 .eyebrow::before { content: ""; width: 28px; height: 1px; background: currentColor; }
-.logo-hero { margin: 0 0 4px; line-height: 0; }
-.logo-hero-svg { display: block; width: min(40rem, 62vw, 92vh); height: auto; filter: drop-shadow(0 2px 22px rgba(0,0,0,.55)); }
 .display { margin: 0; font-family: var(--f-display); font-weight: 900; text-transform: uppercase; line-height: .9; letter-spacing: -.01em; font-size: clamp(2.3rem, min(5.4vw, 9vh), 5.4rem); display: flex; flex-direction: column; }
 .display span { white-space: nowrap; }
 .display span:last-child { color: transparent; -webkit-text-stroke: 1.5px var(--bone); }
@@ -347,7 +345,7 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 
 /* ---------- no WebGL: the story and the drawer become an ordinary page ---------- */
 .no-webgl body { overflow: auto; touch-action: auto; }
-.no-webgl #scene, .no-webgl .hud, .no-webgl .scroll-hint, .no-webgl .hotspots, .no-webgl .hs-card, .no-webgl .drawer-backdrop, .no-webgl .tabs, .no-webgl .drawer-close, .no-webgl .loader { display: none !important; }
+.no-webgl #scene, .no-webgl .hud, .no-webgl .scroll-hint, .no-webgl .hotspots, .no-webgl .drawer-backdrop, .no-webgl .tabs, .no-webgl .drawer-close, .no-webgl .loader { display: none !important; }
 .no-webgl .scrim { position: fixed; background: radial-gradient(120% 90% at 80% 10%, #2a0a0d 0%, var(--ink) 60%); }
 .no-webgl .story { position: relative; inset: auto; pointer-events: auto; padding: calc(var(--nav-h) + 40px) var(--gutter-r) 40px var(--gutter-l); display: grid; gap: 72px; max-width: 1100px; margin: 0 auto; }
 .no-webgl .beat > * { opacity: 1 !important; transform: none !important; }
@@ -375,7 +373,6 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
   .beat, .beat-intro { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); left: var(--gutter-l); width: calc(100vw - var(--gutter-l) - var(--gutter-r)); gap: 12px; }
   .beat > p:not(.eyebrow):not(.specimen):not(.tagline):not(.hint) { font-size: 1rem; line-height: 1.55; }
   .display { font-size: min(7vw, 3rem); }
-  .logo-hero-svg { width: min(92vw, 30rem); }
   .tagline { font-size: .95rem; letter-spacing: .03em; }
   .beat-intro .tagline-hero { font-size: min(8.4vw, 2.3rem); max-width: none; }
   .h2 { font-size: min(6.6vw, 1.9rem); overflow-wrap: break-word; }
@@ -472,7 +469,6 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
   .scroll-hint::after { display: none; }
   /* the opening: a smaller logo and the two buttons on one line, so all of it fits the height */
   .beat-intro { width: min(36rem, 62vw); }
-  .logo-hero-svg { width: min(22rem, 40vw, 68vh); }
   .tagline { font-size: .95rem; }
   .beat-intro .tagline-hero { font-size: clamp(1.6rem, 7.6vh, 2.3rem); }
   .lede { font-size: .92rem; }

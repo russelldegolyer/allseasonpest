@@ -355,7 +355,6 @@ function Er(s = 512, t = 37) {
   );
 }
 function wr(s = 512, t = 41) {
-  let e = xt(t);
   return Xe(`mulch${s}${t}`, () =>
     io(s, {
       heightFn: (n, o) => {
@@ -1032,50 +1031,7 @@ var Tr = [
       [430, -492, -0.12],
     ],
     mailbox: [1330, 2050],
-  },
-  $t = X,
-  xo = $t.x1 + 36,
-  yo = $t.z1 + $t.overhang,
-  j0 = [
-    ["woodpile", -712, -604, 0, 62, -399, -329],
-    ..._n
-      .map(([s, t]) => [s, Math.sign(t)])
-      .flatMap(([s, t], e) => [
-        [`downspout ${e + 1}`, s - 5, s + 5, 0, 250, t > 0 ? $t.z1 : $t.z1 * -1 - 10, t > 0 ? $t.z1 + 10 : $t.z0],
-        [`gooseneck ${e + 1}`, s - 5, s + 5, 266, 292, t > 0 ? $t.z1 : -yo - 12, t > 0 ? yo + 12 : $t.z0],
-      ]),
-    ["back gutter", -xo, xo, 286, 302, -yo - 16, -yo + 2],
-    ["front gutter", -xo, xo, 286, 302, yo - 2, yo + 16],
-    ["back eave", -xo, xo, 280, 330, -yo - 2, $t.z0],
-    ["front eave", -xo, xo, 280, 330, $t.z1, yo + 2],
-    ...[
-      [$t.x0, $t.z0],
-      [$t.x1, $t.z0],
-      [$t.x0, $t.z1],
-      [$t.x1, $t.z1],
-    ].map(([s, t], e) => [
-      `corner board ${e + 1}`,
-      s + Math.sign(s) * 3.5 - 6,
-      s + Math.sign(s) * 3.5 + 6,
-      0,
-      285,
-      t + Math.sign(t) * 3.5 - 6,
-      t + Math.sign(t) * 3.5 + 6,
-    ]),
-    ["AC unit", $t.x1 + 50, $t.x1 + 130, 0, 80, -262, -178],
-    ["front steps", Me.x - 92, Me.x + 92, 0, $t.floor - 14, $t.z1, $t.z1 + 156],
-    ...Yo.rockers.map(([s, t], e) => [`rocking chair ${e + 1}`, s - 45, s + 45, 0, 125, t - 50, t + 50]),
-    ...Yo.myrtles.map(([s, t, e], n) => [`crepe myrtle ${n + 1}`, s - 230 * e, s + 230 * e, 0, 470 * e, t - 230 * e, t + 230 * e]),
-    [
-      "bucket",
-      ut.bucket[0] - ut.bucketR - 1,
-      ut.bucket[0] + ut.bucketR + 1,
-      0,
-      ut.bucketH + 0.7,
-      ut.bucket[2] - ut.bucketR - 1,
-      ut.bucket[2] + ut.bucketR + 1,
-    ],
-  ];
+  };
 import * as co from "three";
 var hi =
     "varying vec2 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }",
@@ -2049,7 +2005,6 @@ var no = [
 for (let s of po) s.tod ?? (s.tod = +vi(s.p).toFixed(3));
 for (let s of po) s.pull ?? (s.pull = 1);
 var Br = ["exposure", "key", "aperture", "rim", "trace", "shift", "keyY", "amb", "pull", "tod"];
-var tc = Math.PI * 2;
 function Ti(s, t, e, n) {
   let o = s / e,
     r = t / n;
@@ -2325,7 +2280,6 @@ function Nr(
         (R = d.r);
     }
     let v = b[l],
-      E = S[l],
       w = 0;
     for (let L = 1; L <= l; L++) {
       let z = b[L] - b[L - 1];
@@ -2589,7 +2543,6 @@ var gs = class {
   }
 };
 import * as Wr from "three";
-var nc = Os(0.08);
 function Or() {
   return new Wr.Color(0.15, 0.14, 0.2);
 }
@@ -2942,8 +2895,7 @@ function Xr({ w: s, h: t, sill: e, lit: n, seed: o = 1 }) {
 }
 var C = X,
   le = C.x1 - C.x0,
-  Zt = C.z1 - C.z0,
-  mc = C.wallTop - C.floor;
+  Zt = C.z1 - C.z0;
 function Po(s, t, e) {
   let n = {};
   for (let [o, r] of Object.entries(s)) {
@@ -4208,7 +4160,6 @@ function oa(s, { seed: t = 2, radius: e = 0.0045, sag: n = 0.25 } = {}) {
   return a.length && o.add(ys(a, { opacity: 0.85, glint: 1.2 })), o;
 }
 import * as Ot from "three";
-import { mergeGeometries as zc } from "three/addons/utils/BufferGeometryUtils.js";
 function sa({ wall: s, logEndZ: t, slabY: e, x1: n, zFront: o, seed: r = 31 }) {
   let a = new Ot.Group(),
     i = xt(r),
@@ -4985,22 +4936,7 @@ function ua(s) {
     })(),
     we = Mr()?.leaves,
     De = new x.MeshStandardMaterial({ map: we || Ge, alphaTest: 0.45, side: x.DoubleSide, roughness: 0.8, color: we ? 8227438 : 16777215 });
-  De.userData.distant = !0;
   let ge = Tr,
-    Nt = [
-      [-1700, -700, 1.3],
-      [-1500, 900, 1.1],
-      [1800, -1e3, 1.5],
-      [2100, 700, 1.2],
-      [-2600, -2400, 1.7],
-      [-600, -2500, 1.9],
-      [900, -2600, 1.6],
-      [2600, -2300, 1.4],
-      [-3200, 400, 1.6],
-      [3300, -200, 1.5],
-      [400, 2800, 1.3],
-      [-1900, 2600, 1.4],
-    ],
     wo = 34,
     Tn = ge.length * wo,
     Uo = new x.InstancedMesh(At, Yt, Tn),
@@ -6065,8 +6001,7 @@ var Mo = class {
 };
 var Ea = new et.Vector3(0, 1, 0),
   ss = new et.Vector3(),
-  bs = new et.Vector3(),
-  Zc = new et.Quaternion();
+  bs = new et.Vector3();
 function wa(s, t, e = 10, n = 6, o = 0) {
   let r = new et.CylinderGeometry(t, s, 1, e, Math.max(n, o ? 10 : n), !0);
   r.translate(0, 0.5, 0);
@@ -6085,12 +6020,6 @@ function wa(s, t, e = 10, n = 6, o = 0) {
   }
   return r.setAttribute("color", new et.BufferAttribute(i, 3)), r;
 }
-var Kc = new et.Vector3(),
-  Jc = new et.Vector3(),
-  tl = new et.Vector3(),
-  el = new et.Matrix4();
-var ol = new et.Matrix4(),
-  sl = new et.Vector3();
 function Yn(s, t, e, n, o, r) {
   ss.subVectors(e, t);
   let a = ss.length(),
@@ -6238,7 +6167,6 @@ function rs(s, t, e, n = 24, o = 6) {
   let r = new et.CatmullRomCurve3(s),
     a = new et.TubeGeometry(r, n, 1, o, !1),
     i = a.attributes.position,
-    h = a.attributes.normal,
     l = new et.Vector3(),
     c = new et.Vector3();
   for (let u = 0; u < i.count; u++) {
@@ -6356,10 +6284,7 @@ function Go(s, t = [0, 0, 1]) {
   }
   return (e.needsUpdate = !0), s;
 }
-var nl = new et.Vector3(),
-  rl = new et.Vector3();
 import { mergeGeometries as ya } from "three/addons/utils/BufferGeometryUtils.js";
-var ul = new $.Vector3(0, 0, 1);
 function va(s, t) {
   let e = new $.Shape();
   e.moveTo(0, 0),
@@ -6716,7 +6641,6 @@ var as = class {
           (G.visible = O === 0 || w < 0.5);
       });
     let _ = this._kv || (this._kv = [new $.Vector3(), new $.Vector3(), new $.Vector3(), new $.Vector3(), new $.Vector3(), new $.Vector3()]),
-      q = this._lm || (this._lm = new $.Matrix4()),
       L = (r && r.speed) || 0;
     (this._gait = (this._gait || 0) + t * (L > 0 ? 9 : 0)), this.legTubes.begin();
     for (let z of this.legs) {
@@ -6969,9 +6893,7 @@ var Ma = [1, -1],
         this._build(e);
     }
     _build(t) {
-      let e = new K.Color(0.56, 0.39, 0.22),
-        n = new K.Color(0.13, 0.075, 0.04),
-        o = Jt({
+      let o = Jt({
           rx: 0.5,
           ry: 0.17,
           rz: 0.62,
@@ -7758,7 +7680,6 @@ var rn = class {
       this.group.add(this.root),
       (this.legs = []);
     let i = 0.38,
-      h = 0.08,
       l = -0.085,
       c = [
         [0.55, 0.2],
@@ -9885,7 +9806,6 @@ function Qa(s, t) {
     (y0.textContent = `${String(n + 1).padStart(2, "0")} ${Xo[n].label}`));
 }
 var Bo = [],
-  H0 = 0,
   Za = [],
   Ka = [],
   Na = !1,
@@ -10098,9 +10018,7 @@ function gn() {
     .concat([t(Io.querySelector(".hud-dial")), o && { left: o.right - 150, right: o.right, top: o.top, bottom: o.bottom }])
     .filter(Boolean)),
     Io.classList.toggle("quiet", n);
-  let r = us[0].el.getBoundingClientRect();
-  (H0 = Math.min(window.innerWidth * 0.55, r.left + Math.min(r.width, 544)) + 24),
-    s ? Wt.setShift(0, 0.2) : Wt.setShift(window.innerWidth < 1150 ? 0.21 : 0.15, 0);
+  s ? Wt.setShift(0, 0.2) : Wt.setShift(window.innerWidth < 1150 ? 0.21 : 0.15, 0);
 }
 var Ua = !1,
   Ee = null,
