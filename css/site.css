@@ -2934,3 +2934,22 @@ html { background: var(--bg); }
   .type-hero .page-hero-body > :not(.h1):not(.lead) { grid-column: 1 / -1; }
   .page-hero.type-hero + .section { padding-top: clamp(40px, 4vw, 64px); }
 }
+/* ---------- service pages on a computer: the giant headline fills the first screen, the intro sits under it ---------- */
+@media (min-width: 900px) {
+  .type-hero .page-hero-body {
+    display: flex !important; flex-direction: column; justify-content: center; align-items: stretch; gap: 0;
+    min-height: calc(100svh - 0px); padding-top: calc(var(--hdr) + 28px); padding-bottom: 40px;
+  }
+  .type-hero .h1 { max-width: none; font-size: clamp(3.5rem, 8.4vw, 13rem); line-height: .9; width: fit-content; max-width: 100%; }
+  .type-hero .lead { margin-top: clamp(22px, 2.6vw, 40px); max-width: 44em; font-size: clamp(1.05rem, .8rem + .45vw, 1.35rem); padding: 0; }
+  .page-hero.type-hero + .section { padding-top: clamp(48px, 5vw, 80px); }
+}
+/* "Most active": two columns on wider screens, so the panel has no empty right side */
+@media (min-width: 701px) {
+  .pest-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; }
+  .pest-list li + li { border-top: 0; }
+  .pest-list li { border-bottom: 1px solid rgba(255, 255, 255, .07); }
+  .pest-list li:nth-last-child(1), .pest-list li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+  .pest-list a svg { display: none; }
+  .season-side { align-self: start; padding-bottom: 14px; }
+}

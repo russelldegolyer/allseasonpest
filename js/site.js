@@ -142,6 +142,28 @@
     }, 2600);
   }
 
+  // Service pages on a computer: the big headline grows until it fills the first screen
+  var fitH = document.querySelector(".type-hero .h1");
+  if (fitH) {
+    var hero = fitH.closest(".type-hero"), body = fitH.parentNode, mq = window.matchMedia("(min-width: 900px)");
+    var fit = function () {
+      fitH.style.fontSize = "";
+      if (!mq.matches) return;
+      var room = window.innerHeight - body.getBoundingClientRect().top - window.scrollY - (body.scrollHeight - fitH.offsetHeight) + 24;
+      var lo = 40, hi = 260;
+      for (var i = 0; i < 14; i++) {
+        var mid = (lo + hi) / 2;
+        fitH.style.fontSize = mid + "px";
+        if (fitH.scrollWidth > body.clientWidth + 1 || fitH.offsetHeight > room) hi = mid; else lo = mid;
+      }
+      fitH.style.fontSize = Math.floor(lo) + "px";
+    };
+    var fitT = 0;
+    window.addEventListener("resize", function () { clearTimeout(fitT); fitT = setTimeout(fit, 120); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    fit();
+  }
+
   // Seasons: open on the current season and mark the current month
   var tabs = Array.prototype.slice.call(document.querySelectorAll(".season-seg"));
   if (!tabs.length) return;
