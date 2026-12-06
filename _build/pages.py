@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261206q"
-JS_V = "22"
+CSS_V = "20261206r"
+JS_V = "23"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -107,7 +107,6 @@ def header(path):
         </div>
       </nav>
       <p class="locs"><span class="vh">Serving Jonesboro, Lake City, Brookland, Paragould and Bono</span>
-        <svg class="locs-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.400-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.400"/></svg>
         <span class="locs-t" aria-hidden="true"><span class="locs-k">Serving</span><span class="locs-v"><span class="locs-w">Jonesboro</span></span></span>
       </p>
       <a class="brand" href="/" aria-label="All Season Pest Control, home">
@@ -118,18 +117,9 @@ def header(path):
 """
 
 
-def closing(photo=True):
-    bg = ""
-    if photo:
-        bg = """
-      <picture class="closing-bg">
-        <source media="(max-width: 700px)" type="image/avif" srcset="/img/photos/truck-dusk-tall-900.avif">
-        <source media="(max-width: 700px)" srcset="/img/photos/truck-dusk-tall-900.webp">
-        <source type="image/avif" srcset="/img/photos/truck-dusk-wide-1320.avif">
-        <img src="/img/photos/truck-dusk-wide-1320.webp" alt="All Season Pest Control truck parked in front of a brick home in Jonesboro at dusk" width="1320" height="900" loading="lazy" decoding="async">
-      </picture>"""
+def closing():
     return f"""  <section class="closing" aria-labelledby="cta-title">
-    <div class="closing-card{'' if photo else ' plain'}">{bg}
+    <div class="closing-card plain">
       <div class="closing-body">
         <div class="closing-head">
           <h2 class="label" id="cta-title">Seeing bugs? Text us.</h2>
@@ -203,7 +193,7 @@ def footer():
 
 
 def page(path, title, desc, body, cta="plain", preload_hero=False):
-    end = closing(True) if cta == "photo" else closing(False) if cta == "plain" else ""
+    end = closing() if cta == "plain" else ""
     return (head(title, desc, path, preload_hero) + header(path)
             + '\n  <main id="main">\n' + body + "  </main>\n\n" + end + footer())
 
@@ -375,7 +365,6 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
 """
 
 # ======================= SERVICES =======================
-jump = "".join(f'<li><a class="chip" href="#{s["id"]}">{s["short"]}</a></li>' for s in SERVICES)
 
 
 def svc_article(s, aid=None, name=None, intro=None, facts=None, link=True):

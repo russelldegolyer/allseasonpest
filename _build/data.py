@@ -94,7 +94,6 @@ SERVICES = [
     },
 ]
 
-NOT_OFFERED = ["Termites", "Bed bugs", "Mosquitoes", "Weed control", "Moles", "Snakes", "Skunks", "Squirrels"]
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 SEASONS = [

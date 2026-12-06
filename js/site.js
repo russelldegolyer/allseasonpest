@@ -168,24 +168,7 @@
   var tabs = Array.prototype.slice.call(document.querySelectorAll(".season-seg"));
   if (!tabs.length) return;
 
-  // A highlight that glides to the selected season
   var sw = tabs[0].parentNode;
-  var thumb = document.createElement("span");
-  thumb.className = "switch-thumb no-anim"; thumb.setAttribute("aria-hidden", "true");
-  sw.insertBefore(thumb, sw.firstChild);
-  sw.classList.add("has-thumb");
-  function place(instant) {
-    var on = sw.querySelector('[aria-selected="true"]');
-    if (!on) return;
-    if (instant) thumb.classList.add("no-anim");
-    thumb.style.width = on.offsetWidth + "px";
-    thumb.style.height = on.offsetHeight + "px";
-    thumb.style.transform = "translate(" + on.offsetLeft + "px," + on.offsetTop + "px)";
-    if (instant) { thumb.offsetWidth; thumb.classList.remove("no-anim"); }
-  }
-  window.addEventListener("resize", function () { place(true); });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { place(true); });
-
   var stage = sw.parentNode.classList.contains("season-stage") ? sw.parentNode : null;
   var shown = -1;
 
@@ -295,7 +278,6 @@
       document.getElementById("season-" + t.dataset.season).hidden = !on;
       if (on && focus) t.focus();
     });
-    place(instant);
     if (air) air.season(key, !!instant);
   }
 
@@ -315,12 +297,6 @@
   });
 
   tabs.forEach(function (t, i) {
-    if (t.dataset.season === current) {
-      var flag = document.createElement("span");
-      flag.className = "now-flag";
-      flag.textContent = "Now";
-      t.appendChild(flag);
-    }
     t.addEventListener("click", function () { show(t.dataset.season); });
     t.addEventListener("keydown", function (e) {
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
