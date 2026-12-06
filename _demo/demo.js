@@ -1407,7 +1407,6 @@ var bakeUniforms = {
     bakeGlowOn: { value: 1 },
     bakeSpecK: { value: 0.6 },
   },
-  bakeUniformsRef = bakeUniforms,
   lightBake = null,
   getLightBake = () => lightBake;
 function loadImageTexture(s) {
@@ -2336,11 +2335,7 @@ var SUN_AZIMUTH = new THREE.Vector3(0.47, 0, -0.88).normalize();
 function todMix(s, t, e, n) {
   return n < 0.45 ? s + (t - s) * (n / 0.45) : t + (e - t) * ((n - 0.45) / 0.55);
 }
-var todColor = (s, t, e, n, o) => o.setRGB(todMix(s[0], t[0], e[0], n), todMix(s[1], t[1], e[1], n), todMix(s[2], t[2], e[2], n)),
-  smoothstepAlt = (s, t, e) => {
-    let n = Math.min(1, Math.max(0, (e - s) / (t - s)));
-    return n * n * (3 - 2 * n);
-  };
+var todColor = (s, t, e, n, o) => o.setRGB(todMix(s[0], t[0], e[0], n), todMix(s[1], t[1], e[1], n), todMix(s[2], t[2], e[2], n));
 function sunDirection(s, t = new THREE.Vector3()) {
   let e = THREE.MathUtils.degToRad(todMix(7, 0.4, -6, s));
   return t.set(SUN_AZIMUTH.x * Math.cos(e), Math.sin(e), SUN_AZIMUTH.z * Math.cos(e));
@@ -2413,10 +2408,10 @@ function skyState(s, t = {}) {
     (t.hazeFalloff = 1 / todMix(650, 550, 450, e)),
     (t.hazeLobe = todMix(9, 10, 5, e)),
     (t.exposure = todMix(0.74, 0.86, 1, e)),
-    (t.lights = smoothstepAlt(0.42, 0.82, e)),
-    (t.stars = smoothstepAlt(0.7, 1, e) * 0.22),
+    (t.lights = smoothstep(0.42, 0.82, e)),
+    (t.stars = smoothstep(0.7, 1, e) * 0.22),
     (t.keyCol = todColor([1, 0.9, 0.78], [1, 0.88, 0.78], [1, 0.94, 0.88], e, t.keyCol || new THREE.Color())),
-    (t.shafts = smoothstepAlt(0.62, 0, e)),
+    (t.shafts = smoothstep(0.62, 0, e)),
     (t.gradeWarm = todMix(1, 0.8, 0.25, e)),
     t
   );
@@ -2892,9 +2887,8 @@ function windowRoom({ w: s, h: t, sill: e, lit: n, seed: o = 1 }) {
     },
   });
 }
-var layout = HOUSE,
-  houseWidth = layout.x1 - layout.x0,
-  houseDepth = layout.z1 - layout.z0;
+var houseWidth = HOUSE.x1 - HOUSE.x0,
+  houseDepth = HOUSE.z1 - HOUSE.z0;
 function repeatTextures(s, t, e) {
   let n = {};
   for (let [o, r] of Object.entries(s)) {
@@ -2998,7 +2992,7 @@ function buildHouse(s) {
           ? addFineDetail(
               addDetailNormal(
                 new THREE.MeshStandardMaterial({
-                  ...surfaceMaps({ ...o.found, size: [110, 110] }, { w: W, h: layout.floor }),
+                  ...surfaceMaps({ ...o.found, size: [110, 110] }, { w: W, h: HOUSE.floor }),
                   color: 13223357,
                   normalScale: new THREE.Vector2(0.8, 0.8),
                 }),
@@ -3007,7 +3001,7 @@ function buildHouse(s) {
               ),
               { mean: [0.1469, 0.1271, 0.0992], scale: 6.1 },
             )
-          : new THREE.MeshStandardMaterial({ ...repeatTextures(n, W / 36, layout.floor / 36), roughness: 0.95, normalScale: new THREE.Vector2(0.45, 0.45) }),
+          : new THREE.MeshStandardMaterial({ ...repeatTextures(n, W / 36, HOUSE.floor / 36), roughness: 0.95, normalScale: new THREE.Vector2(0.45, 0.45) }),
         { splash: [0, 14], dust: [0.3, 0.26, 0.21], amount: 0.15, streaks: 0, damp: 0.18 },
       ),
     a = sidingMaps(e, 41, [0.2, 0.205, 0.215], 6),
@@ -3016,16 +3010,16 @@ function buildHouse(s) {
     l = shingleMaps(e, 11),
     c = new THREE.MeshStandardMaterial({ color: 3879467, roughness: 0.42, metalness: 0.3 });
   for (let [W, Y, J, dt] of [
-    [houseWidth, 0, layout.z1, 0],
-    [houseWidth, 0, layout.z0, Math.PI],
-    [houseDepth, layout.x1, 0, Math.PI / 2],
-    [houseDepth, layout.x0, 0, -Math.PI / 2],
+    [houseWidth, 0, HOUSE.z1, 0],
+    [houseWidth, 0, HOUSE.z0, Math.PI],
+    [houseDepth, HOUSE.x1, 0, Math.PI / 2],
+    [houseDepth, HOUSE.x0, 0, -Math.PI / 2],
   ]) {
-    let ct = new THREE.Mesh(new THREE.PlaneGeometry(W, layout.floor), r(W));
-    ct.position.set(Y, layout.floor / 2, J), (ct.rotation.y = dt), (ct.receiveShadow = !0), t.add(ct);
+    let ct = new THREE.Mesh(new THREE.PlaneGeometry(W, HOUSE.floor), r(W));
+    ct.position.set(Y, HOUSE.floor / 2, J), (ct.rotation.y = dt), (ct.receiveShadow = !0), t.add(ct);
   }
   let u = new THREE.Mesh(new THREE.BoxGeometry(houseWidth, 2, houseDepth), r(houseWidth));
-  (u.position.y = layout.floor - 1), t.add(u);
+  (u.position.y = HOUSE.floor - 1), t.add(u);
   let d = [
       [-420, "front", !0, 3],
       [-200, "front", !0, 5],
@@ -3038,21 +3032,21 @@ function buildHouse(s) {
     p = 92,
     f = 2.2,
     m = 1.5,
-    b = layout.floor + m,
-    S = layout.soffit - b,
+    b = HOUSE.floor + m,
+    S = HOUSE.soffit - b,
     M = b + S / 2,
-    g = (W) => layout.ridge - Math.abs(W) * layout.pitch,
+    g = (W) => HOUSE.ridge - Math.abs(W) * HOUSE.pitch,
     T = addGrime(
       o.siding
         ? new THREE.MeshStandardMaterial({ ...surfaceMaps(o.siding, { perUnit: 90 }), color: 3816513, normalScale: new THREE.Vector2(1.1, 1.1) })
         : new THREE.MeshStandardMaterial({ ...repeatTextures(a, 1, 1), roughness: 0.62, normalScale: new THREE.Vector2(1.2, 1.2) }),
-      { splash: [layout.floor, layout.floor + 45], dust: [0.2, 0.17, 0.13], amount: 0.42, streaks: 0.12 },
+      { splash: [HOUSE.floor, HOUSE.floor + 45], dust: [0.2, 0.17, 0.13], amount: 0.42, streaks: 0.12 },
     ),
     R = {
-      front: { len: houseWidth + 2 * f, x: 0, z: layout.z1 + f, ry: 0, local: (W) => W, gable: !1 },
-      back: { len: houseWidth + 2 * f, x: 0, z: layout.z0 - f, ry: Math.PI, local: (W) => -W, gable: !1 },
-      left: { len: houseDepth + 2 * f, x: layout.x0 - f, z: 0, ry: -Math.PI / 2, local: (W) => W, gable: !0 },
-      right: { len: houseDepth + 2 * f, x: layout.x1 + f, z: 0, ry: Math.PI / 2, local: (W) => -W, gable: !0 },
+      front: { len: houseWidth + 2 * f, x: 0, z: HOUSE.z1 + f, ry: 0, local: (W) => W, gable: !1 },
+      back: { len: houseWidth + 2 * f, x: 0, z: HOUSE.z0 - f, ry: Math.PI, local: (W) => -W, gable: !1 },
+      left: { len: houseDepth + 2 * f, x: HOUSE.x0 - f, z: 0, ry: -Math.PI / 2, local: (W) => W, gable: !0 },
+      right: { len: houseDepth + 2 * f, x: HOUSE.x1 + f, z: 0, ry: Math.PI / 2, local: (W) => -W, gable: !0 },
     };
   for (let [W, Y] of Object.entries(R)) {
     let J = Y.len / 2,
@@ -3060,10 +3054,10 @@ function buildHouse(s) {
         .filter((se) => se[1] === W)
         .map(([se, , , , oe = 100, Xt = 132]) => {
           let ae = Y.local(se),
-            He = layout.floor + p;
+            He = HOUSE.floor + p;
           return [ae - oe / 2, He, ae + oe / 2, He + Xt];
         }),
-      ct = wallWithOpenings(J, b, g(houseDepth / 2 + f), dt, Y.gable ? layout.ridge : null),
+      ct = wallWithOpenings(J, b, g(houseDepth / 2 + f), dt, Y.gable ? HOUSE.ridge : null),
       tt = new THREE.Mesh(ct, T);
     tt.position.set(Y.x, 0, Y.z), (tt.rotation.y = Y.ry), (tt.castShadow = tt.receiveShadow = !0), t.add(tt);
     let wt = Y.x,
@@ -3071,44 +3065,44 @@ function buildHouse(s) {
       Pt = Y.ry,
       Dt = Y.len,
       qt = new THREE.Mesh(new THREE.BoxGeometry(Dt, 1.2, f), new THREE.MeshStandardMaterial({ color: 1710877, roughness: 0.7 }));
-    qt.position.set(0, layout.floor + m + 0.6, -f / 2 - 0.2),
+    qt.position.set(0, HOUSE.floor + m + 0.6, -f / 2 - 0.2),
       qt.applyMatrix4(new THREE.Matrix4().makeRotationY(Pt)),
       qt.position.add(new THREE.Vector3(wt, 0, vt)),
       t.add(qt);
     let te = new THREE.Mesh(new THREE.PlaneGeometry(Dt, m + 3.2), new THREE.MeshBasicMaterial({ color: 131586 }));
-    te.position.set(0, layout.floor + m / 2 - 1.5, -f + 0.25),
+    te.position.set(0, HOUSE.floor + m / 2 - 1.5, -f + 0.25),
       te.applyMatrix4(new THREE.Matrix4().makeRotationY(Pt)),
       te.position.add(new THREE.Vector3(wt, 0, vt)),
       t.add(te);
   }
   for (let [W, Y] of [
-    [layout.x0, layout.z0],
-    [layout.x1, layout.z0],
-    [layout.x0, layout.z1],
-    [layout.x1, layout.z1],
+    [HOUSE.x0, HOUSE.z0],
+    [HOUSE.x1, HOUSE.z0],
+    [HOUSE.x0, HOUSE.z1],
+    [HOUSE.x1, HOUSE.z1],
   ]) {
     let J = new THREE.Mesh(new THREE.BoxGeometry(11, S, 11), i);
     J.position.set(W + Math.sign(W) * 3.5, M, Y + Math.sign(Y) * 3.5), (J.castShadow = !0), t.add(J);
   }
   for (let W of [1, -1]) {
     let Y = new THREE.Mesh(new THREE.BoxGeometry(4, 50, 40), i);
-    Y.position.set(W * (houseWidth / 2 + 3), layout.wallTop + 70, 0), t.add(Y);
+    Y.position.set(W * (houseWidth / 2 + 3), HOUSE.wallTop + 70, 0), t.add(Y);
     let J = new THREE.Mesh(new THREE.PlaneGeometry(32, 42), new THREE.MeshStandardMaterial({ color: 1118481, roughness: 0.8 }));
-    J.position.set(W * (houseWidth / 2 + 5.1), layout.wallTop + 70, 0), (J.rotation.y = (W * Math.PI) / 2), t.add(J);
+    J.position.set(W * (houseWidth / 2 + 5.1), HOUSE.wallTop + 70, 0), (J.rotation.y = (W * Math.PI) / 2), t.add(J);
   }
   {
     let Y = houseDepth / 2 - 8,
       J = new THREE.Shape();
-    J.moveTo(-Y, 1), J.lineTo(Y, 1), J.lineTo(Y, g(Y) - 8), J.lineTo(0, layout.ridge - 8), J.lineTo(-Y, g(Y) - 8), J.closePath();
+    J.moveTo(-Y, 1), J.lineTo(Y, 1), J.lineTo(Y, g(Y) - 8), J.lineTo(0, HOUSE.ridge - 8), J.lineTo(-Y, g(Y) - 8), J.closePath();
     let dt = new THREE.ExtrudeGeometry(J, { depth: houseWidth - 16, bevelEnabled: !1 });
-    dt.rotateY(Math.PI / 2), dt.translate(layout.x0 + 8, 0, 0);
+    dt.rotateY(Math.PI / 2), dt.translate(HOUSE.x0 + 8, 0, 0);
     let ct = new THREE.MeshBasicMaterial({ color: 328708 });
     (ct.userData.blocker = !0), t.add(new THREE.Mesh(dt, ct));
   }
   let v = 35,
-    E = layout.x0 - v,
-    w = layout.x1 + v,
-    k = Math.hypot(houseDepth / 2 + layout.overhang, layout.ridge - layout.eaveY),
+    E = HOUSE.x0 - v,
+    w = HOUSE.x1 + v,
+    k = Math.hypot(houseDepth / 2 + HOUSE.overhang, HOUSE.ridge - HOUSE.eaveY),
     A = o.roof
       ? addMacroVariation(new THREE.MeshStandardMaterial({ ...surfaceMaps(o.roof, { perUnit: 140 }), color: 9342608, side: THREE.DoubleSide }), {
           period: 2.5,
@@ -3116,9 +3110,9 @@ function buildHouse(s) {
         })
       : new THREE.MeshStandardMaterial({ ...repeatTextures(l, 1, 1), roughness: 0.92, side: THREE.DoubleSide });
   for (let W of [1, -1]) {
-    let Y = W * (houseDepth / 2 + layout.overhang),
+    let Y = W * (houseDepth / 2 + HOUSE.overhang),
       J = new THREE.BufferGeometry();
-    J.setAttribute("position", new THREE.Float32BufferAttribute([E, layout.eaveY, Y, w, layout.eaveY, Y, w, layout.ridge, 0, E, layout.ridge, 0], 3));
+    J.setAttribute("position", new THREE.Float32BufferAttribute([E, HOUSE.eaveY, Y, w, HOUSE.eaveY, Y, w, HOUSE.ridge, 0, E, HOUSE.ridge, 0], 3));
     let dt = (w - E) / 140,
       ct = k / 140;
     J.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, dt, 0, dt, ct, 0, ct], 2)),
@@ -3127,25 +3121,25 @@ function buildHouse(s) {
     let tt = new THREE.Mesh(J, A);
     (tt.castShadow = tt.receiveShadow = !0), t.add(tt);
     let wt = new THREE.Mesh(new THREE.BoxGeometry(w - E, 20, 3), i);
-    wt.position.set(0, layout.eaveY - 8, Y), (wt.castShadow = !0), t.add(wt);
+    wt.position.set(0, HOUSE.eaveY - 8, Y), (wt.castShadow = !0), t.add(wt);
     let vt = new THREE.Mesh(
-      new THREE.PlaneGeometry(w - E + 3, layout.overhang),
-      new THREE.MeshStandardMaterial({ ...repeatTextures(h, (w - E) / 90, layout.overhang / 90), roughness: 0.75, side: THREE.DoubleSide }),
+      new THREE.PlaneGeometry(w - E + 3, HOUSE.overhang),
+      new THREE.MeshStandardMaterial({ ...repeatTextures(h, (w - E) / 90, HOUSE.overhang / 90), roughness: 0.75, side: THREE.DoubleSide }),
     );
-    (vt.rotation.x = Math.PI / 2), vt.position.set(0, layout.soffit, W * (houseDepth / 2 + layout.overhang / 2)), (vt.receiveShadow = !0), t.add(vt);
+    (vt.rotation.x = Math.PI / 2), vt.position.set(0, HOUSE.soffit, W * (houseDepth / 2 + HOUSE.overhang / 2)), (vt.receiveShadow = !0), t.add(vt);
     let Pt = new THREE.Mesh(new THREE.PlaneGeometry(w - E - 40, 6), new THREE.MeshStandardMaterial({ color: 2894633, roughness: 0.8 }));
-    (Pt.rotation.x = Math.PI / 2), Pt.position.set(0, layout.soffit - 0.2, W * (houseDepth / 2 + layout.overhang * 0.62)), t.add(Pt);
+    (Pt.rotation.x = Math.PI / 2), Pt.position.set(0, HOUSE.soffit - 0.2, W * (houseDepth / 2 + HOUSE.overhang * 0.62)), t.add(Pt);
     let Dt = new THREE.Mesh(new THREE.BoxGeometry(houseWidth + 6, 14, 2.5), i);
-    Dt.position.set(0, layout.soffit - 7, W * (houseDepth / 2 + f + 1)), t.add(Dt);
+    Dt.position.set(0, HOUSE.soffit - 7, W * (houseDepth / 2 + f + 1)), t.add(Dt);
     let qt = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, w - E, 14, 1, !0, 0, Math.PI), c);
-    (qt.rotation.z = Math.PI / 2), (qt.rotation.x = Math.PI), qt.position.set(0, layout.eaveY - 2, Y + W * 7.5), t.add(qt);
+    (qt.rotation.z = Math.PI / 2), (qt.rotation.x = Math.PI), qt.position.set(0, HOUSE.eaveY - 2, Y + W * 7.5), t.add(qt);
     let te = new THREE.Mesh(new THREE.BoxGeometry(w - E, 1.2, 15), c);
-    te.position.set(0, layout.eaveY - 9, Y + W * 7.5), t.add(te);
+    te.position.set(0, HOUSE.eaveY - 9, Y + W * 7.5), t.add(te);
   }
   for (let W of [1, -1])
     for (let Y of [1, -1]) {
-      let J = new THREE.Vector3(W * (houseWidth / 2 + v), layout.eaveY - 8, Y * (houseDepth / 2 + layout.overhang)),
-        dt = new THREE.Vector3(W * (houseWidth / 2 + v), layout.ridge - 8, 0),
+      let J = new THREE.Vector3(W * (houseWidth / 2 + v), HOUSE.eaveY - 8, Y * (houseDepth / 2 + HOUSE.overhang)),
+        dt = new THREE.Vector3(W * (houseWidth / 2 + v), HOUSE.ridge - 8, 0),
         ct = J.distanceTo(dt),
         tt = new THREE.Mesh(new THREE.BoxGeometry(3, 20, ct), i);
       tt.position.copy(J).lerp(dt, 0.5), tt.lookAt(dt), t.add(tt);
@@ -3153,8 +3147,8 @@ function buildHouse(s) {
   for (let W of [1, -1])
     for (let Y of [1, -1]) {
       let J = houseDepth / 2 + f,
-        dt = new THREE.Vector3(W * (houseWidth / 2 + f), layout.ridge - J * layout.pitch, Y * J),
-        ct = new THREE.Vector3(W * (houseWidth / 2 + f), layout.ridge, 0),
+        dt = new THREE.Vector3(W * (houseWidth / 2 + f), HOUSE.ridge - J * HOUSE.pitch, Y * J),
+        ct = new THREE.Vector3(W * (houseWidth / 2 + f), HOUSE.ridge, 0),
         tt = new THREE.Mesh(new THREE.BoxGeometry(7, 14, dt.distanceTo(ct) + 6), i);
       tt.position.copy(dt).lerp(ct, 0.5), tt.lookAt(ct), tt.translateY(-7.3), t.add(tt);
     }
@@ -3164,11 +3158,11 @@ function buildHouse(s) {
       for (let J of [1, -1]) {
         let dt = Y * (houseWidth / 2 + f),
           ct = Y * (houseWidth / 2 + v - 1.5),
-          tt = J * (houseDepth / 2 + layout.overhang),
-          wt = (Dt) => layout.ridge - Math.abs(Dt) * layout.pitch - 1.2,
+          tt = J * (houseDepth / 2 + HOUSE.overhang),
+          wt = (Dt) => HOUSE.ridge - Math.abs(Dt) * HOUSE.pitch - 1.2,
           vt = new THREE.BufferGeometry();
         vt.setAttribute("position", new THREE.Float32BufferAttribute([dt, wt(tt), tt, ct, wt(tt), tt, ct, wt(0), 0, dt, wt(0), 0], 3));
-        let Pt = Math.hypot(houseDepth / 2 + layout.overhang, (houseDepth / 2 + layout.overhang) * layout.pitch);
+        let Pt = Math.hypot(houseDepth / 2 + HOUSE.overhang, (houseDepth / 2 + HOUSE.overhang) * HOUSE.pitch);
         vt.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, (ct - dt) / 90, 0, (ct - dt) / 90, Pt / 90, 0, Pt / 90], 2)),
           vt.setIndex([0, 1, 2, 0, 2, 3]),
           vt.computeVertexNormals(),
@@ -3180,12 +3174,12 @@ function buildHouse(s) {
     for (let Y of [1, -1]) {
       let J = W * (houseWidth / 2 + v),
         dt = Y * (houseDepth / 2),
-        ct = Y * (houseDepth / 2 + layout.overhang + 1.5),
+        ct = Y * (houseDepth / 2 + HOUSE.overhang + 1.5),
         tt = new THREE.BufferGeometry();
       tt.setAttribute(
         "position",
         new THREE.Float32BufferAttribute(
-          [J, layout.soffit - 0.5, dt, J, layout.soffit - 0.5, ct, J, layout.eaveY, ct, J, layout.ridge - Math.abs(dt) * layout.pitch, dt],
+          [J, HOUSE.soffit - 0.5, dt, J, HOUSE.soffit - 0.5, ct, J, HOUSE.eaveY, ct, J, HOUSE.ridge - Math.abs(dt) * HOUSE.pitch, dt],
           3,
         ),
       ),
@@ -3199,12 +3193,12 @@ function buildHouse(s) {
       ? new THREE.MeshStandardMaterial({ ...surfaceMaps(o.roof, { w: w - E, h: 30 }), color: 8026748 })
       : new THREE.MeshStandardMaterial({ ...repeatTextures(l, (w - E) / 140, 0.2), roughness: 0.92 }),
   );
-  q.position.set(0, layout.ridge + 2, 0), t.add(q);
+  q.position.set(0, HOUSE.ridge + 2, 0), t.add(q);
   let L = { w: 7, d: 5, top: 246, outletY: 272 };
   for (let [W, Y] of DOWNSPOUTS) {
     let J = Math.sign(Y),
       dt = Y + J * (f + L.d / 2 + 0.6),
-      ct = J * (houseDepth / 2 + layout.overhang + 7.5),
+      ct = J * (houseDepth / 2 + HOUSE.overhang + 7.5),
       tt = L.top - 12,
       wt = new THREE.Mesh(new THREE.BoxGeometry(L.w, tt, L.d), c);
     wt.position.set(W, 12 + tt / 2, dt), (wt.castShadow = !0), t.add(wt);
@@ -3224,8 +3218,8 @@ function buildHouse(s) {
       Pt = new THREE.Vector3(W, L.outletY, ct),
       Dt = new THREE.Mesh(new THREE.BoxGeometry(L.w, L.d, vt.distanceTo(Pt) + L.d), c);
     Dt.position.copy(vt).lerp(Pt, 0.5), Dt.lookAt(Pt), (Dt.castShadow = !0), t.add(Dt);
-    let qt = new THREE.Mesh(new THREE.BoxGeometry(L.w, layout.eaveY - 9 - L.outletY + 2, L.d), c);
-    qt.position.set(W, (L.outletY + layout.eaveY - 9) / 2, ct), t.add(qt);
+    let qt = new THREE.Mesh(new THREE.BoxGeometry(L.w, HOUSE.eaveY - 9 - L.outletY + 2, L.d), c);
+    qt.position.set(W, (L.outletY + HOUSE.eaveY - 9) / 2, ct), t.add(qt);
     let te = new THREE.Mesh(new THREE.BoxGeometry(7, 5, 34), c);
     te.position.set(W, 8, Y + J * 22), t.add(te);
     let se = new THREE.Mesh(new THREE.BoxGeometry(26, 4.4, 50), new THREE.MeshStandardMaterial({ color: 7170661, roughness: 0.9 }));
@@ -3253,7 +3247,7 @@ function buildHouse(s) {
     }),
     N = (W, Y, J, dt, ct, tt = 100, wt = 132) => {
       let vt = new THREE.Group(),
-        Pt = layout.floor + p + wt / 2,
+        Pt = HOUSE.floor + p + wt / 2,
         Dt = new THREE.Mesh(new THREE.PlaneGeometry(tt, wt), windowRoom({ w: tt, h: wt, sill: p, lit: dt, seed: ct }));
       (Dt.position.z = -1.7), vt.add(Dt);
       let qt = new THREE.Mesh(new THREE.PlaneGeometry(tt - 10, wt - 10), dt ? O : U);
@@ -3284,19 +3278,19 @@ function buildHouse(s) {
       let te = new THREE.Mesh(new THREE.BoxGeometry(tt + 26, 4, 9), i);
       te.position.set(0, -wt / 2 - 10, 3.5), (te.castShadow = !0), vt.add(te);
       let se = f + 0.5;
-      J === "front" && vt.position.set(W, Pt, layout.z1 + se),
-        J === "back" && (vt.position.set(W, Pt, layout.z0 - se), (vt.rotation.y = Math.PI)),
-        J === "left" && (vt.position.set(layout.x0 - se, Pt, Y), (vt.rotation.y = -Math.PI / 2)),
-        J === "right" && (vt.position.set(layout.x1 + se, Pt, Y), (vt.rotation.y = Math.PI / 2)),
+      J === "front" && vt.position.set(W, Pt, HOUSE.z1 + se),
+        J === "back" && (vt.position.set(W, Pt, HOUSE.z0 - se), (vt.rotation.y = Math.PI)),
+        J === "left" && (vt.position.set(HOUSE.x0 - se, Pt, Y), (vt.rotation.y = -Math.PI / 2)),
+        J === "right" && (vt.position.set(HOUSE.x1 + se, Pt, Y), (vt.rotation.y = Math.PI / 2)),
         t.add(vt);
       let oe = tt + 30,
         Xt = wt + 32,
         ae = se + 6;
       return (
-        J === "front" && z.push(openingOutline(W, Pt, oe, Xt, "z", layout.z1 + ae)),
-        J === "back" && z.push(openingOutline(W, Pt, oe, Xt, "z", layout.z0 - ae)),
-        J === "left" && z.push(openingOutline(Y, Pt, oe, Xt, "x", layout.x0 - ae)),
-        J === "right" && z.push(openingOutline(Y, Pt, oe, Xt, "x", layout.x1 + ae)),
+        J === "front" && z.push(openingOutline(W, Pt, oe, Xt, "z", HOUSE.z1 + ae)),
+        J === "back" && z.push(openingOutline(W, Pt, oe, Xt, "z", HOUSE.z0 - ae)),
+        J === "left" && z.push(openingOutline(Y, Pt, oe, Xt, "x", HOUSE.x0 - ae)),
+        J === "right" && z.push(openingOutline(Y, Pt, oe, Xt, "x", HOUSE.x1 + ae)),
         vt
       );
     };
@@ -3349,18 +3343,18 @@ function buildHouse(s) {
       );
       Pt.position.set(ct / 2 + 32, tt - 10, 6),
         dt.add(Pt),
-        dt.position.set(W, layout.floor, Y === "front" ? layout.z1 + f + 0.5 : layout.z0 - f - 0.5),
+        dt.position.set(W, HOUSE.floor, Y === "front" ? HOUSE.z1 + f + 0.5 : HOUSE.z0 - f - 0.5),
         Y === "back" && (dt.rotation.y = Math.PI),
         t.add(dt);
-      let Dt = Y === "front" ? layout.z1 + 10 : layout.z0 - 10;
+      let Dt = Y === "front" ? HOUSE.z1 + 10 : HOUSE.z0 - 10;
       return (
         z.push([
-          new THREE.Vector3(W - ct / 2 - 14, layout.floor - 2, Dt),
-          new THREE.Vector3(W - ct / 2 - 14, layout.floor + tt + 14, Dt),
-          new THREE.Vector3(W + ct / 2 + 14, layout.floor + tt + 14, Dt),
-          new THREE.Vector3(W + ct / 2 + 14, layout.floor - 2, Dt),
+          new THREE.Vector3(W - ct / 2 - 14, HOUSE.floor - 2, Dt),
+          new THREE.Vector3(W - ct / 2 - 14, HOUSE.floor + tt + 14, Dt),
+          new THREE.Vector3(W + ct / 2 + 14, HOUSE.floor + tt + 14, Dt),
+          new THREE.Vector3(W + ct / 2 + 14, HOUSE.floor - 2, Dt),
         ]),
-        new THREE.Vector3(Y === "front" ? W + ct / 2 + 32 : W - ct / 2 - 32, layout.floor + tt - 10, Y === "front" ? layout.z1 + 30 : layout.z0 - 30)
+        new THREE.Vector3(Y === "front" ? W + ct / 2 + 32 : W - ct / 2 - 32, HOUSE.floor + tt - 10, Y === "front" ? HOUSE.z1 + 30 : HOUSE.z0 - 30)
       );
     },
     P = j(FRONT_DOOR.x, "front", 4853010),
@@ -3369,16 +3363,16 @@ function buildHouse(s) {
     st = o.concrete
       ? new THREE.MeshStandardMaterial({ ...surfaceMaps(o.concrete, { w: 180, h: 120 }), color: 15262940 })
       : new THREE.MeshStandardMaterial({ ...repeatTextures(Z, 2, 1.2), roughness: 0.92 }),
-    at = new THREE.Mesh(new THREE.BoxGeometry(180, layout.floor - 15, 120), st);
-  at.position.set(FRONT_DOOR.x, (layout.floor - 15) / 2, layout.z1 + 60), (at.castShadow = at.receiveShadow = !0), t.add(at);
-  let Tt = new THREE.Mesh(new THREE.BoxGeometry(180, (layout.floor - 15) / 2, 35), st);
-  Tt.position.set(FRONT_DOOR.x, (layout.floor - 15) / 4, layout.z1 + 137), (Tt.receiveShadow = !0), t.add(Tt);
+    at = new THREE.Mesh(new THREE.BoxGeometry(180, HOUSE.floor - 15, 120), st);
+  at.position.set(FRONT_DOOR.x, (HOUSE.floor - 15) / 2, HOUSE.z1 + 60), (at.castShadow = at.receiveShadow = !0), t.add(at);
+  let Tt = new THREE.Mesh(new THREE.BoxGeometry(180, (HOUSE.floor - 15) / 2, 35), st);
+  Tt.position.set(FRONT_DOOR.x, (HOUSE.floor - 15) / 4, HOUSE.z1 + 137), (Tt.receiveShadow = !0), t.add(Tt);
   for (let [W, Y, J] of [
-    [layout.floor - 4.5, 34, 19],
-    [(layout.floor - 4) * 0.5, 34, 53],
+    [HOUSE.floor - 4.5, 34, 19],
+    [(HOUSE.floor - 4) * 0.5, 34, 53],
   ]) {
     let dt = new THREE.Mesh(new THREE.BoxGeometry(128, W - PATIO.top, Y), st);
-    dt.position.set(BACK_DOOR.x, PATIO.top + (W - PATIO.top) / 2, layout.z0 - J), (dt.castShadow = dt.receiveShadow = !0), t.add(dt);
+    dt.position.set(BACK_DOOR.x, PATIO.top + (W - PATIO.top) / 2, HOUSE.z0 - J), (dt.castShadow = dt.receiveShadow = !0), t.add(dt);
   }
   let Ct = -220,
     ht = new THREE.Group(),
@@ -3389,7 +3383,7 @@ function buildHouse(s) {
   let Ge = new THREE.Mesh(new THREE.BoxGeometry(90, 5, 90), st);
   (Ge.position.y = 2.5),
     ht.add(Ge),
-    ht.position.set(layout.x1 + 90, 0, Ct),
+    ht.position.set(HOUSE.x1 + 90, 0, Ct),
     ht.traverse((W) => {
       W.isMesh && ((W.castShadow = !0), (W.receiveShadow = !0));
     }),
@@ -3398,10 +3392,10 @@ function buildHouse(s) {
     De = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
-          new THREE.Vector3(layout.x1 + 50, 30, Ct + 20),
-          new THREE.Vector3(layout.x1 + 20, 32, Ct + 20),
-          new THREE.Vector3(layout.x1 + 6, 70, Ct + 20),
-          new THREE.Vector3(layout.x1 + 3, 78, Ct + 20),
+          new THREE.Vector3(HOUSE.x1 + 50, 30, Ct + 20),
+          new THREE.Vector3(HOUSE.x1 + 20, 32, Ct + 20),
+          new THREE.Vector3(HOUSE.x1 + 6, 70, Ct + 20),
+          new THREE.Vector3(HOUSE.x1 + 3, 78, Ct + 20),
         ]),
         30,
         1.6,
@@ -3414,26 +3408,26 @@ function buildHouse(s) {
     new THREE.CylinderGeometry(1.5, 1.5, 8, 8),
     new THREE.MeshStandardMaterial({ color: 9071162, metalness: 0.8, roughness: 0.35 }),
   );
-  (ge.rotation.z = Math.PI / 2), ge.position.set(layout.x1 + 6, 60, 120), t.add(ge);
+  (ge.rotation.z = Math.PI / 2), ge.position.set(HOUSE.x1 + 6, 60, 120), t.add(ge);
   let Nt = 7,
     wo = 1.2,
     Tn = [
-      new THREE.Vector3(layout.x0 - Nt, wo, layout.z1 + Nt),
-      new THREE.Vector3(layout.x1 + Nt, wo, layout.z1 + Nt),
-      new THREE.Vector3(layout.x1 + Nt, wo, layout.z0 - Nt),
-      new THREE.Vector3(layout.x0 - Nt, wo, layout.z0 - Nt),
-      new THREE.Vector3(layout.x0 - Nt, wo, layout.z1 + Nt - 0.1),
+      new THREE.Vector3(HOUSE.x0 - Nt, wo, HOUSE.z1 + Nt),
+      new THREE.Vector3(HOUSE.x1 + Nt, wo, HOUSE.z1 + Nt),
+      new THREE.Vector3(HOUSE.x1 + Nt, wo, HOUSE.z0 - Nt),
+      new THREE.Vector3(HOUSE.x0 - Nt, wo, HOUSE.z0 - Nt),
+      new THREE.Vector3(HOUSE.x0 - Nt, wo, HOUSE.z1 + Nt - 0.1),
     ],
     Uo = (W) => [
-      new THREE.Vector3(E + 10, layout.soffit - 1, W * (houseDepth / 2 + layout.overhang - 6)),
-      new THREE.Vector3(w - 10, layout.soffit - 1, W * (houseDepth / 2 + layout.overhang - 6)),
+      new THREE.Vector3(E + 10, HOUSE.soffit - 1, W * (houseDepth / 2 + HOUSE.overhang - 6)),
+      new THREE.Vector3(w - 10, HOUSE.soffit - 1, W * (houseDepth / 2 + HOUSE.overhang - 6)),
     ],
     bn = [
-      new THREE.Vector3(layout.x1 + 8, 64, Ct + 10),
-      new THREE.Vector3(layout.x1 + 8, 92, Ct + 10),
-      new THREE.Vector3(layout.x1 + 8, 92, Ct + 30),
-      new THREE.Vector3(layout.x1 + 8, 64, Ct + 30),
-      new THREE.Vector3(layout.x1 + 8, 64, Ct + 10.1),
+      new THREE.Vector3(HOUSE.x1 + 8, 64, Ct + 10),
+      new THREE.Vector3(HOUSE.x1 + 8, 92, Ct + 10),
+      new THREE.Vector3(HOUSE.x1 + 8, 92, Ct + 30),
+      new THREE.Vector3(HOUSE.x1 + 8, 64, Ct + 30),
+      new THREE.Vector3(HOUSE.x1 + 8, 64, Ct + 10.1),
     ],
     ps = {
       foundation: [traceTube(Tn, 1.8)],
@@ -3443,17 +3437,17 @@ function buildHouse(s) {
     };
   for (let W of Object.values(ps)) for (let Y of W) t.add(Y);
   let qo = [
-      [layout.x0 - Nt, layout.z1 + Nt],
-      [layout.x1 + Nt, layout.z1 + Nt],
-      [layout.x1 + Nt, layout.z0 - Nt],
-      [layout.x0 - Nt, layout.z0 - Nt],
+      [HOUSE.x0 - Nt, HOUSE.z1 + Nt],
+      [HOUSE.x1 + Nt, HOUSE.z1 + Nt],
+      [HOUSE.x1 + Nt, HOUSE.z0 - Nt],
+      [HOUSE.x0 - Nt, HOUSE.z0 - Nt],
     ],
     Je = 90,
     Wo = [
-      [layout.x0 - Nt - Je, layout.z1 + Nt + Je],
-      [layout.x1 + Nt + Je, layout.z1 + Nt + Je],
-      [layout.x1 + Nt + Je, layout.z0 - Nt - Je],
-      [layout.x0 - Nt - Je, layout.z0 - Nt - Je],
+      [HOUSE.x0 - Nt - Je, HOUSE.z1 + Nt + Je],
+      [HOUSE.x1 + Nt + Je, HOUSE.z1 + Nt + Je],
+      [HOUSE.x1 + Nt + Je, HOUSE.z0 - Nt - Je],
+      [HOUSE.x0 - Nt - Je, HOUSE.z0 - Nt - Je],
     ],
     zo = [],
     Ps = [],
@@ -3487,16 +3481,16 @@ function buildHouse(s) {
   );
   (We.renderOrder = 4), t.add(We);
   let go = [
-    { id: "foundation", pos: new THREE.Vector3(layout.x1 + 8, 6, layout.z1 + 8), normal: new THREE.Vector3(1, 0, 1).normalize(), group: "foundation" },
-    { id: "door", pos: new THREE.Vector3(FRONT_DOOR.x, layout.floor + 215, layout.z1 + 12), normal: new THREE.Vector3(0, 0, 1), group: "openings" },
-    { id: "window", pos: new THREE.Vector3(-200, layout.floor + 92 + 132 + 20, layout.z1 + 10), normal: new THREE.Vector3(0, 0, 1), group: "openings" },
+    { id: "foundation", pos: new THREE.Vector3(HOUSE.x1 + 8, 6, HOUSE.z1 + 8), normal: new THREE.Vector3(1, 0, 1).normalize(), group: "foundation" },
+    { id: "door", pos: new THREE.Vector3(FRONT_DOOR.x, HOUSE.floor + 215, HOUSE.z1 + 12), normal: new THREE.Vector3(0, 0, 1), group: "openings" },
+    { id: "window", pos: new THREE.Vector3(-200, HOUSE.floor + 92 + 132 + 20, HOUSE.z1 + 10), normal: new THREE.Vector3(0, 0, 1), group: "openings" },
     {
       id: "eaves",
-      pos: new THREE.Vector3(-420, layout.soffit - 2, layout.z1 + layout.overhang - 6),
+      pos: new THREE.Vector3(-420, HOUSE.soffit - 2, HOUSE.z1 + HOUSE.overhang - 6),
       normal: new THREE.Vector3(0, -0.3, 1).normalize(),
       group: "eaves",
     },
-    { id: "utility", pos: new THREE.Vector3(layout.x1 + 10, 92, Ct + 20), normal: new THREE.Vector3(1, 0, 0), group: "utility" },
+    { id: "utility", pos: new THREE.Vector3(HOUSE.x1 + 10, 92, Ct + 20), normal: new THREE.Vector3(1, 0, 0), group: "utility" },
   ];
   return { group: t, traces: ps, band: We, hotspots: go, lights: { front: P, back: V } };
 }
@@ -4401,7 +4395,7 @@ function buildWebSpider(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = !1 }
   let M = new THREE.SkinnedMesh(f, m);
   return M.add(b), M.bind(new THREE.Skeleton(S)), (M.userData.noOcclude = !0), (M.userData.dynamic = !0), (M.userData.legs = h), M;
 }
-var UP_A = new THREE.Vector3(0, 1, 0),
+var UP = new THREE.Vector3(0, 1, 0),
   tmpQuatA = new THREE.Quaternion(),
   tmpQuatB = new THREE.Quaternion(),
   DEG = Math.PI / 180;
@@ -4459,7 +4453,7 @@ function animateCellarSpider(s, t) {
     (n.body = n.bodyFrom + (n.bodyTo - n.bodyFrom) * a(h)), h >= 1 && (n.bodyDur = 0);
   }
   let i = s.skeleton.bones;
-  i[0].quaternion.setFromAxisAngle(UP_A, n.body * DEG);
+  i[0].quaternion.setFromAxisAngle(UP, n.body * DEG);
   for (let h = 0; h < e.length; h++) {
     let l = n.leg[h];
     if (l.t0 >= 0 && t >= l.t0) {
@@ -4468,7 +4462,7 @@ function animateCellarSpider(s, t) {
         (l.swing = l.from + (l.to - l.from) * a(Math.min(1, c * 1.15))),
         c >= 1 && ((l.t0 = -1), (l.lift = 0), (l.swing = l.to));
     }
-    tmpQuatA.setFromAxisAngle(UP_A, l.swing * DEG),
+    tmpQuatA.setFromAxisAngle(UP, l.swing * DEG),
       tmpQuatB.setFromAxisAngle(e[h].lift, l.lift * DEG),
       i[1 + 2 * h].quaternion.multiplyQuaternions(tmpQuatA, tmpQuatB),
       i[2 + 2 * h].quaternion.setFromAxisAngle(e[h].lift, -0.55 * l.lift * DEG);
@@ -4485,14 +4479,6 @@ function orientTo(s, t, e, n) {
     (s.matrixWorldNeedsUpdate = !0),
     s
   );
-}
-function repeatTextures2(s, t, e) {
-  let n = {};
-  for (let [o, r] of Object.entries(s)) {
-    let a = r.clone();
-    (a.needsUpdate = !0), a.repeat.set(t, e), (n[o] = a);
-  }
-  return n;
 }
 function slabBox(s, t, e, n, o, r) {
   let a = new THREE.Mesh(new THREE.BoxGeometry(t - s, o + 2, n - e), r);
@@ -4706,7 +4692,7 @@ function buildGrounds(s) {
           { period: 7, amount: 0.3 },
         )
       : new THREE.MeshStandardMaterial({
-          ...repeatTextures2(h, i / 300, a / 300),
+          ...repeatTextures(h, i / 300, a / 300),
           roughness: 0.97,
           envMapIntensity: 0.35,
           normalScale: new THREE.Vector2(0.4, 0.4),
@@ -4718,7 +4704,7 @@ function buildGrounds(s) {
     f = (D, F) =>
       p
         ? addMacroVariation(new THREE.MeshStandardMaterial({ ...surfaceMaps(p, { w: D, h: F }), color: 15526112 }), { period: 3, amount: 0.12 })
-        : new THREE.MeshStandardMaterial({ ...repeatTextures2(d, D / 70, F / 70), roughness: 0.94, normalScale: new THREE.Vector2(0.6, 0.6) }),
+        : new THREE.MeshStandardMaterial({ ...repeatTextures(d, D / 70, F / 70), roughness: 0.94, normalScale: new THREE.Vector2(0.6, 0.6) }),
     m = SPIDER_SITE.slab,
     b = (D, F) =>
       p
@@ -4734,7 +4720,7 @@ function buildGrounds(s) {
             ),
             { mean: [0.1469, 0.1271, 0.0992] },
           )
-        : new THREE.MeshStandardMaterial({ ...repeatTextures2(d, D / 36, F / 36), roughness: 0.94, normalScale: new THREE.Vector2(0.8, 0.8) });
+        : new THREE.MeshStandardMaterial({ ...repeatTextures(d, D / 36, F / 36), roughness: 0.94, normalScale: new THREE.Vector2(0.8, 0.8) });
   e.add(slabBox(m.x0, m.x1, m.z0, m.z1, m.top, b(m.x1 - m.x0, m.z1 - m.z0))),
     e.add(slabBox(PATIO.x0, PATIO.x1, PATIO.z0, PATIO.z1, PATIO.top, b(PATIO.x1 - PATIO.x0, PATIO.z1 - PATIO.z0))),
     e.add(slabBox(FRONT_DOOR.x - 60, FRONT_DOOR.x + 60, HOUSE.z1 + 150, HOUSE.z1 + 900, 3, f(120, 750)));
@@ -4753,7 +4739,7 @@ function buildGrounds(s) {
     T = (D, F) =>
       g
         ? new THREE.MeshStandardMaterial({ ...surfaceMaps(g, { w: D, h: F }) })
-        : new THREE.MeshStandardMaterial({ ...repeatTextures2(M, D / 60, F / 60), roughness: 0.95 }),
+        : new THREE.MeshStandardMaterial({ ...repeatTextures(M, D / 60, F / 60), roughness: 0.95 }),
     R = [
       [HOUSE.x0, FRONT_DOOR.x - 110, HOUSE.z1, HOUSE.z1 + 110],
       [FRONT_DOOR.x + 110, HOUSE.x1, HOUSE.z1, HOUSE.z1 + 110],
@@ -4849,7 +4835,7 @@ function buildGrounds(s) {
   let L = YARD.fenceZ,
     z = woodMaps(512, 15, [0.3, 0.22, 0.16]),
     G = getSurface("fence"),
-    O = G ? new THREE.MeshStandardMaterial({ ...surfaceMaps(G, { w: 14, h: 182 }) }) : new THREE.MeshStandardMaterial({ ...repeatTextures2(z, 1, 2), roughness: 0.9 }),
+    O = G ? new THREE.MeshStandardMaterial({ ...surfaceMaps(G, { w: 14, h: 182 }) }) : new THREE.MeshStandardMaterial({ ...repeatTextures(z, 1, 2), roughness: 0.9 }),
     U = new THREE.Matrix4(),
     N = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.66, 0.36).multiplyScalar(6), fog: !1 }),
     j = new THREE.SphereGeometry(3.2, 10, 8),
@@ -4884,7 +4870,7 @@ function buildGrounds(s) {
     Tt = getSurface("bark"),
     Ct = Tt
       ? new THREE.MeshStandardMaterial({ ...surfaceMaps(Tt, { w: 170, h: 730 }), color: 9340536 })
-      : new THREE.MeshStandardMaterial({ ...repeatTextures2(at, 2, 4), roughness: 1 }),
+      : new THREE.MeshStandardMaterial({ ...repeatTextures(at, 2, 4), roughness: 1 }),
     ht = Tt ? new THREE.MeshStandardMaterial({ ...surfaceMaps(Tt, { w: 45, h: 66 }), color: 8747628 }) : Ct.clone();
   Ct.userData.distant = !0;
   let At = new THREE.IcosahedronGeometry(1, 2);
@@ -5587,14 +5573,6 @@ var BUCKET_R_BOTTOM = YARD.bucketR - 2.5,
   BUCKET_R_TOP = YARD.bucketR,
   WATER_LEVEL = YARD.bucketH - 6,
   bucketRadiusAt = (s) => BUCKET_R_BOTTOM + (BUCKET_R_TOP - BUCKET_R_BOTTOM) * (s / YARD.bucketH);
-function seededRandom2(s) {
-  let t = s >>> 0;
-  return () => {
-    (t |= 0), (t = (t + 1831565813) | 0);
-    let e = Math.imul(t ^ (t >>> 15), 1 | t);
-    return (e = (e + Math.imul(e ^ (e >>> 7), 61 | e)) ^ e), ((e ^ (e >>> 14)) >>> 0) / 4294967296;
-  };
-}
 function larvaGeometry() {
   let s = [],
     t = new THREE.SphereGeometry(0.075, 10, 8);
@@ -5616,7 +5594,7 @@ function larvaGeometry() {
 function buildBucket(s, t) {
   let e = new THREE.Group(),
     [n, , o] = YARD.bucket,
-    r = seededRandom2(23),
+    r = seededRandom(23),
     a = new THREE.Mesh(new THREE.CircleGeometry(BUCKET_R_BOTTOM + 0.1, 40), new THREE.MeshStandardMaterial({ color: 4866352, roughness: 0.95 }));
   (a.rotation.x = -Math.PI / 2), a.position.set(n, 0.6, o), e.add(a);
   let i = WATER_LEVEL + 0.35 - 0.6,
@@ -5985,8 +5963,7 @@ var LimbTubes = class {
     t.position.needsUpdate = t.normal.needsUpdate = t.uv.needsUpdate = t.color.needsUpdate = !0;
   }
 };
-var UP_B = new THREE.Vector3(0, 1, 0),
-  ikTmpA = new THREE.Vector3(),
+var ikTmpA = new THREE.Vector3(),
   ikTmpB = new THREE.Vector3();
 function taperedCylinder(s, t, e = 10, n = 6, o = 0) {
   let r = new THREE.CylinderGeometry(t, s, 1, e, Math.max(n, o ? 10 : n), !0);
@@ -6140,7 +6117,7 @@ uniform vec3 rimColor; uniform float rimStrength; uniform float rimPower;`,
     s
   );
 }
-function paintVertices2(s, t) {
+function paintVerticesSrgb(s, t) {
   let e = s.attributes.position,
     n = new Float32Array(e.count * 3),
     o = new THREE.Vector3(),
@@ -6201,7 +6178,7 @@ var Setae = class {
     let a = this._d.subVectors(e, t),
       i = a.length() || 1e-4;
     a.multiplyScalar(1 / i);
-    let h = this._q.setFromUnitVectors(UP_B, a),
+    let h = this._q.setFromUnitVectors(UP, a),
       l = this._seg * this.perSeg,
       c = new THREE.Quaternion();
     for (let u = 0; u < this.perSeg; u++) {
@@ -6256,7 +6233,7 @@ function furOver(
       .addScaledVector(a, i)
       .add(new THREE.Vector3(m() - 0.5, m() - 0.5, m() - 0.5).multiplyScalar(0.3))
       .normalize();
-    S.setFromUnitVectors(UP_B, E), T.set(1, e * (0.5 + m()), 1), p.setMatrixAt(R, b.compose(M, S, T));
+    S.setFromUnitVectors(UP, E), T.set(1, e * (0.5 + m()), 1), p.setMatrixAt(R, b.compose(M, S, T));
   }
   return p;
 }
@@ -6329,7 +6306,7 @@ var Wasp = class {
           P.y < 0 && (P.x *= 1 + (P.y / 0.3) * 0.38), P.z > 0 && (P.z *= 0.82);
         },
       });
-    paintVertices2(a, (P, V) => {
+    paintVerticesSrgb(a, (P, V) => {
       V.copy(e),
         P.y > 0.12 && V.lerp(n, 0.45),
         P.z > 0.06 && P.y < -0.04 && V.lerp(o, 0.7 * smoothstep(-0.04, -0.12, P.y)),
@@ -6385,7 +6362,7 @@ var Wasp = class {
         );
       }),
       d = mergeGeometries(u.map((P) => (P.index ? P.toNonIndexed() : P)).map(keepBasicAttributes));
-    paintVertices2(d, (P, V) => V.copy(o).lerp(n, smoothstep(0.1, 0.2, P.z))), i.add(new THREE.Mesh(d, c));
+    paintVerticesSrgb(d, (P, V) => V.copy(o).lerp(n, smoothstep(0.1, 0.2, P.z))), i.add(new THREE.Mesh(d, c));
     let p = insectMaterial({ color: 3806730, roughness: 0.45, clearcoat: 0.3 }),
       f = insectMaterial({
         color: 16777215,
@@ -6410,7 +6387,7 @@ var Wasp = class {
         40,
         7,
       );
-      paintVertices2(V, (at, Tt) => Tt.setRGB(0.22, 0.09, 0.04).lerp(new THREE.Color(0.85, 0.45, 0.12), smoothstep(0.55, 0.92, at.z)));
+      paintVerticesSrgb(V, (at, Tt) => Tt.setRGB(0.22, 0.09, 0.04).lerp(new THREE.Color(0.85, 0.45, 0.12), smoothstep(0.55, 0.92, at.z)));
       let Z = new THREE.Mesh(V, f),
         st = new THREE.Group();
       st.position.set(0.065 * P, 0.11, 0.16), st.add(Z), i.add(st), this.antennae.push(st);
@@ -6431,7 +6408,7 @@ var Wasp = class {
         P.y -= 0.025 * Math.exp(-(((P.z + 0.14) / 0.025) ** 2)) * smoothstep(0.05, 0.2, P.y);
       },
     });
-    paintVertices2(m, (P, V) => {
+    paintVerticesSrgb(m, (P, V) => {
       V.copy(e),
         P.z > 0.3 && V.lerp(n, 0.35 * smoothstep(0.3, 0.42, P.z)),
         P.y > 0.1 && Math.abs(P.x) < 0.035 && P.z > -0.12 && V.lerp(n, 0.5),
@@ -6442,7 +6419,7 @@ var Wasp = class {
     let b = new THREE.Mesh(m, r());
     b.position.set(0, 0.04, 0.5), this.body.add(b);
     let S = new THREE.Mesh(blob({ rx: 0.06, ry: 0.058, rz: 0.17, w: 16, h: 12, noiseAmp: 0 }), r({ relief: null }));
-    paintVertices2(S.geometry, (P, V) => V.copy(e).lerp(n, 0.3)), S.position.set(0, -0.03, 0), this.body.add(S);
+    paintVerticesSrgb(S.geometry, (P, V) => V.copy(e).lerp(n, 0.3)), S.position.set(0, -0.03, 0), this.body.add(S);
     let M = [new THREE.Vector2(0.001, 0.012)],
       g = 1.76,
       T = 72,
@@ -6464,7 +6441,7 @@ var Wasp = class {
       v.scale(1, 0.9, 1),
       v.computeVertexNormals(),
       fixNormals(v, [0, 0, -1]),
-      paintVertices2(v, (P, V) => {
+      paintVerticesSrgb(v, (P, V) => {
         let Z = (0.88 - P.z) / g;
         V.copy(e).lerp(n, 0.15 + 0.25 * smoothstep(0.4, 1, Z)),
           Z > R - 0.06 && Z < R && V.lerp(o, smoothstep(R - 0.06, R - 0.045, Z) * (1 - smoothstep(R - 0.015, R, Z)) * 0.8);
@@ -6914,7 +6891,7 @@ var SIDES = [1, -1],
           z.z > 0.35 && ((z.x *= 0.9), (z.y *= 0.95)), z.y < 0 && (z.y *= 0.85);
         },
       });
-      paintVertices2(c, (z, G) => {
+      paintVerticesSrgb(c, (z, G) => {
         let O = 0.6 + 0.4 * smoothstep(-0.4, 0.35, z.y),
           U = 0.92 + 0.16 * noise1d(z.x * 9 + z.z * 5, 3) * noise1d(z.z * 8 - z.y * 6, 7);
         G.setRGB(0.33 * O * U, 0.265 * O * U, 0.2 * O * U);
@@ -7337,9 +7314,9 @@ function mosquitoGeometry() {
       relief: { mode: "grain", scale: 160, strength: 0.4 },
     }),
     t = blob({ rx: 0.11, ry: 0.11, rz: 0.1, w: 24, h: 16, noiseAmp: 0 });
-  paintVertices2(t, (g, T) => T.copy(DARK).lerp(PALE, smoothstep(0.06, 0.1, g.y) * 0.8));
+  paintVerticesSrgb(t, (g, T) => T.copy(DARK).lerp(PALE, smoothstep(0.06, 0.1, g.y) * 0.8));
   let e = blob({ rx: 0.11, ry: 0.14, rz: 0.19, w: 44, h: 30, noiseAmp: 0.015, seed: 4 });
-  paintVertices2(e, (g, T) =>
+  paintVerticesSrgb(e, (g, T) =>
     T.copy(DARK).lerp(
       PALE,
       (g.y > 0.05 ? 1 - smoothstep(0.016, 0.026, Math.abs(g.x)) : 0) * smoothstep(-0.2, 0, g.z) + (g.y < -0.04 && Math.abs(g.z) < 0.07 ? 0.6 : 0),
@@ -7361,7 +7338,7 @@ function mosquitoGeometry() {
         }
       },
     });
-  paintVertices2(o, (g, T) => {
+  paintVerticesSrgb(o, (g, T) => {
     let R = ((0.48 - g.z) / 0.12) % 1;
     T.copy(DARK), R < 0.22 && g.y < 0.02 && T.copy(PALE), R < 0.12 && Math.abs(g.x) > 0.05 && T.lerp(PALE, 0.7);
   });
@@ -7378,7 +7355,7 @@ function mosquitoGeometry() {
     h = [prepGeometry(transformGeometry(i, [0, -0.12, 0.3]))];
   for (let g of [-1, 1]) {
     let T = tubeAlong([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.02, 0.06), new THREE.Vector3(0, -0.05, 0.12)], 0.013, 0.009, 10, 6);
-    paintVertices2(T, (v, E) => E.copy(DARK).lerp(PALE, v.z > 0.09 ? 1 : 0)), h.push(prepGeometry(transformGeometry(T, [0.02 * g, -0.12, 0.3], [0, 0.15 * g, 0])));
+    paintVerticesSrgb(T, (v, E) => E.copy(DARK).lerp(PALE, v.z > 0.09 ? 1 : 0)), h.push(prepGeometry(transformGeometry(T, [0.02 * g, -0.12, 0.3], [0, 0.15 * g, 0])));
     let R = tubeAlong(
       [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.06, 0.12), new THREE.Vector3(0, 0.08, 0.26), new THREE.Vector3(0, 0.05, 0.38)],
       0.008,
@@ -7388,7 +7365,7 @@ function mosquitoGeometry() {
     );
     h.push(prepGeometry(transformGeometry(R, [0.03 * g, -0.02, 0.31], [0, 0.35 * g, 0])));
   }
-  for (let g of h) (!g.attributes.color || g.attributes.color.array.every((T) => T === 1)) && paintVertices2(g, (T, R) => R.copy(DARK));
+  for (let g of h) (!g.attributes.color || g.attributes.color.array.every((T) => T === 1)) && paintVerticesSrgb(g, (T, R) => R.copy(DARK));
   let l = mergeGeometries(h),
     c = insectMaterial({ color: 16777215, vertexColors: !0, roughness: 0.45, clearcoat: 0.2, hair: 0.4, sheenColor: 7368824 }),
     u = insectMaterial({
@@ -7534,13 +7511,6 @@ var Mosquito = class {
   }
 };
 var TICK_COLORS = { body: 8010786, bodyDark: 4858900, scutum: 4925978, spot: 15260868, leg: 6961698, legDark: 3808786, mouth: 5911074 };
-function paintVertices3(s, t) {
-  let e = s.attributes.position,
-    n = new Float32Array(e.count * 3),
-    o = new THREE.Color();
-  for (let r = 0; r < e.count; r++) t(o, e.getX(r), e.getY(r), e.getZ(r), r), n.set([o.r, o.g, o.b], r * 3);
-  return s.setAttribute("color", new THREE.BufferAttribute(n, 3)), s.attributes.uv && s.deleteAttribute("uv"), s;
-}
 function tickGeometry({ seed: s = 3, legs: t = !0 } = {}) {
   let e = seededRandom(s),
     n = [],
@@ -7563,7 +7533,7 @@ function tickGeometry({ seed: s = 3, legs: t = !0 } = {}) {
     }
     h.setXYZ(p, f, m, b);
   }
-  paintVertices3(i, (p, f, m, b) => {
+  paintVertices(i, (p, f, m, b) => {
     let S = m > 0 && b > -o * 0.04 && Math.abs(f) < r * 0.42 * (0.6 + 0.4 * Math.min(1, (b + o * 0.04) / (o * 0.2))),
       M = m > 0 && Math.hypot(f / 0.019, (b + o * 0.01) / 0.021) < 1,
       g = m > 0 && b < -o * 0.2 && Math.abs(Math.sin(Math.atan2(f, -b) * 5.5)) < 0.12;
@@ -7572,13 +7542,13 @@ function tickGeometry({ seed: s = 3, legs: t = !0 } = {}) {
   }),
     n.push(i);
   let l = new THREE.SphereGeometry(1, 12, 8);
-  l.scale(0.038, 0.017, 0.03), l.translate(0, 0.006, o / 2 + 0.012), n.push(paintVertices3(l, (p) => p.set(TICK_COLORS.mouth)));
+  l.scale(0.038, 0.017, 0.03), l.translate(0, 0.006, o / 2 + 0.012), n.push(paintVertices(l, (p) => p.set(TICK_COLORS.mouth)));
   for (let p of [-1, 1]) {
     let f = new THREE.CapsuleGeometry(0.011, 0.07, 3, 6);
-    f.rotateX(Math.PI / 2), f.translate(p * 0.018, 0.004, o / 2 + 0.07), n.push(paintVertices3(f, (m) => m.set(TICK_COLORS.mouth)));
+    f.rotateX(Math.PI / 2), f.translate(p * 0.018, 0.004, o / 2 + 0.07), n.push(paintVertices(f, (m) => m.set(TICK_COLORS.mouth)));
   }
   let c = new THREE.CapsuleGeometry(0.008, 0.06, 3, 5);
-  c.rotateX(Math.PI / 2), c.translate(0, -0.004, o / 2 + 0.07), n.push(paintVertices3(c, (p) => p.set(TICK_COLORS.legDark)));
+  c.rotateX(Math.PI / 2), c.translate(0, -0.004, o / 2 + 0.07), n.push(paintVertices(c, (p) => p.set(TICK_COLORS.legDark)));
   let u = [
     {
       a: 0.42,
@@ -7637,7 +7607,7 @@ function tickGeometry({ seed: s = 3, legs: t = !0 } = {}) {
         }
       }
       n.push(
-        paintVertices3(E, (k, A, _, q, L) => {
+        paintVertices(E, (k, A, _, q, L) => {
           let z = Math.floor(L / v) / R;
           k.set(TICK_COLORS.leg).lerp(new THREE.Color(TICK_COLORS.legDark), Math.abs(z - 0.34) < 0.04 || Math.abs(z - 0.67) < 0.04 || z > 0.9 ? 0.6 : 0.08);
         }),
@@ -7696,7 +7666,7 @@ var Tick = class {
             w.setXYZ(O, U.x, U.y, U.z);
           }
         }
-        paintVertices3(E, (_, q, L, z, G) => {
+        paintVertices(E, (_, q, L, z, G) => {
           let O = Math.floor(G / v) / R;
           _.set(TICK_COLORS.leg).lerp(new THREE.Color(TICK_COLORS.legDark), Math.abs(O - 0.34) < 0.04 || Math.abs(O - 0.67) < 0.04 || O > 0.9 ? 0.6 : 0.08);
         }),
@@ -7726,7 +7696,6 @@ var Tick = class {
     this.root.position.y = 0.085 * this.scale + Math.abs(Math.sin(r)) * 0.006;
   }
 };
-var UP_C = new THREE.Vector3(0, 1, 0);
 function antGeometry(s = 1) {
   let t = [],
     e = (c) => Math.max(5, Math.round(c * s)),
@@ -7799,7 +7768,7 @@ function antGeometry(s = 1) {
     return (u.userData.id = c.userData.id), u;
   });
   for (let c of l)
-    paintVertices2(c, (u, d) => {
+    paintVerticesSrgb(c, (u, d) => {
       let p = c.userData.id;
       if (p === 3) {
         d.setRGB(0.05, 0.04, 0.035);
@@ -7963,7 +7932,7 @@ var AntColony = class {
   _setSeg(t, e, n, o = 1) {
     let r = this._d.subVectors(n, e),
       a = r.length() || 1e-4;
-    r.multiplyScalar(1 / a), this._q.setFromUnitVectors(UP_C, r);
+    r.multiplyScalar(1 / a), this._q.setFromUnitVectors(UP, r);
     let i = this.scale * o,
       h = 0.004 * this.scale;
     this.legs.setMatrixAt(t, this._m.compose(this._s3.copy(e).addScaledVector(r, -h), this._q, this._d.set(i, a + h * 2, i)));
@@ -8435,7 +8404,7 @@ var World = class {
       (this.key.intensity = 3.6 * l.key);
     let v = skyState(l.tod ?? 1, this.light);
     this.applyTimeOfDay(v, i);
-    let E = this.bakedMaterials && bakeUniformsRef.bakeOn.value > 0.5 ? (l.amb ?? 1) : 1;
+    let E = this.bakedMaterials && bakeUniforms.bakeOn.value > 0.5 ? (l.amb ?? 1) : 1;
     (this.hemi.intensity = v.hemiI * E),
       (this.scene.environmentIntensity = v.envI * E),
       (a.renderer.toneMappingExposure = l.exposure * v.exposure * (1 + 0.5 * (E - 1)) * (window.__tmExposure || a.exposureScale || 1));
@@ -9074,8 +9043,7 @@ var SITE = {
   PHONE_DISPLAY: "870-919-7114",
   EMAIL: "gmail@allseasonpestllc.com",
 };
-var selectOne2 = (s, t = document) => t.querySelector(s),
-  FIELD_GUIDE = {
+var FIELD_GUIDE = {
     recluse: [
       "Brown recluse",
       "Loxosceles reclusa",
@@ -9156,8 +9124,8 @@ function saveFound(s) {
   } catch {}
 }
 function setupFieldGuide({ open: s }) {
-  let t = selectOne2("#glints"),
-    e = selectOne2("#fieldCount"),
+  let t = selectOne("#glints"),
+    e = selectOne("#fieldCount"),
     n = loadFound(),
     o = {};
   for (let i of FIELD_IDS) {
@@ -9664,27 +9632,24 @@ function setupMotionToggle(s) {
       e(n);
     });
 }
-var readReducedMotion2 = readReducedMotion;
-var selectOne3 = (s) => document.querySelector(s),
-  selectAll2 = (s) => Array.from(document.querySelectorAll(s)),
-  TAU = Math.PI * 2,
-  sceneEl = selectOne3("#scene"),
-  loaderEl = selectOne3("#loader"),
-  loaderBar = selectOne3("#loaderBar"),
-  loaderText = selectOne3("#loaderText"),
-  scrollHint = selectOne3("#scrollHint"),
-  hotspotEls = selectAll2(".hs"),
-  hudEl = selectOne3("#hud"),
-  hudButtons = selectAll2("#hud button"),
-  hudPos = selectOne3("#hudPos"),
-  hudTicks = selectOne3("#hudTicks"),
-  hudCurrent = selectOne3("#hudCurrent"),
+var TAU = Math.PI * 2,
+  sceneEl = selectOne("#scene"),
+  loaderEl = selectOne("#loader"),
+  loaderBar = selectOne("#loaderBar"),
+  loaderText = selectOne("#loaderText"),
+  scrollHint = selectOne("#scrollHint"),
+  hotspotEls = selectAll(".hs"),
+  hudEl = selectOne("#hud"),
+  hudButtons = selectAll("#hud button"),
+  hudPos = selectOne("#hudPos"),
+  hudTicks = selectOne("#hudTicks"),
+  hudCurrent = selectOne("#hudCurrent"),
   cardWin = cardWindows(),
-  storyCards = selectAll2(".beat").map((s) => {
+  storyCards = selectAll(".beat").map((s) => {
     let t = STOPS.findIndex((e) => e[1] === s.dataset.stop);
     return { el: s, w: cardWin[t], station: STOPS[t][0], o: -1, on: !1, inert: s.hasAttribute("inert") };
   }),
-  reduceMotion = readReducedMotion2(),
+  reduceMotion = readReducedMotion(),
   engine = null,
   world = null,
   journey = null,
@@ -9716,7 +9681,7 @@ setupUi({
   },
 });
 openFromHash();
-window.matchMedia("(pointer: coarse)").matches && (selectOne3("#scrollHintText").textContent = "Swipe to explore");
+window.matchMedia("(pointer: coarse)").matches && (selectOne("#scrollHintText").textContent = "Swipe to explore");
 function hasWebgl() {
   try {
     return !!document.createElement("canvas").getContext("webgl2");
@@ -9778,7 +9743,7 @@ function updateHud(s, t) {
   n !== lastChapter &&
     ((lastChapter = n),
     hudButtons.forEach((o, r) => o.setAttribute("aria-current", String(r === n))),
-    selectAll2("#hudTicks .tick").forEach((o, r) => o.classList.toggle("on", r === n)),
+    selectAll("#hudTicks .tick").forEach((o, r) => o.classList.toggle("on", r === n)),
     (hudCurrent.textContent = `${String(n + 1).padStart(2, "0")} ${CHAPTERS[n].label}`));
 }
 var hotspotScreen = [],
@@ -9866,7 +9831,7 @@ function measureHotspot(s) {
     e && s.classList.add("bare"),
     (s._w = 0);
 }
-var hotspotSheet = selectOne3("#hsSheet");
+var hotspotSheet = selectOne("#hsSheet");
 function setActiveHotspot(s) {
   if (
     s !== activeHotspot &&
@@ -10213,7 +10178,7 @@ async function main() {
       (c.sx = d ? 0 : -Math.min(600, u) / 2 / u), (c.sy = d ? 0.3 : 0);
     }),
     hudButtons.forEach((l, c) => l.addEventListener("click", () => journey.goToPhase(wrap01(pacing.toScroll(CHAPTERS[c].land))))),
-    selectOne3("#brandLink").addEventListener("click", (l) => {
+    selectOne("#brandLink").addEventListener("click", (l) => {
       l.preventDefault(), closeDrawer(), journey.goToPhase(wrap01(pacing.toScroll(CHAPTERS[0].land)));
     }),
     r(0.78, "Lighting"),
