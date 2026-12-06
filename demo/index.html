@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=20261207v">
+<link rel="stylesheet" href="/css/site.css?v=20261207w">
 <script>document.documentElement.classList.add("js")</script>
 
 <style>/* Layout: one fixed full-viewport WebGL stage. Story beats fade in over it,
@@ -333,7 +333,7 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 /* ---------- responsive ---------- */
 /* phones held upright (and narrow windows that aren't short): the picture above, the text below */
 @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px) {
-  :root { --nav-h: 82px; }
+  :root { --nav-h: 80px; }
   .scrim { background: linear-gradient(0deg, rgba(10,10,11,.9) 0%, rgba(10,10,11,.72) 32%, rgba(10,10,11,.1) 56%, rgba(10,10,11,0) 64%),
                        linear-gradient(180deg, rgba(10,10,11,.6) 0%, rgba(10,10,11,0) 14%); }
   .beat, .beat-intro { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); left: var(--gutter-l); width: calc(100vw - var(--gutter-l) - var(--gutter-r)); gap: 12px; }
@@ -447,6 +447,126 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
   .drawer-head { padding-top: 10px; padding-bottom: 6px; }
   .drawer.bug-mode .drawer-foot { display: none; }
 }
+
+/* ===================================================================
+   Grid pass, matching the site's own: every space, size and corner on the
+   4/8 scale (4 8 12 16 24 32 40 48 64 96), text on 4px line steps, and the
+   story and the scene list lined up with the header's outer edges.
+   =================================================================== */
+:root { --d-edge: max(var(--gutter), calc((100vw - var(--max)) / 2 + var(--gutter))); }
+.eyebrow { gap: 8px; font-size: 12px; line-height: 16px; }
+.eyebrow::before { width: 8px; height: 8px; }
+.cta-row { gap: 16px; margin-top: 0; }
+.specimen { gap: 8px; padding-top: 0; }
+.specimen span { box-sizing: border-box; height: 32px; padding: 0 12px; font-size: 12px; line-height: 16px; }
+.hint { box-sizing: border-box; height: 40px; padding: 0 16px; gap: 8px; font-size: 15px; line-height: 20px; }
+.hint::before { width: 8px; height: 8px; }
+.scroll-hint { box-sizing: border-box; height: 40px; padding: 0 16px; gap: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); font-size: 15px; line-height: 20px; }
+.scroll-hint::after { width: 8px; height: 8px; margin-top: -4px; }
+.hud { gap: 8px; }
+.hud-dial { box-sizing: border-box; width: 48px; height: 48px; padding: 4px; }
+.hud ol { padding: 7px; gap: 4px; border-radius: 28px; }          /* 7 + 1px border = 8; 20 + 8 = 28 */
+.hud button { box-sizing: border-box; height: 40px; min-height: 0; padding: 0 16px 0 12px; gap: 12px; font-size: 15px; line-height: 24px; }
+.hud .n { font-size: 12px; line-height: 16px; }
+.hud button::after { width: 8px; height: 8px; }
+.hud-current { box-sizing: border-box; height: 40px; padding: 0 16px; font-size: 15px; line-height: 38px; }
+.field-count { box-sizing: border-box; height: 40px; min-height: 0; padding: 0 16px 0 12px; gap: 8px; font-size: 15px; line-height: 20px; }
+.hs { gap: 8px; font-size: 14px; line-height: 20px; }
+.hs-label { box-sizing: border-box; height: 32px; padding: 0 12px; line-height: 30px; }
+.hs-tip, .hs-sheet { padding: 16px 24px; border-radius: 16px; font-size: 15px; line-height: 24px; }
+.hs-tip { width: 320px; top: calc(100% + 8px); }
+.hs-tip strong, .hs-sheet strong { margin-bottom: 8px; font-size: 18px; line-height: 24px; }
+.hs-tip .hs-how, .hs-sheet .hs-sheet-how { margin-top: 12px; padding-top: 12px; }
+.drawer { border-radius: 24px; top: calc(env(safe-area-inset-top, 0px) + 16px); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); width: min(464px, calc(100vw - 32px)); }
+.drawer-head { gap: 8px; padding: 16px 16px 8px 24px; }
+.drawer-title { font-size: 12px; line-height: 16px; }
+.drawer-home, .drawer-close { box-sizing: border-box; height: 40px; min-height: 0; font-size: 15px; line-height: 20px; }
+.drawer-body { padding: 8px 24px 32px; }
+.panel { gap: 16px; }
+.panel-h { font-size: 40px; line-height: 44px; padding-bottom: 4px; }
+.bug-sci { margin: -8px 0 0; font-size: 14px; line-height: 20px; }
+.panel-sub { margin: 8px 0 -8px; font-size: 12px; line-height: 16px; }
+.bug-body { gap: 16px; }
+.bug-body p { font-size: 17px; line-height: 28px; }
+.bug-finale { margin-top: 8px; padding: 24px; border-radius: 16px; }
+.bug-finale .bug-finale-h { font-size: 24px; line-height: 28px; margin-bottom: 4px; }
+.bug-list { margin: 8px 0 0; gap: 8px; }
+.bug-list li { box-sizing: border-box; height: 32px; padding: 0 12px; gap: 8px; font-size: 14px; line-height: 20px; }
+.bug-list li::before { font-size: 12px; line-height: 16px; }
+.bug-list li.here::after { width: 8px; height: 8px; }
+.panel .cta-row { margin-top: 8px; }
+.drawer-foot { gap: 8px 16px; padding: 16px 24px 24px; }
+.drawer-foot p { font-size: 14px; line-height: 20px; }
+.motion-toggle { gap: 8px; font-size: 15px; line-height: 20px; }
+.lost-note { padding: 16px 24px; border-radius: 16px; font-size: 15px; line-height: 24px; }
+
+/* computers and tablets: the story starts at the header's left edge, the scene list ends at its right */
+@media (min-width: 761px) {
+  .beat { left: var(--d-edge); top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 64px); gap: 24px; }
+  .beat-intro { top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 48px); }
+  .beat .eyebrow { margin-bottom: -8px; }                  /* label sits 16 above its headline */
+  .beat > p:not(.eyebrow):not(.specimen):not(.tagline):not(.hint) { font-size: 17px; line-height: 28px; }
+  .beat-intro .lede { font-size: 20px; line-height: 32px; }
+  .beat-intro .tagline-hero { font-size: 56px; line-height: 60px; padding-bottom: 4px; }
+  .h2 { font-size: 40px; line-height: 44px; padding-bottom: 4px; }
+  .h2-big { font-size: 48px; line-height: 52px; }
+  .hud { right: var(--d-edge); }
+  .hs-sheet { left: var(--d-edge); width: 384px; top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 16px); }
+}
+@media (min-width: 1280px) {
+  .beat-intro .tagline-hero { font-size: 72px; line-height: 76px; }
+  .h2 { font-size: 48px; line-height: 52px; }
+  .h2-big { font-size: 56px; line-height: 60px; }
+}
+/* short screens on a computer: one step down so the card and its buttons fit */
+@media (min-width: 761px) and (max-height: 760px) {
+  .beat { top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 40px); gap: 16px; }
+  .beat .eyebrow { margin-bottom: 0; }
+  .beat-intro { top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 32px); }
+  .beat-intro .tagline-hero { font-size: 48px; line-height: 52px; }
+  .h2 { font-size: 40px; line-height: 44px; }
+  .h2-big { font-size: 48px; line-height: 52px; }
+}
+
+/* phones held upright: the site's 24 gutter, 16 between pieces, the HUD 16 under the header */
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px) {
+  .beat, .beat-intro { left: max(24px, env(safe-area-inset-left, 0px)); width: calc(100vw - 2 * max(24px, env(safe-area-inset-left, 0px))); bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); gap: 16px; }
+  .beat > p:not(.eyebrow):not(.specimen):not(.tagline):not(.hint) { font-size: 16px; line-height: 24px; }
+  .beat-intro .tagline-hero { font-size: 40px; line-height: 44px; padding-bottom: 4px; }
+  body .h2 { font-size: 32px; line-height: 36px; }
+  body .h2-big { font-size: 36px; line-height: 40px; }
+  .cta-row { gap: 8px; }
+  .hud { top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 16px); right: 16px; gap: 8px; }
+  .hud-dial { width: 40px; height: 40px; }
+  .hud-current, .field-count { height: 32px; padding: 0 12px; font-size: 14px; line-height: 30px; }
+  .scroll-hint { top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 16px); left: 16px; height: 32px; padding: 0 12px; font-size: 14px; line-height: 20px; }
+  .panel-h { font-size: 32px; line-height: 36px; }
+  .drawer.bug-mode { border-radius: 24px 24px 0 0; }
+  .drawer.bug-mode .drawer-head { padding-top: 24px; }
+  .drawer.bug-mode::before { top: 8px; width: 40px; height: 4px; margin-left: -20px; }
+  .drawer-head, .drawer-body, .drawer-foot { padding-left: 24px; padding-right: 16px; }
+  .drawer-body { padding-right: 24px; }
+  .hs-sheet { top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 16px); left: 16px; right: 16px; }
+}
+/* phones on their side */
+@media (orientation: landscape) and (max-height: 540px) {
+  .beat { left: var(--d-edge); top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 16px); gap: 8px; }
+  .beat-intro { top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 8px); }
+  .beat .eyebrow { margin-bottom: 0; }
+  .beat > p:not(.eyebrow):not(.specimen):not(.tagline):not(.hint), .lede { font-size: 15px; line-height: 20px; }
+  .beat-intro .lede { font-size: 15px; line-height: 20px; }
+  .beat-intro .tagline-hero { font-size: 32px; line-height: 36px; }
+  .h2 { font-size: 28px; line-height: 32px; }
+  .h2-big { font-size: 32px; line-height: 36px; }
+  .hud { top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 8px); right: var(--d-edge); }
+  .hud-dial { width: 40px; height: 40px; }
+  .hud-current, .field-count { height: 32px; padding: 0 12px; font-size: 14px; line-height: 30px; }
+  .scroll-hint { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); right: var(--d-edge); height: 32px; padding: 0 12px; font-size: 14px; }
+  .beat .btn { min-height: 0; height: 40px; }
+  .beat .cta-row .btn { padding-left: 16px; gap: 8px; font-size: 15px; }
+}
+
+
 </style>
 <noscript><style>body{overflow:auto!important;touch-action:auto!important}#bug,.glints,.field-count{display:none!important}#scene,.hud,.scroll-hint,.hotspots,.loader,.drawer-backdrop,.tabs,.drawer-close{display:none!important}.story{position:relative!important;padding:110px 16px 40px;display:grid;gap:64px}.beat{position:static!important;opacity:1!important;visibility:visible!important;width:auto!important}.drawer{position:relative!important;transform:none!important;width:auto!important}.drawer[hidden],.panel[hidden]{display:block!important}</style></noscript>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
