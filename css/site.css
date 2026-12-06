@@ -4590,3 +4590,50 @@ body:has(.privacy-page) { padding-bottom: 0; }
   body .price-fig { font-size: 44px; line-height: 48px; }
   body .statement .lit { font-size: 30px; line-height: 36px; }
 }
+
+/* Phase 5: final sweep — the last in-between values at every size */
+body .season-name { padding-bottom: 4px; }
+body .ym b { font-size: 11px; line-height: 12px; }
+body .avatar-badge svg { width: 16px; height: 16px; }
+body .contact-mail .v { padding-bottom: 4px; }
+body h1.h1 { padding-bottom: 4px; }
+body .season-cta svg { width: 16px; height: 16px; }
+body .season-cta b { font-size: 16px; line-height: 24px; }
+body .car-nav { gap: 8px; }
+@media (min-width:701px) {
+  body .season-text { font-size: 17px; line-height: 28px; margin-top: 16px; }
+  body .season-do { margin-top: 16px; }
+  body .season-cta { padding-top: 24px; }
+  body .pest-list { column-gap: 24px; }
+  body .facts dt.label { padding-top: 4px; }
+  body .svc { padding-bottom: 48px; }
+  body .svc + .svc { padding-top: 48px; }
+  body .others { margin-top: 48px; }
+  body .about-hero .page-hero-body { gap: 48px; }
+  body .wrap.how { gap: 32px; }
+  body .how .checklist { margin-top: 16px; column-gap: 48px; }
+  body .privacy-note { margin-top: 16px; }
+  body .privacy-list.privacy-list { margin-top: 16px; column-gap: 40px; }
+  body .privacy-list dt.label { margin-bottom: 8px; }
+  body .privacy-page .back-link { padding-left: 8px; margin-top: 16px; }
+  body .privacy-page .back-link svg { width: 16px; height: 16px; }
+}
+@media (min-width:701px) and (max-width:899px) {
+  body .season-head { font-size: 32px; line-height: 36px; }
+}
+@media (min-width:900px) {
+  body .hero-body, body .page-hero-body { padding-top: 128px; }
+  body .page-hero.plain .page-hero-body { padding-top: 96px; }
+  body .about-hero .stat.stat { padding-top: 24px; padding-bottom: 24px; }
+  body .person.person { padding: 32px; }
+  body .contact-block.contact-block { padding: 32px; }
+}
+body .season-seg .season-name.season-name { padding-bottom: 4px; }
+@media (min-width:900px) { body .page-hero.has-photo .page-hero-body.page-hero-body { padding-top: 128px; } }
+@media (min-width:701px) and (max-width:899px) {
+  body .about-hero .stat dd { font-size: 40px; line-height: 44px; padding-bottom: 4px; }
+  body .privacy-page h1.h1 { font-size: 48px; line-height: 52px; }
+  body .privacy-note { font-size: 13px; line-height: 20px; }
+  body .privacy-list.privacy-list > div { padding-bottom: 16px; }
+  body .privacy-list dd { font-size: 14px; line-height: 20px; }
+}
