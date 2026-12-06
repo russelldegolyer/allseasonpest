@@ -3249,12 +3249,12 @@ html {
     height: 44px
   }
   .nav {
-    order: 2;
-    margin-left: auto
+    order: 3;
+    margin-left: 0
   }
   .locs {
-    order: 3;
-    margin: 0 0 0 22px
+    order: 2;
+    margin: 0 34px 0 auto
   }
   .locs-v {
     width: 5.4em
@@ -4166,4 +4166,9 @@ body:has(.privacy-page) { padding-bottom: 0; }
 @media (min-width: 760px) and (max-height: 760px) {
   .privacy-list > div { padding: 11px 0 12px; }
   .privacy-page { padding-bottom: 12px; }
+}
+/* desktop: "Serving" sits just left of the nav pill, the pair hugs the right edge */
+@media (min-width:900px) {
+  .header-inner > .locs { order: 2; margin: 0 clamp(24px, 2.4vw, 40px) 0 auto; }
+  .header-inner > .nav { order: 3; margin-left: 0; }
 }
