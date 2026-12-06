@@ -142,21 +142,23 @@
     }, 2600);
   }
 
-  // Service pages on a computer: the big headline grows until it fills the first screen
+  // Service pages: the big headline grows to fill the space it has
   var fitH = document.querySelector(".type-hero .h1");
   if (fitH) {
     var hero = fitH.closest(".type-hero"), body = fitH.parentNode, mq = window.matchMedia("(min-width: 900px)");
     var fit = function () {
       fitH.style.fontSize = "";
-      if (!mq.matches) return;
-      var room = window.innerHeight - body.getBoundingClientRect().top - window.scrollY - (body.scrollHeight - fitH.offsetHeight) + 24;
-      var lo = 40, hi = 260;
+      // computers: as big as fits the first screen. Phones and tablets: as big as fits across the width.
+      var room = mq.matches ? window.innerHeight - body.getBoundingClientRect().top - window.scrollY - (body.scrollHeight - fitH.offsetHeight) + 24 : 1e5;
+      var lo = 32, hi = mq.matches ? 260 : 150;
+      var cs = getComputedStyle(body), inner = body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       for (var i = 0; i < 14; i++) {
         var mid = (lo + hi) / 2;
         fitH.style.fontSize = mid + "px";
-        if (fitH.scrollWidth > body.clientWidth + 1 || fitH.offsetHeight > room) hi = mid; else lo = mid;
+        if (fitH.scrollWidth > inner || fitH.offsetHeight > room) hi = mid; else lo = mid;
       }
-      fitH.style.fontSize = Math.floor(lo) + "px";
+      // the italic leans past its box, so leave a little room for the slant
+      fitH.style.fontSize = Math.floor(lo * .95) + "px";
     };
     var fitT = 0;
     window.addEventListener("resize", function () { clearTimeout(fitT); fitT = setTimeout(fit, 120); });

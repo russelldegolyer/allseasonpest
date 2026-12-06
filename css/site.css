@@ -3907,3 +3907,5 @@ html {
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   }
 }
+/* service page headline on phones and tablets: free to run the full width (the script sizes it to fit) */
+@media (max-width: 899px) { .type-hero .h1 { max-width: none; width: fit-content; max-width: 100%; line-height: .92; } }
