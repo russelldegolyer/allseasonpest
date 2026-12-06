@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261207a"
+CSS_V = "20261207b"
 JS_V = "30"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -190,6 +190,11 @@ def footer():
 </body>
 </html>
 """
+
+
+def big_h1(t):
+    # the big italic headline: "&" for "and", and "in Jonesboro" kept together so no short word sits alone on a line
+    return t.replace(" and ", " &amp; ").replace(" in Jonesboro", " in&nbsp;Jonesboro")
 
 
 def page(path, title, desc, body, cta="plain", preload_hero=False):
@@ -537,7 +542,7 @@ def spage_body(p):
       </div>
       <div class="page-hero-body">"""
     return head + f"""
-        <h1 class="h1" id="page-title">{p['h1']}</h1>
+        <h1 class="h1" id="page-title">{big_h1(p['h1']) if not p.get('town') else p['h1']}</h1>
         <p class="lead">{p['lead']}</p>
       </div>
     </section>
