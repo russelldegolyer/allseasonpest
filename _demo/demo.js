@@ -2352,7 +2352,7 @@ var PACING = {
   },
   NEST_TO_TICK = {
     extra: 1.2,
-    scale: 1.62,
+    scale: 1.9,
   };
 function inLoopBridge(s) {
   return s >= 0.92 || s <= 0.081;
@@ -5217,13 +5217,16 @@ function buildHouse(s) {
                 ...surfaceMaps(o.concrete, { w: 128, h: Y }),
                 color: 15262940,
               }),
-              { broom: "x", key: "step" },
+              { broom: "x", lift: 1.4, key: "step" },
             ),
             { splash: [0, 10], dust: [0.3, 0.26, 0.21], amount: 0.12, streaks: 0, damp: 0.12 },
           )
         : st,
       dt = slabBox(BACK_DOOR.x - 64, BACK_DOOR.x + 64, HOUSE.z0 - J - Y / 2, HOUSE.z0 - J + Y / 2, W, sm, 1.1);
     dt.castShadow = true;
+    /* The yard's baked sky light was captured with the old, boxier steps and chairs and reads
+       their sides as boxed in; the stoop takes plain sky light instead. */
+    dt.userData.noBake = true;
     t.add(dt);
   }
   {
@@ -6919,9 +6922,12 @@ function slabBox(s, t, e, n, o, r, bev = 0.9) {
       ax = Math.abs(N.getX(i)),
       ay = Math.abs(N.getY(i)),
       az = Math.abs(N.getZ(i));
-    if (ay >= ax && ay >= az) (U[i * 2] = (x - s) / w), (U[i * 2 + 1] = (z - e) / d);
-    else if (ax >= az) (U[i * 2] = (z - e) / w), (U[i * 2 + 1] = (o - y) / d);
-    else (U[i * 2] = (x - s) / w), (U[i * 2 + 1] = (o - y) / d);
+    /* Each face's u runs along up x outward normal and v runs up, so every face maps
+       right-handed: a mirrored map would tip the normal map the wrong way and shade
+       that side as if it faced away from the light. */
+    if (ay >= ax && ay >= az) (U[i * 2] = (x - s) / w), (U[i * 2 + 1] = (n - z) / d);
+    else if (ax >= az) (U[i * 2] = (N.getX(i) > 0 ? z - e : n - z) / w), (U[i * 2 + 1] = (y + 2) / d);
+    else (U[i * 2] = (N.getZ(i) > 0 ? x - s : t - x) / w), (U[i * 2 + 1] = (y + 2) / d);
   }
   g.setAttribute("uv", new THREE.BufferAttribute(U, 2));
   g.setAttribute("uv1", new THREE.BufferAttribute(U, 2));
@@ -11562,7 +11568,7 @@ var AntColony = class {
     this.trail = e;
     this.scale = r;
     let l = insectMaterial({
-        color: 16777215,
+        color: 10527400,
         vertexColors: true,
         roughness: 0.5,
         clearcoat: 0.18,
@@ -11576,7 +11582,7 @@ var AntColony = class {
         },
       }),
       c = insectMaterial({
-        color: 3809812,
+        color: 2693648,
         roughness: 0.42,
         clearcoat: 0.25,
         hair: 0.3,
@@ -13359,7 +13365,6 @@ function setupUi({ onMotionChange: s, onDrawer: t } = {}) {
   onDrawer = t || onDrawer;
   setupLogo();
   setupPanelLinks();
-  setupCopyButtons();
   setupMotionToggle(s);
 }
 function showFallback() {
@@ -13503,29 +13508,6 @@ function setupPanelLinks() {
 function openFromHash() {
   let t = { request: "/contact", contact: "/contact", services: "/services", about: "/about", areas: "/#areas" }[(location.hash || "").slice(1)];
   if (t) location.replace(t);
-}
-async function copyText(s, t) {
-  let e = t.textContent;
-  try {
-    await navigator.clipboard.writeText(s);
-    t.textContent = "Copied";
-  } catch {
-    let n = t.previousElementSibling;
-    if (n) {
-      let o = document.createRange();
-      o.selectNodeContents(n);
-      let r = getSelection();
-      r.removeAllRanges();
-      r.addRange(o);
-    }
-    t.textContent = "Selected";
-  }
-  setTimeout(() => {
-    t.textContent = e;
-  }, 1800);
-}
-function setupCopyButtons() {
-  selectAll("button.copy-btn").forEach((s) => s.addEventListener("click", () => copyText(s.dataset.copy, s)));
 }
 function readReducedMotion() {
   try {
