@@ -4213,3 +4213,48 @@ body:has(.privacy-page) { padding-bottom: 0; }
   .locs, .locs-t { gap: 8px; }
   .header-inner > .brand img { height: 32px; }   /* 16 above, below and to the right */
 }
+/* mobile menu panel, same 4/8 grid as the header: 8 below the bar, same width, 24 corners, 24 inset;
+   rows 64, chips 40, slider 64 with a 48 knob sitting 8 in from every edge */
+@media (max-width:899px) {
+  .header-inner > .nav {
+    box-sizing: border-box;
+    top: calc(100% + 9px);     /* 100% stops inside the bar's 1px border */
+    left: -1px;
+    right: -1px;
+    width: auto;
+    padding: 7px 23px 23px;    /* + 1px border = 8 / 24 from the outer edge */
+    border-radius: 24px;
+    box-shadow: 0 32px 64px -24px rgba(0, 0, 0, .95);
+  }
+  .header-inner > .nav .nav-link {
+    box-sizing: border-box;
+    height: 64px;
+    padding: 0;
+    font-size: 28px;
+    line-height: 32px;
+    gap: 16px;
+  }
+  .nav-more { padding-top: 24px; gap: 16px; }
+  .nav-more .label { font-size: 12px; line-height: 16px; margin: 0; }
+  .nav-more .chips { gap: 8px; margin: 0; }
+  .nav-more .chip {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 16px;
+    font-size: 15px;
+    line-height: 20px;
+    box-shadow: none;
+  }
+  .nav-more .swipe-go {
+    box-sizing: border-box;
+    width: 100%;
+    height: 64px;
+    margin: 8px 0 0;
+    padding: 0 24px 0 72px;    /* 8 + 48 knob + 16 */
+  }
+  .nav-more .swipe-go .slide-knob,
+  .nav-more .swipe-red .slide-knob { left: 7px; top: 7px; width: 48px; height: 48px; }   /* 7 + 1px border = 8 */
+  .nav-more .slide-text { font-size: 16px; line-height: 24px; }
+}
