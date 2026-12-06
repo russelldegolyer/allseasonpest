@@ -1,12 +1,11 @@
 // Sends allseasonpestllc.com (no www) to www in one hop, with the full HSTS header on the redirect itself.
 // A vercel.json redirect can't do this: Vercel answers redirects with its default HSTS, which blocks the preload list.
-// The matcher only runs this for the bare domain, so www visits never touch it.
-export const config = {
-  matcher: [{ source: "/:path*", has: [{ type: "host", value: "allseasonpestllc.com" }] }],
-};
+// Vercel only accepts path matchers here, so the host check is in the function: www visits pass straight through.
+export const config = { matcher: "/:path*", runtime: "nodejs" };
 
 export default function middleware(request) {
   const url = new URL(request.url);
+  if (url.hostname !== "allseasonpestllc.com") return;
   url.protocol = "https:";
   url.host = "www.allseasonpestllc.com";
   url.port = "";
