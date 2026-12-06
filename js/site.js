@@ -164,19 +164,30 @@
     fit();
   }
 
-  // Slide to open: drag the knob all the way across to go to the page. Let go early and it springs back.
-  // Keyboard users can still press Enter on the link.
+  // Slide to open. Touch: swipe the knob across (or flick it past halfway) to go to the page; let go early and it springs back.
+  // Mouse: a plain click slides the knob across for you. Keyboard: Enter opens the link as usual.
+  var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 12.5 4.5 4.5 8.5-10"/></svg>';
   Array.prototype.forEach.call(document.querySelectorAll(".swipe-go"), function (el) {
-    var knob = el.querySelector(".slide-knob"), x0 = 0, y0 = 0, dx = 0, max = 0, active = false, horiz = false, done = false, id = null;
-    function set(v, anim) {
+    var knob = el.querySelector(".slide-knob"), arrow = knob.innerHTML;
+    var x0 = 0, y0 = 0, dx = 0, max = 0, active = false, horiz = false, done = false, id = null, mouse = false, lx = 0, lt = 0, v = 0;
+    function measure() { max = el.clientWidth - knob.offsetWidth - 2 * knob.offsetLeft; }
+    function set(val, anim) {
       el.classList.toggle("springing", !!anim);
-      knob.style.transform = "translateX(" + v + "px)";
-      el.style.setProperty("--p", max ? (v / max).toFixed(3) : 0);
+      knob.style.transform = "translateX(" + val + "px)";
+      el.style.setProperty("--p", max ? (val / max).toFixed(3) : 0);
+    }
+    function reset() { done = false; el.classList.remove("opened"); knob.innerHTML = arrow; set(0); }
+    function open(wait) {
+      done = true; measure(); set(max, true);
+      setTimeout(function () { el.classList.add("opened"); knob.innerHTML = CHECK; }, wait - 200);
+      setTimeout(function () { window.location.href = el.href; }, wait + 160);
+      setTimeout(reset, wait + 1600);
     }
     el.addEventListener("pointerdown", function (e) {
-      if (done || (e.pointerType === "mouse" && e.button !== 0)) return;
-      max = el.clientWidth - knob.offsetWidth - 2 * knob.offsetLeft;
-      x0 = e.clientX; y0 = e.clientY; dx = 0; active = true; horiz = false; id = e.pointerId;
+      mouse = e.pointerType === "mouse";
+      if (done || mouse) return;
+      measure();
+      x0 = lx = e.clientX; y0 = e.clientY; lt = e.timeStamp; dx = 0; v = 0; active = true; horiz = false; id = e.pointerId;
     });
     el.addEventListener("pointermove", function (e) {
       if (!active || e.pointerId !== id) return;
@@ -184,29 +195,39 @@
       if (!horiz) {
         if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { active = false; return; }
         if (Math.abs(mx) < 6) return;
-        horiz = true; el.classList.add("dragging");
+        horiz = true; el.classList.add("dragging"); el.classList.remove("nudge");
         try { el.setPointerCapture(id); } catch (err) {}
       }
+      var dt = e.timeStamp - lt;
+      if (dt > 0) { v = .6 * v + .4 * ((e.clientX - lx) / dt); lx = e.clientX; lt = e.timeStamp; }
       dx = Math.max(0, Math.min(max, mx)); set(dx);
     });
     function end() {
       if (!active) return; active = false; el.classList.remove("dragging");
-      if (horiz && dx >= max * .88) {
-        done = true; set(max, true); el.classList.add("opened");
-        setTimeout(function () { window.location.href = el.href; }, 260);
-        setTimeout(function () { done = false; el.classList.remove("opened"); set(0); }, 1500);
-      } else { set(0, true); }
+      if (horiz && (dx >= max * .88 || (dx >= max * .45 && v > .55))) open(300);
+      else set(0, true);
     }
     el.addEventListener("pointerup", end);
     el.addEventListener("pointercancel", end);
     el.addEventListener("lostpointercapture", function (e) { if (e.target === el) end(); });
     el.addEventListener("dragstart", function (e) { e.preventDefault(); });
     el.addEventListener("click", function (e) {
-      if (e.detail === 0 || done) return;   // Enter key, or a finished slide
+      if (e.detail === 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;   // Enter key, or open-in-new-tab
       e.preventDefault();
+      if (done) return;
+      if (mouse) { open(460); return; }
       if (!horiz) { el.classList.remove("nudge"); void el.offsetWidth; el.classList.add("nudge"); }
     });
-    window.addEventListener("pageshow", function () { done = false; el.classList.remove("opened"); set(0); });
+    window.addEventListener("pageshow", reset);
+    // one small nudge the first time it scrolls into view, to show it moves
+    if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      var io = new IntersectionObserver(function (es) {
+        if (!es[0].isIntersecting) return;
+        io.disconnect();
+        setTimeout(function () { if (!active && !done) el.classList.add("nudge"); }, 350);
+      }, { threshold: 1 });
+      io.observe(el);
+    }
   });
 
   // Seasons: open on the current season and mark the current month

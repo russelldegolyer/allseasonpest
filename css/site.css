@@ -3852,3 +3852,12 @@ html {
 @keyframes slide-nudge { 0%, 100% { transform: translateX(0); } 35% { transform: translateX(26px); } 65% { transform: translateX(-3px); } }
 .swipe-go.nudge .slide-knob { animation: slide-nudge .55s cubic-bezier(.3, 1.3, .5, 1); }
 .swipe-go:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+/* swipe control: the finish (check mark, a brief glow), and a pointer cursor where a click does the sliding */
+.swipe-go { transition: border-color .3s var(--ease), box-shadow .3s var(--ease); }
+.swipe-go.opened { border-color: rgba(255, 255, 255, .4); box-shadow: inset 0 2px 6px rgba(0, 0, 0, .55), 0 0 26px -4px rgba(255, 255, 255, .4); }
+.swipe-go.opened .slide-knob svg { animation: check-in .28s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes check-in { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (hover: hover) and (pointer: fine) {
+  .swipe-go, .swipe-go.dragging { cursor: pointer; }
+  .swipe-go:not(.opened):not(.springing):hover .slide-knob { transform: translateX(6px); transition: transform .25s var(--ease); }
+}
