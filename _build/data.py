@@ -117,12 +117,12 @@ SEASONS = [
 ]
 
 SPECIMENS = [
-    ("spider-eggsac", "Wolf spider with egg sac", "Found inside on the floor", "Wolf spider carrying an egg sac across a floor"),
-    ("spider-patio", "Patio hunter", "Out in the sun on concrete", "Wolf spider on a concrete patio"),
-    ("spider-brick", "Corner dweller", "Tucked into the brick", "Spider tucked into the corner of a brick wall"),
-    ("spider-banded", "Banded legs", "Resting on light brick", "Spider with banded legs on light brick"),
-    ("spider-night", "Night crawler", "On the sidewalk after dark", "Wolf spider on a sidewalk at night"),
-    ("spider-jar", "Brown recluse", "Caught in a jar", "Brown recluse caught on the inside of a jar lid"),
+    ("spider-eggsac", "Wolf spider with egg sac", "", "Wolf spider carrying an egg sac across a floor"),
+    ("spider-patio", "Wolf spider", "", "Wolf spider on a concrete patio"),
+    ("spider-brick", "Spider in a brick corner", "", "Spider tucked into the corner of a brick wall"),
+    ("spider-banded", "Banded-leg spider", "", "Spider with banded legs on light brick"),
+    ("spider-night", "Wolf spider at night", "", "Wolf spider on a sidewalk at night"),
+    ("spider-jar", "Brown recluse", "", "Brown recluse caught on the inside of a jar lid"),
 ]
 
 REVIEWS = [

@@ -312,7 +312,7 @@ rows = "\n".join(f"""          <li><a href="{SVC_URL[s['id']]}">
 
 shots = "\n".join(f"""            <figure class="slide shot">
               {pic(n, alt, "(max-width: 700px) 78vw, 380px", [420, 720], 720, 720, extra=' fetchpriority="low"')}
-              <figcaption><strong>{t}</strong><span>{where}</span></figcaption>
+              <figcaption><strong>{t}</strong></figcaption>
             </figure>""" for n, t, where, alt in SPECIMENS)
 
 reviews = "\n".join(f"""            <figure class="slide review">
@@ -373,7 +373,7 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
       <div class="wrap">
         <div class="section-head">
           <h2 class="h2" id="field-title">Found on the job</h2>
-          <p class="lead">Every photo was taken on one of our jobs. Not sure what you’ve got? Text us a picture.</p>
+          <p class="lead">Photos from our jobs. Not sure what you have? Text us a picture.</p>
         </div>
 {carousel("field-track", "Photos from our jobs", shots, "car-photos")}
       </div>
