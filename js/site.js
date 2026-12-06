@@ -98,6 +98,50 @@
   // Footer year
   document.querySelectorAll("[data-year]").forEach(function (el) { el.textContent = new Date().getFullYear(); });
 
+  // A paragraph that lights up as it scrolls through the screen. Newer browsers do this in CSS alone (.lit); this is the fallback
+  var lit = document.querySelector("[data-lit]");
+  var cssLit = window.CSS && CSS.supports && CSS.supports("animation-timeline: view()");
+  if (lit && !cssLit && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    var words = lit.textContent.trim().split(/\s+/);
+    lit.setAttribute("aria-label", lit.textContent.trim());
+    lit.innerHTML = words.map(function (w) { return '<span class="lit-w" aria-hidden="true">' + w + "</span>"; }).join(" ");
+    var spans = lit.querySelectorAll(".lit-w"), ticking = false;
+    function light() {
+      ticking = false;
+      var r = lit.getBoundingClientRect(), vh = window.innerHeight;
+      var p = (vh * 0.88 - r.top) / (r.height + vh * 0.38);
+      var n = Math.round(Math.max(0, Math.min(1, p)) * spans.length);
+      for (var i = 0; i < spans.length; i++) spans[i].classList.toggle("on", i < n);
+    }
+    window.addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(light); } }, { passive: true });
+    window.addEventListener("resize", light);
+    light();
+  }
+
+  // The header only gets its dark backing once the page has moved, so the top photo runs up behind it
+  var root = document.documentElement, wasScrolled = null;
+  function scrolled() { var on = window.scrollY > 12; if (on !== wasScrolled) { wasScrolled = on; root.classList.toggle("scrolled", on); } }
+  window.addEventListener("scroll", scrolled, { passive: true });
+  scrolled();
+
+  // Header: the towns we serve, one at a time
+  var locW = document.querySelector(".locs-w");
+  if (locW) {
+    var towns = ["Jonesboro", "Lake City", "Brookland", "Paragould", "Bono"], ti = 0;
+    var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setInterval(function () {
+      if (document.hidden) return;
+      ti = (ti + 1) % towns.length;
+      if (still) { locW.textContent = towns[ti]; return; }
+      locW.classList.add("out");
+      setTimeout(function () {
+        locW.textContent = towns[ti];
+        locW.classList.remove("out"); locW.classList.add("pre");
+        locW.offsetWidth; locW.classList.remove("pre");
+      }, 320);
+    }, 2600);
+  }
+
   // Seasons: open on the current season and mark the current month
   var tabs = Array.prototype.slice.call(document.querySelectorAll(".season-seg"));
   if (!tabs.length) return;
@@ -201,41 +245,4 @@
     });
   }
 
-  // A paragraph that lights up as it scrolls through the screen. Newer browsers do this in CSS alone (.lit); this is the fallback
-  var lit = document.querySelector("[data-lit]");
-  var cssLit = window.CSS && CSS.supports && CSS.supports("animation-timeline: view()");
-  if (lit && !cssLit && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    var words = lit.textContent.trim().split(/\s+/);
-    lit.setAttribute("aria-label", lit.textContent.trim());
-    lit.innerHTML = words.map(function (w) { return '<span class="lit-w" aria-hidden="true">' + w + "</span>"; }).join(" ");
-    var spans = lit.querySelectorAll(".lit-w"), ticking = false;
-    function light() {
-      ticking = false;
-      var r = lit.getBoundingClientRect(), vh = window.innerHeight;
-      var p = (vh * 0.88 - r.top) / (r.height + vh * 0.38);
-      var n = Math.round(Math.max(0, Math.min(1, p)) * spans.length);
-      for (var i = 0; i < spans.length; i++) spans[i].classList.toggle("on", i < n);
-    }
-    window.addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(light); } }, { passive: true });
-    window.addEventListener("resize", light);
-    light();
-  }
-
-  // Header: the towns we serve, one at a time
-  var locW = document.querySelector(".locs-w");
-  if (locW) {
-    var towns = ["Jonesboro", "Lake City", "Brookland", "Paragould", "Bono"], ti = 0;
-    var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setInterval(function () {
-      if (document.hidden) return;
-      ti = (ti + 1) % towns.length;
-      if (still) { locW.textContent = towns[ti]; return; }
-      locW.classList.add("out");
-      setTimeout(function () {
-        locW.textContent = towns[ti];
-        locW.classList.remove("out"); locW.classList.add("pre");
-        locW.offsetWidth; locW.classList.remove("pre");
-      }, 320);
-    }, 2600);
-  }
 })();

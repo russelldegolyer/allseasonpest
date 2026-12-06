@@ -2550,3 +2550,87 @@ body {
 .not-treat .label { display: block; margin: 0 0 6px; }
 .section .wrap > .not-treat { margin-top: 36px; }
 .section .wrap > .not-treat { max-width: none; }
+
+/* ---------- phones and tablets: the top of each page is open, not boxed ----------
+   The photo (or color wash) runs edge to edge and up behind the header, and melts into the page at the bottom,
+   so nothing walls the heading off from what follows as you scroll. */
+@media (max-width: 899px) {
+  :root { --hdr: calc(68px + env(safe-area-inset-top)); }
+  .hero, .page-hero.has-photo, .page-hero.type-hero {
+    margin: calc(var(--hdr) * -1) 0 0; border: 0; border-radius: 0; box-shadow: none; background: none; overflow: clip;
+  }
+  .hero::before, .page-hero.has-photo::before { display: none; }
+  .hero::after, .type-hero::after { -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 96%); mask-image: linear-gradient(180deg, #000 55%, transparent 96%); }
+  /* home */
+  .hero-body { padding: calc(var(--hdr) + 22px) var(--gutter) calc(96px + env(safe-area-inset-bottom)); min-height: calc(100svh - 8px); }
+  .hero .hero-media::before { background: radial-gradient(110% 46% at 100% 0, rgba(20, 20, 20, .8) 0, rgba(20, 20, 20, .56) 45%, rgba(20, 20, 20, 0) 100%); }
+  .hero .hero-media::after { background: linear-gradient(180deg, rgba(20, 20, 20, 0) 0, rgba(20, 20, 20, 0) 50%, rgba(20, 20, 20, .74) 68%, rgba(20, 20, 20, .95) 84%, var(--bg) 97%); }
+  /* inner pages with a photo */
+  .page-hero.has-photo .page-hero-body { padding-inline: var(--gutter); padding-top: calc(22svh + var(--hdr)); padding-bottom: 12px; }
+  .page-hero .hero-media::after { background: linear-gradient(180deg, rgba(20, 20, 20, .05) 0, rgba(20, 20, 20, .2) 35%, rgba(20, 20, 20, .86) 70%, var(--bg) 96%); }
+  .page-hero.deep .hero-media::after { background: linear-gradient(180deg, rgba(20, 20, 20, .05) 0, rgba(20, 20, 20, .3) 30%, rgba(20, 20, 20, .9) 54%, var(--bg) 76%); }
+  /* service pages: the red wash glows from the top corner and fades out, with no edge */
+  .page-hero.type-hero {
+    background: radial-gradient(120% 78% at 100% 0%, rgba(145, 24, 13, .36), rgba(145, 24, 13, 0) 66%), radial-gradient(70% 50% at 0% 22%, rgba(255, 255, 255, .045), rgba(255, 255, 255, 0) 70%);
+  }
+  .type-hero .page-hero-body { padding-top: calc(var(--hdr) + clamp(44px, 8vw, 96px)); padding-bottom: 8px; padding-inline: var(--gutter); }
+  .hero + .section, .page-hero.has-photo + .section, .page-hero.type-hero + .section { padding-top: calc(var(--sec) * .75); }
+  /* header: clear glass over the photo, then its dark backing eases in once you scroll */
+  .header-inner { -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); transition: background-color .3s var(--ease), border-color .3s var(--ease); }
+  .js:not(.scrolled):not(.menu-open) .header-inner { background: var(--streak), rgba(30, 30, 33, .5); border-color: rgba(255, 255, 255, .2); }
+  .site-header::before { transition: opacity .35s var(--ease); }
+  .js:not(.scrolled) .site-header::before { opacity: 0; }
+}
+/* the top photo drifts a little slower than the page, so it feels like depth and not a slide leaving */
+@supports (animation-timeline: scroll()) {
+  @media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+    .hero .hero-media img, .page-hero.has-photo .hero-media img { animation: drift linear both; animation-timeline: scroll(root); animation-range: 0 110svh; transform-origin: 50% 0; }
+  }
+}
+@keyframes drift { to { transform: translateY(16%) scale(1.05); } }
+@media (max-width: 899px) {
+  .hero + .section { padding-top: 20px; }
+  /* Services photo: keep the crop low so the street behind stays tucked under the header */
+}
+/* ---------- computers: the same open top, so the photo runs to the screen edge and up behind the menu ---------- */
+@media (min-width: 900px) {
+  :root { --hdr: calc(76px + env(safe-area-inset-top)); }
+  .hero, .page-hero.has-photo, .page-hero.type-hero {
+    margin: calc(var(--hdr) * -1) 0 0; border: 0; border-radius: 0; box-shadow: none; background: none; overflow: clip;
+  }
+  .hero::before, .page-hero.has-photo::before { display: none; }
+  .hero::after, .type-hero::after { -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 96%); mask-image: linear-gradient(180deg, #000 55%, transparent 96%); }
+  .hero-body { padding-top: calc(var(--hdr) + clamp(40px, 5vw, 80px)); min-height: min(100svh, 820px); }
+  .page-hero.has-photo .page-hero-body { padding-top: calc(var(--hdr) + clamp(40px, 5vw, 80px)); }
+  .hero .hero-media::after, .page-hero .hero-media::after {
+    background:
+      linear-gradient(180deg, rgba(20, 20, 20, 0) 62%, rgba(20, 20, 20, .7) 86%, var(--bg) 100%),
+      linear-gradient(90deg, var(--bg) 0, rgba(20, 20, 20, .55) 22%, rgba(20, 20, 20, 0) 55%);
+  }
+  .page-hero.type-hero {
+    background: radial-gradient(70% 90% at 100% 0%, rgba(145, 24, 13, .36), rgba(145, 24, 13, 0) 66%), radial-gradient(50% 60% at 0% 30%, rgba(255, 255, 255, .04), rgba(255, 255, 255, 0) 70%);
+  }
+  .type-hero .page-hero-body { padding-top: calc(var(--hdr) + clamp(56px, 8vw, 110px)); padding-bottom: 12px; }
+  .hero + .section, .page-hero.has-photo + .section, .page-hero.type-hero + .section { padding-top: calc(var(--sec) * .6); }
+  .site-header::before { transition: opacity .35s var(--ease); }
+  .js:not(.scrolled) .site-header::before { opacity: 0; }
+}
+@supports (animation-timeline: scroll()) {
+  @media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+    .hero .hero-media img, .page-hero.has-photo .hero-media img { animation: drift linear both; animation-timeline: scroll(root); animation-range: 0 110svh; transform-origin: 50% 0; }
+  }
+}
+
+/* Services photo: sit it higher in its frame so the street behind is cropped off the top */
+.page-hero.deep .hero-media { overflow: clip; }
+.page-hero.deep .hero-media img { position: relative; height: 122%; top: -17%; }
+@media (min-width: 900px) {
+  /* the photo itself fades out (left and bottom), so it melts into the page with no seam */
+  .hero .hero-media, .page-hero .hero-media {
+    overflow: clip;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, .1) 9%, rgba(0, 0, 0, .45) 24%, #000 58%), linear-gradient(180deg, #000 60%, rgba(0, 0, 0, .3) 86%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, rgba(0, 0, 0, .1) 9%, rgba(0, 0, 0, .45) 24%, #000 58%), linear-gradient(180deg, #000 60%, rgba(0, 0, 0, .3) 86%, transparent 100%);
+    -webkit-mask-composite: source-in; mask-composite: intersect;
+  }
+  .hero .hero-media::after, .page-hero .hero-media::after { background: none; }
+}
