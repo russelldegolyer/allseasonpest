@@ -2760,3 +2760,83 @@ html { background: var(--bg); }
   .about-hero + .section { padding-top: clamp(40px, 5vw, 72px); }
 }
 @media (max-width: 899px) { .about-hero + .section { padding-top: 56px; } }
+
+/* =================== seasons, redesigned =================== */
+/* the year strip: twelve months, the chosen season's three lit in its color, this month marked */
+.year { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; margin: 6px 0 0; }
+.ym { display: grid; gap: 8px; justify-items: center; cursor: pointer; }
+.ym i { display: block; width: 100%; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .09); transition: background .45s var(--ease), box-shadow .45s var(--ease); }
+.ym b { display: block; font: 500 .68rem/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 255, 255, .34); transition: color .35s var(--ease); }
+.season-stage[data-season="winter"] .ym[data-s="winter"] i,
+.season-stage[data-season="spring"] .ym[data-s="spring"] i,
+.season-stage[data-season="summer"] .ym[data-s="summer"] i,
+.season-stage[data-season="fall"] .ym[data-s="fall"] i { background: rgba(var(--tint), .75); box-shadow: 0 0 14px rgba(var(--tint), .35); }
+.season-stage[data-season="winter"] .ym[data-s="winter"] b,
+.season-stage[data-season="spring"] .ym[data-s="spring"] b,
+.season-stage[data-season="summer"] .ym[data-s="summer"] b,
+.season-stage[data-season="fall"] .ym[data-s="fall"] b { color: rgba(255, 255, 255, .85); }
+.ym.is-now { position: relative; }
+.ym.is-now b { color: #fff !important; }
+.ym.is-now i { position: relative; }
+.ym.is-now i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(var(--tint), .35), 0 0 16px rgba(var(--tint), .6); }
+.ym:hover b { color: rgba(255, 255, 255, .7); }
+/* the wheel's own month row repeats the strip, so it steps aside */
+.season-months, .season-seg[aria-selected="true"] .season-months { display: none !important; }
+.season-seg .now-flag { display: none; }
+
+/* the panel: a big headline and the story on the left, the pests on the right */
+.season-panel { grid-template-columns: minmax(0, 1.25fr) minmax(0, .9fr) !important; gap: 28px clamp(32px, 4vw, 64px) !important; padding: clamp(26px, 3vw, 40px) 0 0 !important; align-items: start; }
+.season-head { font-size: clamp(1.7rem, 1.05rem + 1.9vw, 2.6rem); line-height: 1.08; letter-spacing: -.04em; font-weight: 500; text-wrap: balance; color: #fff; }
+.season-text { margin-top: 14px; max-width: 34em; color: #d4d4d8; font-size: 1.04rem; line-height: 1.65; }
+.season-do { margin-top: 24px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, .1); max-width: 34em; color: var(--ink-2); font-size: .96rem; line-height: 1.6; }
+.season-do .label { display: block; margin-bottom: 8px; }
+.season-side {
+  padding: 22px 24px 10px; border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02));
+  border: 1px solid rgba(255, 255, 255, .09); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.pest-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.pest-list li { display: flex; align-items: center; gap: 14px; padding: 13px 0; font-size: 1.12rem; font-weight: 500; letter-spacing: -.02em; color: #f4f4f5; }
+.pest-list li + li { border-top: 1px solid rgba(255, 255, 255, .07); }
+.pest-list li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--tint)); box-shadow: 0 0 10px rgba(var(--tint), .7); transition: background .45s var(--ease); }
+/* pests arrive one after another when the season changes */
+@media (prefers-reduced-motion: no-preference) {
+  .js .season-stage[data-dir] .pest-list li { animation: fade-up .5s var(--ease) both; }
+  .js .season-stage[data-dir] .pest-list li:nth-child(2) { animation-delay: .05s; }
+  .js .season-stage[data-dir] .pest-list li:nth-child(3) { animation-delay: .1s; }
+  .js .season-stage[data-dir] .pest-list li:nth-child(4) { animation-delay: .15s; }
+  .js .season-stage[data-dir] .pest-list li:nth-child(5) { animation-delay: .2s; }
+}
+@keyframes fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* card: a richer wash of the season's color */
+.season-stage::before { background: radial-gradient(80% 60% at 50% 0%, rgba(var(--tint), .34), rgba(var(--tint), 0) 72%) !important; }
+.season-stage::after { background: radial-gradient(60% 55% at 100% 100%, rgba(var(--tint), .16), rgba(var(--tint), 0) 70%) !important; }
+@media (min-width: 900px) { .season-stage { padding: 14px clamp(32px, 4vw, 56px) clamp(32px, 4vw, 48px) !important; } }
+
+/* phones: one column; the strip shows single letters */
+@media (max-width: 700px) {
+  .season-panel { grid-template-columns: 1fr !important; gap: 22px !important; padding-top: 24px !important; }
+  .year { gap: 3px; }
+  .ym b { font-size: 0; }
+  .ym b::first-letter { font-size: .66rem; }
+  .ym:not(.is-now) b { color: rgba(255, 255, 255, .3); }
+  .season-head { font-size: 1.65rem; }
+  .season-text { font-size: 1rem; }
+  .season-side { padding: 18px 18px 6px; }
+  .pest-list li { font-size: 1.05rem; padding: 12px 0; }
+}
+@media (max-width: 700px) {
+  /* phones: headline, story, then the pests, then what we do about them */
+  .season-main { display: contents; }
+  .season-head { order: 1; } .season-text { order: 2; margin-top: -10px; } .season-side { order: 3; } .season-do { order: 4; margin-top: 0; }
+  .pest-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
+  .pest-list li { font-size: 1rem; padding: 10px 0; border-top: 0 !important; }
+  .season-side { padding: 16px 18px 8px; }
+}
+@media (max-width: 700px) {
+  .season-panel { gap: 0 !important; }
+  .season-text { margin-top: 12px; }
+  .season-side { margin-top: 22px; }
+  .season-do { margin-top: 22px; }
+}

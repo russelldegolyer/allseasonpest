@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261206j"
-JS_V = "18"
+CSS_V = "20261206k"
+JS_V = "19"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -260,14 +260,20 @@ season_tabs = "\n".join(
 
 season_panels = "\n".join(f"""        <div class="season-panel" role="tabpanel" id="season-{k}" aria-labelledby="tab-{k}" tabindex="0"{"" if k == "winter" else " hidden"}>
           <div class="season-main">
-            <h3 class="h3">{headline}</h3>
-            <p>{text}</p>
+            <h3 class="season-head">{headline}</h3>
+            <p class="season-text">{text}</p>
+            <p class="season-do"><span class="label">What we focus on</span>{do}</p>
           </div>
-          <dl class="season-facts">
-            <div><dt class="label">Most active</dt><dd class="pests">{pests}</dd></div>
-            <div><dt class="label">What we focus on</dt><dd>{do}</dd></div>
-          </dl>
+          <div class="season-side">
+            <p class="label">Most active</p>
+            <ul class="pest-list">{"".join(f"<li>{x[0].upper() + x[1:]}</li>" for x in pests.split(", "))}</ul>
+          </div>
         </div>""" for k, n, ms, headline, text, pests, do in SEASONS)
+
+SEASON_OF = {m: k for k, n, ms, *_ in SEASONS for m in ms}
+year_strip = ('        <div class="year" aria-hidden="true">'
+              + "".join(f'<span class="ym" data-m="{m}" data-s="{SEASON_OF[m]}"><i></i><b>{MONTHS[m]}</b></span>' for m in range(12))
+              + '</div>')
 
 rows = "\n".join(f"""          <li><a href="{SVC_URL[s['id']]}">
             <span class="row-name">{s['name']}</span>
@@ -313,6 +319,7 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
         <div class="switch" role="tablist" aria-label="Seasons">
 {season_tabs}
         </div>
+{year_strip}
 {season_panels}
         </div>
       </div>

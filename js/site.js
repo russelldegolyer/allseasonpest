@@ -202,6 +202,13 @@
     nowMonth.setAttribute("aria-label", nowMonth.textContent + ", this month");
   }
 
+  // the year strip: this month gets a marker, and tapping any month turns to its season
+  var ym = document.querySelectorAll(".ym");
+  Array.prototype.forEach.call(ym, function (m) {
+    if (+m.dataset.m === month) m.classList.add("is-now");
+    m.addEventListener("click", function () { show(m.dataset.s); });
+  });
+
   tabs.forEach(function (t, i) {
     if (t.dataset.season === current) {
       var flag = document.createElement("span");
