@@ -3955,3 +3955,12 @@ html {
   .locs { margin-left: 6px; }
   .login-top { margin-left: 8px; padding: 0 14px; }
 }
+/* computers: Log in takes the place of Text to book, at the end of the menu (booking stays in the page and footer) */
+@media (min-width: 900px) {
+  .nav .nav-cta { display: none; }
+  .nav .login-top { order: 0; margin-left: 6px; height: auto; min-height: 44px; }
+  .header-inner { gap: 28px; }
+  .locs { margin-left: 0; }
+}
+@media (min-width: 900px) and (max-width: 1139px) { .nav .login-top { margin-left: 4px; padding: 0 6px 0 16px; } .nav .login-top svg { display: block; } .header-inner { gap: 20px; } }
+@media (min-width: 900px) and (max-width: 1019px) { .header-inner { gap: 12px; } }
