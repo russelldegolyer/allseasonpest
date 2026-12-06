@@ -2718,3 +2718,7 @@ html { background: var(--bg); }
   .mobile-bar a { min-height: 45px; gap: 9px; font-size: .9rem; }
   .mobile-bar svg { width: 29px; height: 29px; padding: 6.75px; }
 }
+/* desktop home photo: crop off the porch, windows and chair at the right edge (and the neighbor's house at the left) */
+@media (min-width: 900px) {
+  .hero .hero-media img { width: 134%; max-width: none; margin-left: -6%; object-position: 50% 45%; }
+}
