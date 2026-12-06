@@ -3872,3 +3872,7 @@ html {
 @media (hover: hover) and (pointer: fine) {
   .swipe-go:not(.opened):not(.springing):hover .slide-knob { transform: translateX(4px); }
 }
+/* bottom fade behind the Email / Text bar: fade into the page's own color (the same one Safari uses for its toolbar), never darker, so there's no seam */
+@media (max-width: 899px) {
+  body::after { background: linear-gradient(180deg, rgba(20, 20, 20, 0) 0, rgba(20, 20, 20, .5) 50%, rgba(20, 20, 20, .82) 100%); }
+}
