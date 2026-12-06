@@ -29,7 +29,7 @@
         },
         {
           "key": "Strict-Transport-Security",
-          "value": "max-age=63072000"
+          "value": "max-age=63072000; includeSubDomains; preload"
         },
         {
           "key": "Cross-Origin-Opener-Policy",
@@ -88,6 +88,17 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "allseasonpestllc.com"
+        }
+      ],
+      "destination": "https://www.allseasonpestllc.com/:path*",
+      "permanent": true
+    },
     {
       "source": "/home",
       "destination": "/",
