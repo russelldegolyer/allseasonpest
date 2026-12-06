@@ -54,6 +54,17 @@ def head(title, desc, path, preload_hero=False):
                 ] + ([] if town else [{"@type": "ListItem", "position": 2, "name": "Services", "item": SITE + "/services"}]) + [
                 {"@type": "ListItem", "position": 2 if town else 3, "name": name, "item": url}]}]}
         ld = f'\n  <script type="application/ld+json">{json.dumps(svc)}</script>'
+    # About, Contact, Services: say what kind of page it is and point at the business, with a breadcrumb
+    kind = {"/about": "AboutPage", "/contact": "ContactPage", "/services": "CollectionPage"}.get(path)
+    if kind:
+        pg = {"@context": "https://schema.org", "@graph": [
+            {"@type": kind, "name": title.split(" | ")[0], "url": url, "description": desc, "about": {"@id": SITE + "/#business"}, "isPartOf": {"@type": "WebSite", "name": "All Season Pest Control", "url": SITE + "/"}},
+            {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": SITE + "/"}, {"@type": "ListItem", "position": 2, "name": title.split(" | ")[0], "item": url}]}]}
+        if kind == "CollectionPage":
+            pg["@graph"][0]["hasPart"] = [{"@type": "Service", "name": x["name"], "url": SITE + SVC_URL.get(x["id"], "/services#" + x["id"])} for x in SERVICES]
+        if kind == "ContactPage":
+            pg["@graph"][0]["mainEntity"] = {"@id": SITE + "/#business"}
+        ld = f'\n  <script type="application/ld+json">{json.dumps(pg)}</script>'
     canon = '<meta name="robots" content="noindex">' if path == "/404" else f'<link rel="canonical" href="{url}">'
     pre = ""
     if preload_hero:
@@ -626,4 +637,33 @@ for p in SPAGES:
 for fname, html in pages.items():
     with open(os.path.join(OUT, fname), "w") as f:
         f.write(html)
+# llms.txt: a plain summary of the business for AI assistants and search tools (llmstxt.org format)
+_plain = lambda t: _re2.sub(r"<[^>]+>", "", t).replace("&amp;", "&")
+_towns = [x["town"] for x in SPAGES if x.get("town")]
+llms = f"""# All Season Pest Control
+
+> Locally owned mobile pest control for homes in Jonesboro, Arkansas and the surrounding area of Northeast Arkansas. Book by text at {PHONE_DISPLAY} or email {EMAIL}.
+
+- Service area: Jonesboro, {", ".join(_towns)} and Craighead County, AR
+- Main service: general pest control every two months, with free re-services between visits
+- Booking: text {PHONE_DISPLAY} or email {EMAIL}
+- Price range: $60 to $200
+
+## Services
+
+""" + "\n".join(f"- [{_plain(x['name'])}]({SITE}{SVC_URL.get(x['id'], '/services#' + x['id'])}): {_plain(x['line'])} ({_plain(x.get('tag', ''))})" for x in SERVICES) + f"""
+
+## Pages
+
+- [Home]({SITE}/): what we do, how service works, reviews and FAQ
+- [Services]({SITE}/services): every service with what is covered
+""" + "\n".join(f"- [{x['title'].split(' | ')[0]}]({SITE}/{x['slug']}): {_plain(x['desc']).split('. Text')[0]}" for x in SPAGES) + f"""
+- [About Us]({SITE}/about): who we are
+- [Contact]({SITE}/contact): how to book
+
+## Optional
+
+- [Team and customer sign-in]({LOGIN}): for customers and staff with an account; not public information
+"""
+open(os.path.join(OUT, "llms.txt"), "w").write(llms)
 print("wrote", len(pages), "pages")
