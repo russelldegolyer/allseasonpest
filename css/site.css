@@ -2688,3 +2688,13 @@ body {
   .brand, .brand:hover { padding: 0; margin-right: -3px; }
   .hero-body { min-height: calc(100svh - 12px); }
 }
+/* ---------- the bottom of the screen: a soft darkening behind the Email / Text bar, so the page eases into Safari's toolbar with no seam ---------- */
+html { background: var(--bg); }
+@media (max-width: 899px) {
+  body::after {
+    content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; pointer-events: none;
+    height: calc(118px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(12, 12, 13, 0) 0%, rgba(12, 12, 13, .55) 45%, rgba(12, 12, 13, .9) 100%);
+  }
+  .menu-open body::after { opacity: 0; }
+}
