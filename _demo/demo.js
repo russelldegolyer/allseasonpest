@@ -13351,7 +13351,6 @@ var selectOne = (s, t = document) => t.querySelector(s),
       "We treat where lines and pipes enter the house, the gaps most often left open.",
     ],
   },
-  PANELS = ["services", "about", "areas", "request"],
   drawerOpen = false,
   lastFocus = null,
   onDrawer = () => {},
@@ -13361,9 +13360,6 @@ function setupUi({ onMotionChange: s, onDrawer: t } = {}) {
   setupLogo();
   setupPanelLinks();
   setupCopyButtons();
-  setupForm();
-  setupAreaMap();
-  setupTestimonials();
   setupMotionToggle(s);
 }
 function showFallback() {
@@ -13372,9 +13368,6 @@ function showFallback() {
   s.hidden = false;
   s.removeAttribute("role");
   s.removeAttribute("aria-modal");
-  selectAll(".panel").forEach((t) => {
-    if (t.id !== "bug" && (t.id !== "testimonials" || SITE.TESTIMONIALS.length)) t.hidden = false;
-  });
   selectAll(".beat").forEach((t) => t.removeAttribute("inert"));
   selectOne("#loader").classList.add("done");
 }
@@ -13397,25 +13390,6 @@ function setupLogo() {
       s.rel = "noopener";
     });
 }
-function showPanel(s, { focusPanel: t = false } = {}) {
-  setBugMode(null);
-  for (let e of PANELS) {
-    let n = e === s,
-      o = selectOne(`#tab-${e}`);
-    o.setAttribute("aria-selected", String(n));
-    o.tabIndex = n ? 0 : -1;
-    selectOne(`#${e}`).hidden = !n;
-  }
-  selectOne("#drawerBody").scrollTop = 0;
-  selectOne("#drawer").scrollTop = 0;
-  if (t)
-    selectOne(`#${s}`).focus({
-      preventScroll: true,
-    });
-  try {
-    history.replaceState(null, "", `#${s}`);
-  } catch {}
-}
 function openDrawer() {
   let s = selectOne("#drawer"),
     t = selectOne("#drawerBackdrop");
@@ -13433,24 +13407,6 @@ function openDrawer() {
     onDrawer(true);
   }
 }
-function openPanel(s = "services", { service: t } = {}) {
-  if ((PANELS.includes(s) || (s = "services"), document.documentElement.classList.contains("no-webgl"))) {
-    selectOne(`#${s}`)?.scrollIntoView({
-      behavior: "smooth",
-    });
-    return;
-  }
-  if ((openDrawer(), setBugMode(null), t)) {
-    let e = selectOne("#qService");
-    if (e) e.value = t;
-  }
-  showPanel(s);
-  requestAnimationFrame(() =>
-    selectOne(`#tab-${s}`).focus({
-      preventScroll: true,
-    }),
-  );
-}
 var onBug = () => {};
 function setOnBug(s) {
   onBug = s;
@@ -13462,12 +13418,6 @@ function openBug(s, { all: t = false, found: e } = {}) {
     all: t,
     found: e,
   });
-  for (let o of PANELS) {
-    let r = selectOne(`#tab-${o}`);
-    r.setAttribute("aria-selected", "false");
-    r.tabIndex = o === "services" ? 0 : -1;
-    selectOne(`#${o}`).hidden = true;
-  }
   n.hidden = false;
   selectOne("#drawerBody").scrollTop = 0;
   selectOne("#drawer").scrollTop = 0;
@@ -13510,37 +13460,8 @@ function closeDrawer() {
   });
 }
 function setupPanelLinks() {
-  document.addEventListener("click", (s) => {
-    let t = s.target.closest("[data-panel]");
-    if (t) {
-      s.preventDefault();
-      openPanel(t.dataset.panel, {
-        service: t.dataset.service,
-      });
-    }
-  });
-  selectOne(".skip").addEventListener("click", (s) => {
-    s.preventDefault();
-    openPanel("services");
-  });
-  selectOne("#menuBtn").addEventListener("click", () => openPanel("services"));
   selectOne("#drawerClose").addEventListener("click", closeDrawer);
   selectOne("#drawerBackdrop").addEventListener("click", closeDrawer);
-  for (let s of PANELS) selectOne(`#tab-${s}`).addEventListener("click", () => showPanel(s));
-  selectOne(".tabs").addEventListener("keydown", (s) => {
-    let t = PANELS.findIndex((n) => selectOne(`#tab-${n}`) === document.activeElement);
-    if (t < 0) return;
-    let e = null;
-    if (s.key === "ArrowRight") e = (t + 1) % PANELS.length;
-    if (s.key === "ArrowLeft") e = (t - 1 + PANELS.length) % PANELS.length;
-    if (s.key === "Home") e = 0;
-    if (s.key === "End") e = PANELS.length - 1;
-    if (e !== null) {
-      s.preventDefault();
-      showPanel(PANELS[e]);
-      selectOne(`#tab-${PANELS[e]}`).focus();
-    }
-  });
   document.addEventListener(
     "keydown",
     (s) => {
@@ -13576,12 +13497,12 @@ function setupPanelLinks() {
       e.focus();
     }
   });
-  window.addEventListener("hashchange", () => openFromHash());
 }
+/* The demo used to carry its own services, about, area and request tabs; those live on the
+   main site now, so an old link to one of them goes straight to that page. */
 function openFromHash() {
-  let s = (location.hash || "").slice(1),
-    t = s === "contact" ? "request" : s;
-  return PANELS.includes(t) ? (openPanel(t), true) : false;
+  let t = { request: "/contact", contact: "/contact", services: "/services", about: "/about", areas: "/#areas" }[(location.hash || "").slice(1)];
+  if (t) location.replace(t);
 }
 async function copyText(s, t) {
   let e = t.textContent;
@@ -13605,337 +13526,6 @@ async function copyText(s, t) {
 }
 function setupCopyButtons() {
   selectAll("button.copy-btn").forEach((s) => s.addEventListener("click", () => copyText(s.dataset.copy, s)));
-}
-function setupForm() {
-  let s = selectOne("#quoteForm"),
-    t = selectOne("#formStatus"),
-    e = selectOne("#handoff"),
-    n = selectOne("#qSubmit"),
-    o = selectAll("[required]", s),
-    /* With nowhere to post the form, the button sends it the quickest way the device has: on a
-       phone it opens a text to us with the request already written, on a computer an email.
-       The panel underneath stays as the backup (the other app, or copy the details). */
-    byText = !!window.matchMedia?.("(hover: none) and (pointer: coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  if (!SITE.FORM_ENDPOINT) n.textContent = byText ? "Text this request" : "Email this request";
-  o.forEach((a) => a.addEventListener("input", () => a.removeAttribute("aria-invalid")));
-  s.addEventListener("submit", async (a) => {
-    a.preventDefault();
-    t.className = "form-status";
-    let i = o.filter((d) => !d.value.trim()),
-      h = selectOne("#qEmail"),
-      l = h.value.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(h.value.trim());
-    if (
-      (o.forEach((d) => {
-        if (i.includes(d)) d.setAttribute("aria-invalid", "true");
-        else d.removeAttribute("aria-invalid");
-      }),
-      l && h.setAttribute("aria-invalid", "true"),
-      i.length || l)
-    ) {
-      let d = {
-          name: "your name",
-          phone: "your phone number",
-          address: "your address or town",
-          details: "a short description of the problem",
-        },
-        p = i.map((m) => d[m.name] || m.name),
-        f = p.length > 1 ? `${p.slice(0, -1).join(", ")} and ${p[p.length - 1]}` : p[0];
-      t.textContent = i.length ? `Add ${f} to continue.` : "Check the email address format.";
-      t.classList.add("err");
-      (i[0] || h).focus();
-      return;
-    }
-    let c = Object.fromEntries(new FormData(s).entries()),
-      u = [
-        "Service request: All Season Pest Control",
-        `Name: ${c.name}`,
-        `Phone: ${c.phone}`,
-        c.email ? `Email: ${c.email}` : null,
-        `Address/town: ${c.address}`,
-        `Service: ${c.service}`,
-        `Best way to reach me: ${c.contactPref}`,
-        "",
-        c.details,
-      ].filter((d) => d !== null).join(`
-`);
-    if (SITE.FORM_ENDPOINT) {
-      n.disabled = true;
-      n.textContent = "Sending\u2026";
-      try {
-        let d = await fetch(SITE.FORM_ENDPOINT, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            ...c,
-            _subject: `Service request: ${c.service}`,
-          }),
-        });
-        if (!d.ok) throw new Error(String(d.status));
-        t.textContent = `Request sent. We\u2019ll reach out by ${c.contactPref.toLowerCase()}.`;
-        t.classList.add("ok");
-        s.reset();
-        e.hidden = true;
-      } catch {
-        t.textContent = "The request didn\u2019t go through. Send it by text or email below.";
-        t.classList.add("err");
-        r(u);
-      } finally {
-        n.disabled = false;
-        n.textContent = "Send request";
-      }
-      return;
-    }
-    r(u);
-    selectOne("#handoffTitle").textContent = "Didn\u2019t open?";
-    selectOne("#handoffNote").textContent = byText ? "Send it by email instead, or copy the details." : "Send it by text instead, or copy the details.";
-    if (!byText) e.querySelector(".cta-row").prepend(selectOne("#handoffMail"));
-    t.textContent = byText
-      ? "Your texting app should open with the request written out. Tap Send there and we\u2019ll get back to you."
-      : "Your email app should open with the request written out. Press Send there and we\u2019ll get back to you.";
-    t.classList.add("ok");
-    location.href = (byText ? selectOne("#handoffSms") : selectOne("#handoffMail")).href;
-  });
-  function r(a) {
-    selectOne("#handoffText").textContent = a;
-    selectOne("#handoffSms").href = `sms:+1${SITE.PHONE}?&body=${encodeURIComponent(a)}`;
-    selectOne("#handoffMail").href = `mailto:${SITE.EMAIL}?subject=${encodeURIComponent("Service request")}&body=${encodeURIComponent(a)}`;
-    e.hidden = false;
-    let i = selectOne("#handoffCopy");
-    i.onclick = () => copyText(a, i);
-    e.scrollIntoView({
-      block: "nearest",
-      behavior: "smooth",
-    });
-  }
-}
-var TOWNS = [
-  {
-    name: "Jonesboro",
-    lat: 35.8423,
-    lon: -90.7043,
-    hub: true,
-  },
-  {
-    name: "Lake City",
-    lat: 35.8162,
-    lon: -90.4343,
-  },
-];
-function setupAreaMap() {
-  let s = selectOne("#areaMap"),
-    t = "http://www.w3.org/2000/svg",
-    e = (N, j, P = s) => {
-      let V = document.createElementNS(t, N);
-      for (let [Z, st] of Object.entries(j)) V.setAttribute(Z, st);
-      P.appendChild(V);
-      return V;
-    },
-    n = 600,
-    o = 420,
-    r = 70,
-    a = 35.94,
-    i = Math.cos((a * Math.PI) / 180),
-    h = -90.88,
-    l = -90.36,
-    c = 35.76,
-    u = 36.11,
-    d = (n - r * 2) / ((l - h) * i),
-    p = (o - r * 2) / (u - c),
-    f = Math.min(d, p),
-    m = (n - (l - h) * i * f) / 2,
-    b = (o - (u - c) * f) / 2,
-    S = (N, j) => [m + (j - h) * i * f, o - b - (N - c) * f],
-    M = e("g", {
-      stroke: "rgba(241,237,232,0.07)",
-      "stroke-width": 1,
-    });
-  for (let N = -90.9; N <= -90.3; N += 0.1) {
-    let [j] = S(0, N);
-    e(
-      "line",
-      {
-        x1: j,
-        y1: 0,
-        x2: j,
-        y2: o,
-      },
-      M,
-    );
-  }
-  for (let N = 35.7; N <= 36.2; N += 0.1) {
-    let [, j] = S(N, 0);
-    e(
-      "line",
-      {
-        x1: 0,
-        y1: j,
-        x2: n,
-        y2: j,
-      },
-      M,
-    );
-  }
-  let g = TOWNS[0],
-    [T, R] = S(g.lat, g.lon),
-    v = e("defs", {}),
-    E = e(
-      "radialGradient",
-      {
-        id: "cov",
-      },
-      v,
-    );
-  e(
-    "stop",
-    {
-      offset: "0%",
-      "stop-color": "#a5121d",
-      "stop-opacity": "0.35",
-    },
-    E,
-  );
-  e(
-    "stop",
-    {
-      offset: "100%",
-      "stop-color": "#a5121d",
-      "stop-opacity": "0",
-    },
-    E,
-  );
-  let w = TOWNS.map((N) => S(N.lat, N.lon)),
-    k = w.reduce((N, j) => N + j[0], 0) / w.length,
-    A = w.reduce((N, j) => N + j[1], 0) / w.length,
-    _ = Math.max(...w.map((N) => Math.hypot(N[0] - k, N[1] - A))) + 60;
-  e("circle", {
-    cx: k,
-    cy: A,
-    r: _,
-    fill: "url(#cov)",
-  });
-  let q = e("g", {
-    stroke: "rgba(239,74,83,0.5)",
-    "stroke-width": 1,
-    "stroke-dasharray": "3 5",
-    fill: "none",
-  });
-  for (let N of TOWNS.slice(1)) {
-    let [j, P] = S(N.lat, N.lon);
-    e(
-      "line",
-      {
-        x1: T,
-        y1: R,
-        x2: j,
-        y2: P,
-      },
-      q,
-    );
-  }
-  for (let N of TOWNS) {
-    let [j, P] = S(N.lat, N.lon);
-    if (N.hub) {
-      e("circle", {
-        cx: j,
-        cy: P,
-        r: 14,
-        fill: "none",
-        stroke: "#ef4a53",
-        "stroke-width": 1,
-      });
-      e("circle", {
-        cx: j,
-        cy: P,
-        r: 6,
-        fill: "#ef4a53",
-      });
-    } else
-      e("circle", {
-        cx: j,
-        cy: P,
-        r: 4.5,
-        fill: "#f1ede8",
-      });
-    let V = e("text", {
-      x: j + (N.hub ? 20 : 10),
-      y: P + 4,
-      fill: N.hub ? "#f1ede8" : "#c9c0b9",
-      "font-family": "JetBrains Mono, monospace",
-      "font-size": N.hub ? 14 : 12,
-      "letter-spacing": "1.5",
-    });
-    V.textContent = N.name.toUpperCase();
-  }
-  let L = (10 / 69.05) * f,
-    z = o - 26,
-    G = 28;
-  e("line", {
-    x1: G,
-    y1: z,
-    x2: G + L,
-    y2: z,
-    stroke: "#a39992",
-    "stroke-width": 1,
-  });
-  e("line", {
-    x1: G,
-    y1: z - 5,
-    x2: G,
-    y2: z + 5,
-    stroke: "#a39992",
-  });
-  e("line", {
-    x1: G + L,
-    y1: z - 5,
-    x2: G + L,
-    y2: z + 5,
-    stroke: "#a39992",
-  });
-  let O = e("text", {
-    x: G,
-    y: z - 10,
-    fill: "#a39992",
-    "font-family": "JetBrains Mono, monospace",
-    "font-size": 11,
-    "letter-spacing": "1",
-  });
-  O.textContent = "10 MI";
-  let U = e("text", {
-    x: n - 34,
-    y: 34,
-    fill: "#a39992",
-    "font-family": "JetBrains Mono, monospace",
-    "font-size": 12,
-  });
-  U.textContent = "N";
-  e("line", {
-    x1: n - 30,
-    y1: 42,
-    x2: n - 30,
-    y2: 66,
-    stroke: "#a39992",
-  });
-  selectOne("#townList").innerHTML = TOWNS.map((N) => `<li>${N.name}</li>`).join("") + "<li>Surrounding areas</li>";
-}
-function setupTestimonials() {
-  if (!SITE.TESTIMONIALS.length) return;
-  let s = selectOne("#testiGrid");
-  for (let t of SITE.TESTIMONIALS) {
-    let e = document.createElement("figure");
-    e.className = "founder";
-    let n = document.createElement("blockquote");
-    n.textContent = `\u201C${t.quote}\u201D`;
-    n.style.margin = "0";
-    let o = document.createElement("figcaption");
-    o.className = "founder-role";
-    o.textContent = [t.name, t.town].filter(Boolean).join(" \xB7 ");
-    e.append(n, o);
-    s.appendChild(e);
-  }
-  selectOne("#testimonials").hidden = false;
 }
 function readReducedMotion() {
   try {

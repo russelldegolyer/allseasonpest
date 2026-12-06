@@ -112,6 +112,8 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .nav-phone { display: inline-flex; align-items: center; gap: 8px; font: 500 .85rem/1 var(--f-mono); text-decoration: none; color: var(--bone); white-space: nowrap; text-shadow: 0 1px 12px rgba(0,0,0,.6); }
 .nav-phone .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ember); animation: ping 2.4s infinite; }
 @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(239,74,83,.55); } 70% { box-shadow: 0 0 0 9px rgba(239,74,83,0); } 100% { box-shadow: 0 0 0 0 rgba(239,74,83,0); } }
+.home-btn { display: none; align-items: center; height: 44px; padding: 0 12px; border: 1px solid var(--line); background: rgba(7,6,6,.4); color: var(--bone); text-decoration: none; font: 500 .72rem/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+.home-btn:hover, .home-btn:focus-visible { border-color: var(--bone); }
 .menu-btn { display: none; width: 44px; height: 44px; border: 1px solid var(--line); background: rgba(7,6,6,.4); cursor: pointer; }
 .menu-btn .bars, .menu-btn .bars::before, .menu-btn .bars::after { display: block; width: 18px; height: 1.5px; background: currentColor; margin: 0 auto; position: relative; }
 .menu-btn .bars::before, .menu-btn .bars::after { content: ""; position: absolute; left: 0; }
@@ -365,7 +367,7 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 }
 @media (max-width: 900px) {
   .nav-links, .nav-phone { display: none; }
-  .menu-btn { display: inline-block; }
+  .home-btn { display: inline-flex; }
   .nav-actions { margin-left: auto; gap: 10px; }
 }
 /* phones held upright (and narrow windows that aren't short): the picture above, the text below */
