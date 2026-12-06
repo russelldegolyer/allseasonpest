@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261206h"
+CSS_V = "20261206i"
 JS_V = "18"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -384,7 +384,7 @@ def svc_article(s, aid=None, name=None, intro=None, facts=None, link=True):
 
 services = f"""    <section class="page-hero has-photo deep" aria-labelledby="page-title">
       <div class="hero-media">
-        {pic("web-brush", "Web brush on a long pole in a front yard, with a white All Season truck parked on the street", "(max-width: 899px) 100vw, 48vw", [640, 1012], 1012, 1400, lazy=False, extra=' style="object-position: 50% 40%"')}
+        {pic("truck-woods", "All Season Pest Control truck with its tailgate down and spray gear in the bed, on a wooded road near Jonesboro", "(max-width: 899px) 100vw, 48vw", [1012], 1012, 800, lazy=False)}
       </div>
       <div class="page-hero-body">
         <h1 class="h1" id="page-title">What we treat</h1>

@@ -2740,3 +2740,6 @@ html { background: var(--bg); }
   .locs-t { text-shadow: 0 1px 10px rgba(0, 0, 0, .6); }
   .locs-k { color: rgba(244, 244, 245, .62); }
 }
+/* Services photo is now the truck in the woods: show the whole truck, no extra crop */
+.page-hero.deep .hero-media img { height: 100%; top: 0; object-position: 58% 55%; }
+@media (max-width: 899px) { .page-hero.deep .hero-media img { object-position: 62% 50%; } }
