@@ -1878,6 +1878,66 @@ function addFineDetail(s, { mean: t, scale: e = 5.3, near: n = 40, far: o = 260,
   s.customProgramCacheKey = () => `${h}|fine${e}${n}${o}`;
   return s;
 }
+/* Poured, broom-finished concrete: pulls the photo texture's blotchy trowel swirls back
+   toward its own average (contrast), cools it toward grey, lifts it a little, then adds the
+   fine broom striations running across the pour (broom: world axis the broom was pulled
+   along, 'x' or 'z'; off for walls) and a few broad, faint stains. */
+function addConcreteFinish(s, { contrast: t = 0.45, desat: e = 0.55, lift: n = 1.12, broom: o = "x", broomAmt: r = 0.07, stain: a = 0.08, ties: ti = false, key: k = "" } = {}) {
+  let i = s.onBeforeCompile;
+  s.onBeforeCompile = (h, l) => {
+    i?.call(s, h, l);
+    h.vertexShader = h.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCfW;")
+      .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvCfW = (modelMatrix * vec4(transformed, 1.)).xyz;");
+    let along = o === "z" ? "vCfW.z" : "vCfW.x",
+      across = o === "z" ? "vCfW.x" : "vCfW.z";
+    h.fragmentShader = h.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying vec3 vCfW;
+float cfH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float cfN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(cfH(i), cfH(i + vec2(1, 0)), f.x), mix(cfH(i + vec2(0, 1)), cfH(i + vec2(1, 1)), f.x), f.y); }`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+{ vec3 c = diffuseColor.rgb;
+  #ifdef USE_MAP
+    vec3 cm = texture2D(map, vMapUv, 12.).rgb * diffuse;
+  #else
+    vec3 cm = diffuse;
+  #endif
+  float lm = max(dot(cm, vec3(0.2126, 0.7152, 0.0722)), 1e-4), lc = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+  vec3 chroma = mix(c / lc, vec3(1.), ${e.toFixed(2)});
+  c = lm * mix(1., lc / lm, ${t.toFixed(2)}) * chroma * ${n.toFixed(2)};
+  ${
+    o
+      ? `float bw = fwidth(${across}) * 9.;
+  float br = cfN(vec2(${along} * 0.35, ${across} * 9.)) * 0.65 + cfN(vec2(${along} * 0.9, ${across} * 23.)) * 0.35;
+  c *= 1. + (br - 0.5) * ${(r * 2).toFixed(3)} * (1. - smoothstep(0.6, 1.6, bw));`
+      : ""
+  }
+  float st = cfN(vCfW.xz / 70. + vCfW.y / 90.) * 0.6 + cfN(vCfW.xz / 23. + 7.1) * 0.4;
+  c *= 1. - ${a.toFixed(3)} * smoothstep(0.45, 0.9, st);
+  ${
+    ti
+      ? `{ float al = vCfW.x + vCfW.z, aw = fwidth(al) + fwidth(vCfW.y);
+    vec2 q = vec2((fract(al / 61. + 0.25) - 0.5) * 61., vCfW.y - (vCfW.y < 22.5 ? 11. : 33.5));
+    float r = length(q);
+    float tie = (1. - smoothstep(0.55, 0.85 + aw, r)) * 0.55 - (smoothstep(0.85, 1.1, r) - smoothstep(1.2, 1.8 + aw, r)) * 0.08;
+    float seam = (1. - smoothstep(0.08, 0.3 + aw, abs(vCfW.y - 22.5))) * 0.22 + (1. - smoothstep(0.1, 0.35 + aw, abs(fract(al / 244. + 0.13) - 0.5) * 244. - 121.8)) * 0.0;
+    c *= 1. - tie - seam; }`
+      : ""
+  }
+  diffuseColor.rgb = c; }`,
+      );
+  };
+  let m = s.customProgramCacheKey?.() || "";
+  s.customProgramCacheKey = () => `${m}|cf${t}${e}${n}${o}${r}${a}${ti}${k}`;
+  return s;
+}
 function addMacroVariation(s, { period: t = 6, amount: e = 0.22 } = {}) {
   let n = s.onBeforeCompile;
   s.onBeforeCompile = (r, a) => {
@@ -2157,9 +2217,11 @@ var mosquitoPlus = (s, t = [0, 0, 0]) => {
   nestBelow = [nestPos[0], nestPos[1] - 4, nestPos[2]],
   add3 = (s, t) => [s[0] + t[0], s[1] + t[1], s[2] + t[2]],
   lerp3 = (s, t, e) => [s[0] + (t[0] - s[0]) * e, s[1] + (t[1] - s[1]) * e, s[2] + (t[2] - s[2]) * e],
-  behindMosquito = (s, t, e = 0) => {
-    let n = mosquitoAt(s - 0.004),
-      o = mosquitoAt(s + 0.004),
+  /* `window` is how much of the flight (in film) the heading is averaged over: a mosquito weaves,
+     and a camera that copied every weave would sway. */
+  behindMosquito = (s, t, e = 0, window = 0.004) => {
+    let n = mosquitoAt(s - window),
+      o = mosquitoAt(s + window),
       r = mosquitoAt(s),
       a = [o[0] - n[0], o[1] - n[1], o[2] - n[2]],
       i = Math.hypot(...a) || 1;
@@ -2282,6 +2344,9 @@ var PACING = {
     weight: (s) =>
       1 +
       NEST_TO_TICK.extra * smoothBand(s, 0.25, 0.262, 0.358, 0.374) +
+      // the long dive from the eave to the grass keeps its share of time too, so the scenery
+      // never rushes past between the slow start and the slow landing
+      0.9 * smoothBand(s, 0.35, 0.372, 0.41, 0.43) +
       1.7 * smoothBand(s, 0.418, 0.438, 0.4585, 0.459) +
       6 * smoothBand(s, 0.508, 0.515, 0.5372, 0.5376),
   },
@@ -2505,23 +2570,18 @@ var CAMERA_KEYS = [
   {
     p: 0.39,
     look: mosquitoPlus(0.39),
-    pos: behindMosquito(0.39, 15, 5),
+    pos: behindMosquito(0.39, 15, 5, 0.02),
     fov: 30,
     exposure: 1.03,
     key: 0.95,
     aperture: 0.14,
     rim: 0.28,
     trace: 0,
-    tangent: {
-      px: 3541.5473,
-      py: -2903.7315,
-      pz: -5414.4243,
-    },
   },
   {
     p: 0.418,
     look: mosquitoPlus(0.418),
-    pos: behindMosquito(0.418, 13, 3),
+    pos: behindMosquito(0.418, 13, 3, 0.016),
     fov: 30,
     exposure: 1.04,
     key: 0.97,
@@ -2532,7 +2592,13 @@ var CAMERA_KEYS = [
   {
     p: 0.44,
     look: mosquitoPlus(0.44),
-    pos: behindMosquito(0.44, 7.5, 1.6),
+    /* already lined up on the way the last shot looks, so the camera settles onto the tick
+       instead of swinging across and back */
+    pos: (() => {
+      let behind = behindMosquito(0.44, 7.5, 1.6, 0.012),
+        lined = lerp3(behind, [TICK.pos[0] - 2.35 * 2.6, 0, TICK.pos[2] + 2.95 * 2.6], 0.55);
+      return [lined[0], behind[1], lined[2]];
+    })(),
     fov: 30,
     exposure: 1.05,
     key: 1,
@@ -2615,8 +2681,8 @@ var CAMERA_KEYS = [
   },
   {
     p: 0.612,
-    look: [60, 1, -797],
-    pos: [47, 20, -830],
+    look: [57, 3, -801],
+    pos: [48, 25, -826],
     fov: 31,
     exposure: 1.03,
     key: 0.92,
@@ -4065,6 +4131,148 @@ function wallWithOpenings(s, t, e, n, o = null) {
   c.computeVertexNormals();
   return c;
 }
+/* What the door glass shows from outside: the warm room behind a sheer curtain, brighter
+   at the top where the ceiling light is, with soft vertical folds. */
+var doorGlowTex = null;
+function doorGlowMap() {
+  if (doorGlowTex) return doorGlowTex;
+  let c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  let x = c.getContext("2d"),
+    im = x.createImageData(128, 128);
+  for (let j = 0; j < 128; j++)
+    for (let i = 0; i < 128; i++) {
+      let v = 0.55 + 0.45 * (j / 127),
+        fold = 0.82 + 0.18 * Math.sin(i * 0.55 + Math.sin(j * 0.05) * 0.8) * Math.sin(i * 0.13 + 1.1),
+        k = (i * 128 + j) * 0;
+      let o = ((127 - j) * 128 + i) * 4,
+        b = Math.round(255 * Math.min(1, v * fold));
+      im.data[o] = b;
+      im.data[o + 1] = b;
+      im.data[o + 2] = b;
+      im.data[o + 3] = 255;
+    }
+  x.putImageData(im, 0, 0);
+  doorGlowTex = new THREE.CanvasTexture(c);
+  doorGlowTex.colorSpace = THREE.SRGBColorSpace;
+  return doorGlowTex;
+}
+/* A K-style gutter run of length L along x from x0, its back at z, bottom at y, facing
+   out toward side (+1: +z, -1: -z). Thin-walled profile, capped at both ends. */
+function gutterMesh(L, side, mat, x0, y, z) {
+  let out = [
+      [0, 12.4], [0, 0.4], [0.4, 0], [9, 0], [9.7, 0.9], [10.3, 2.6], [10.5, 5.6], [10.1, 7.2], [10.5, 8.4],
+      [11.6, 10.2], [12.3, 11.6], [12.5, 12.4], [12.1, 12.9], [11.6, 12.6],
+    ],
+    th = 0.28,
+    inner = out.map(([x, yy], i) => {
+      let a = out[Math.max(0, i - 1)],
+        b = out[Math.min(out.length - 1, i + 1)],
+        tx = b[0] - a[0],
+        ty = b[1] - a[1],
+        l = Math.hypot(tx, ty) || 1;
+      return [x - (ty / l) * th, yy + (tx / l) * th];
+    }),
+    sh = new THREE.Shape();
+  let pts = [...out, ...inner.reverse()];
+  sh.moveTo(-side * pts[0][0], pts[0][1]);
+  for (let [x, yy] of pts.slice(1)) sh.lineTo(-side * x, yy);
+  sh.closePath();
+  let g = new THREE.ExtrudeGeometry(sh, { depth: L, bevelEnabled: false });
+  if (side < 0) g.scale(1, 1, 1);
+  let cap = new THREE.Shape();
+  cap.moveTo(-side * out[0][0], out[0][1]);
+  for (let [x, yy] of out.slice(1, 12)) cap.lineTo(-side * x, yy);
+  cap.closePath();
+  let parts = [g];
+  for (let at of [0.15, L - 0.15]) {
+    let cg = new THREE.ShapeGeometry(cap);
+    cg.translate(0, 0, at);
+    parts.push(cg.toNonIndexed());
+  }
+  for (let q of parts) for (let k of Object.keys(q.attributes)) if (k !== "position" && k !== "normal") q.deleteAttribute(k);
+  let m = mergeGeometries(parts);
+  m.rotateY(Math.PI / 2);
+  m.translate(x0, y, z);
+  m.computeVertexNormals();
+  let mesh = new THREE.Mesh(m, mat);
+  mesh.castShadow = true;
+  return mesh;
+}
+/* Real lap siding over the flat wall: every course is its own board, its face tipped out
+   toward the bottom and a square butt edge underneath that throws the shadow line, so the
+   wall has true relief at corners, trim and in raking light instead of a painted texture.
+   Courses follow the texture's own board spacing (15 cm, butt edges at b - 1 + 15k) and
+   are cut round the openings (local [x0, y0, x1, y1]) and under the gable slope. */
+function lapSiding(J, b, top, holes, ridge = null, thick = 1.35) {
+  let pos = [],
+    uv = [],
+    idx = [],
+    quad = (p) => {
+      let n = pos.length / 3;
+      for (let v of p) pos.push(...v), uv.push(v[0] / 90, (v[1] - b) / 90);
+      idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    };
+  for (let k = 0; ; k++) {
+    let ya = Math.max(b, b - 1 + 15 * k),
+      yb = b - 1 + 15 * (k + 1);
+    if (yb > (ridge ?? top)) break;
+    let lim = ridge === null ? (yb <= top ? J : -1) : yb <= top ? J : (J * (ridge - yb)) / (ridge - top);
+    if (lim <= 0) continue;
+    let spans = [[-Math.min(J, lim), Math.min(J, lim)]];
+    for (let [x0, y0, x1, y1] of holes) {
+      if (!(ya < y1 && yb > y0)) continue;
+      spans = spans.flatMap(([a, c]) =>
+        c <= x0 || a >= x1
+          ? [[a, c]]
+          : [
+              [a, Math.min(c, x0)],
+              [Math.max(a, x1), c],
+            ].filter(([u, w]) => w - u > 0.5),
+      );
+    }
+    for (let [xa, xb] of spans) {
+      quad([
+        [xa, ya, thick],
+        [xb, ya, thick],
+        [xb, yb, 0.2],
+        [xa, yb, 0.2],
+      ]);
+      quad([
+        [xa, ya, 0],
+        [xb, ya, 0],
+        [xb, ya, thick],
+        [xa, ya, thick],
+      ]);
+      for (let [x, sg] of [
+        [xa, -1],
+        [xb, 1],
+      ])
+        quad(
+          sg < 0
+            ? [
+                [x, ya, 0],
+                [x, ya, thick],
+                [x, yb, 0.2],
+                [x, yb, 0],
+              ]
+            : [
+                [x, ya, thick],
+                [x, ya, 0],
+                [x, yb, 0],
+                [x, yb, 0.2],
+              ],
+        );
+    }
+  }
+  let g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
 function buildHouse(s) {
   let t = new THREE.Group();
   t.name = "house";
@@ -4077,7 +4285,7 @@ function buildHouse(s) {
       concrete: getSurface("concrete"),
     },
     r = (W) =>
-      addGrime(
+      addConcreteFinish(addGrime(
         o.found
           ? addFineDetail(
               addDetailNormal(
@@ -4118,7 +4326,7 @@ function buildHouse(s) {
           streaks: 0,
           damp: 0.18,
         },
-      ),
+      ), { broom: null, ties: true, contrast: 0.55, lift: 1.05, stain: 0.12, key: "found" }),
     a = sidingMaps(e, 41, [0.2, 0.205, 0.215], 6),
     i = new THREE.MeshStandardMaterial({
       color: 14276303,
@@ -4128,8 +4336,9 @@ function buildHouse(s) {
     l = shingleMaps(e, 11),
     c = new THREE.MeshStandardMaterial({
       color: 3879467,
-      roughness: 0.42,
-      metalness: 0.3,
+      roughness: 0.36,
+      metalness: 0.25,
+      side: THREE.DoubleSide,
     });
   for (let [W, Y, J, dt] of [
     [houseWidth, 0, HOUSE.z1, 0],
@@ -4169,7 +4378,7 @@ function buildHouse(s) {
               perUnit: 90,
             }),
             color: 3816513,
-            normalScale: new THREE.Vector2(1.1, 1.1),
+            normalScale: new THREE.Vector2(0.75, 0.75),
           })
         : new THREE.MeshStandardMaterial({
             ...repeatTextures(a, 1, 1),
@@ -4232,6 +4441,22 @@ function buildHouse(s) {
     tt.rotation.y = Y.ry;
     tt.castShadow = tt.receiveShadow = true;
     t.add(tt);
+    {
+      let doors = [
+          [FRONT_DOOR.x, "front"],
+          [BACK_DOOR.x, "back"],
+        ]
+          .filter(([, w]) => w === W)
+          .map(([x]) => {
+            let lx = Y.local(x);
+            return [lx - 58, 0, lx + 58, HOUSE.floor + 218];
+          }),
+        lap = new THREE.Mesh(lapSiding(J, b, g(houseDepth / 2 + f), [...dt, ...doors], Y.gable ? HOUSE.ridge : null), T);
+      lap.position.copy(tt.position);
+      lap.rotation.y = Y.ry;
+      lap.castShadow = lap.receiveShadow = true;
+      t.add(lap);
+    }
     let wt = Y.x,
       vt = Y.z,
       Pt = Y.ry,
@@ -4369,14 +4594,19 @@ function buildHouse(s) {
     let Dt = new THREE.Mesh(new THREE.BoxGeometry(houseWidth + 6, 14, 2.5), i);
     Dt.position.set(0, HOUSE.soffit - 7, W * (houseDepth / 2 + f + 1));
     t.add(Dt);
-    let qt = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, w - E, 14, 1, true, 0, Math.PI), c);
-    qt.rotation.z = Math.PI / 2;
-    qt.rotation.x = Math.PI;
-    qt.position.set(0, HOUSE.eaveY - 2, Y + W * 7.5);
-    t.add(qt);
-    let te = new THREE.Mesh(new THREE.BoxGeometry(w - E, 1.2, 15), c);
-    te.position.set(0, HOUSE.eaveY - 9, Y + W * 7.5);
-    t.add(te);
+    /* K-style gutter: flat back against the fascia, flat bottom, the ogee front with a
+       rolled lip, thin walls, capped ends and a hanger across the top every 60 cm. */
+    {
+      let L = w - E,
+        gy = HOUSE.eaveY - 13.6,
+        gz = Y + W * 1.6;
+      t.add(gutterMesh(L, W, c, E, gy, gz));
+      for (let x = E + 25; x < w - 10; x += 60) {
+        let h = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.35, 12.2), c);
+        h.position.set(x, gy + 11.9, gz + W * 6.1);
+        t.add(h);
+      }
+    }
   }
   for (let W of [1, -1])
     for (let Y of [1, -1]) {
@@ -4457,8 +4687,95 @@ function buildHouse(s) {
           roughness: 0.92,
         }),
   );
-  q.position.set(0, HOUSE.ridge + 2, 0);
+  q.position.set(0, HOUSE.ridge - 1.5, 0);
+  q.scale.set(1, 0.5, 0.6);
   t.add(q);
+  /* Roof finish: overlapping cap shingles along the ridge (each bent over it at the roof
+     pitch, a little uneven), a drip edge and the shingles' own thickness along the eaves
+     and rakes, and the things every real roof has on it: box vents near the ridge and a
+     plumbing stack in its rubber boot. */
+  {
+    let pa = Math.atan(HOUSE.pitch),
+      capMat = addCuticle(
+        new THREE.MeshStandardMaterial({
+          color: 4144959,
+          roughness: 0.95,
+        }),
+        { scale: 1.6, bump: 0.25, tone: 0.5, key: "ridgecap" },
+      ),
+      half = (sd) => {
+        let g = softBox(15, 0.7, 31, 0.3, 1);
+        g.translate(0, 0, sd * 8.2);
+        g.rotateX(sd * pa);
+        return g;
+      },
+      cg = mergeGeometries([half(1), half(-1)]),
+      span = w - E,
+      n = Math.ceil(span / 13.5),
+      caps = new THREE.InstancedMesh(cg, capMat, n),
+      M = new THREE.Matrix4(),
+      Q = new THREE.Quaternion(),
+      e3 = new THREE.Euler(),
+      cc = new THREE.Color(),
+      rr = seededRandom(91);
+    cg.rotateY(Math.PI / 2);
+    for (let k = 0; k < n; k++) {
+      e3.set((rr() - 0.5) * 0.01, 0, -0.045 + (rr() - 0.5) * 0.012);
+      M.compose(new THREE.Vector3(E + 7 + k * 13.5, HOUSE.ridge + 0.9, 0), Q.setFromEuler(e3), new THREE.Vector3(1, 1, 1));
+      caps.setMatrixAt(k, M);
+      caps.setColorAt(k, cc.setScalar(0.85 + rr() * 0.3));
+    }
+    caps.castShadow = true;
+    caps.receiveShadow = true;
+    t.add(caps);
+    let drip = new THREE.MeshStandardMaterial({ color: 3879467, roughness: 0.4, metalness: 0.3 }),
+      edge = new THREE.MeshStandardMaterial({ color: 1907997, roughness: 0.95 });
+    for (let W of [1, -1]) {
+      let Y = W * (houseDepth / 2 + HOUSE.overhang),
+        d1 = new THREE.Mesh(new THREE.BoxGeometry(span + 2, 2.2, 0.5), drip);
+      d1.position.set(0, HOUSE.eaveY - 0.9, Y + W * 0.4);
+      t.add(d1);
+      let e1 = new THREE.Mesh(new THREE.BoxGeometry(span, 1.1, 3.2), edge);
+      e1.position.set(0, HOUSE.eaveY + 0.35, Y - W * 1.2);
+      t.add(e1);
+      for (let X of [E, w]) {
+        let a = new THREE.Vector3(X, HOUSE.eaveY + 0.3, Y),
+          b = new THREE.Vector3(X, HOUSE.ridge + 0.3, 0),
+          r1 = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, a.distanceTo(b)), edge);
+        r1.position.copy(a).lerp(b, 0.5);
+        r1.lookAt(b);
+        r1.translateX(Math.sign(X) * -0.6);
+        t.add(r1);
+      }
+    }
+    let onRoof = (x, zz) => new THREE.Vector3(x, HOUSE.ridge - Math.abs(zz) * HOUSE.pitch, zz),
+      ventMat = new THREE.MeshStandardMaterial({ color: 2368548, roughness: 0.55, metalness: 0.35 });
+    for (let [x, zz] of [
+      [-190, -95],
+      [-60, -95],
+      [240, 95],
+    ]) {
+      let v0 = new THREE.Group(),
+        base = new THREE.Mesh(softBox(46, 1.2, 46, 0.4), ventMat),
+        hood = new THREE.Mesh(softBox(30, 13, 26, 2), ventMat);
+      hood.position.set(0, 6.5, -4);
+      hood.rotation.x = -0.32;
+      v0.add(base, hood);
+      v0.position.copy(onRoof(x, zz));
+      v0.rotation.set(Math.sign(zz) * pa, zz > 0 ? 0 : Math.PI, 0, "YXZ");
+      v0.traverse((o) => o.isMesh && (o.castShadow = true));
+      t.add(v0);
+    }
+    {
+      let at = onRoof(130, -150),
+        boot = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 9, 4, 16), new THREE.MeshStandardMaterial({ color: 1316371, roughness: 0.8 })),
+        pipe = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, 28, 16), new THREE.MeshStandardMaterial({ color: 3355441, roughness: 0.6 }));
+      boot.position.copy(at).add(new THREE.Vector3(0, 1.5, 0));
+      pipe.position.copy(at).add(new THREE.Vector3(0, 12, 0));
+      pipe.castShadow = true;
+      t.add(boot, pipe);
+    }
+  }
   let L = {
     w: 7,
     d: 5,
@@ -4469,14 +4786,14 @@ function buildHouse(s) {
     let J = Math.sign(Y),
       dt = Y + J * (f + L.d / 2 + 0.6),
       ct = J * (houseDepth / 2 + HOUSE.overhang + 7.5),
-      tt = L.top - 12,
-      wt = new THREE.Mesh(new THREE.BoxGeometry(L.w, tt, L.d), c);
-    wt.position.set(W, 12 + tt / 2, dt);
+      tt = L.top - 16,
+      wt = new THREE.Mesh(softBox(L.w, tt, L.d, 0.9), c);
+    wt.position.set(W, 16 + tt / 2, dt);
     wt.castShadow = true;
     t.add(wt);
     for (let oe of [-1.9, 1.9]) {
       let Xt = new THREE.Mesh(new THREE.BoxGeometry(0.45, tt, 0.35), c);
-      Xt.position.set(W + oe, 12 + tt / 2, dt + J * (L.d / 2 + 0.1));
+      Xt.position.set(W + oe, 16 + tt / 2, dt + J * (L.d / 2 + 0.1));
       t.add(Xt);
     }
     for (let oe of [55, 135, 215]) {
@@ -4491,26 +4808,67 @@ function buildHouse(s) {
     }
     let vt = new THREE.Vector3(W, L.top - 2, dt),
       Pt = new THREE.Vector3(W, L.outletY, ct),
-      Dt = new THREE.Mesh(new THREE.BoxGeometry(L.w, L.d, vt.distanceTo(Pt) + L.d), c);
+      Dt = new THREE.Mesh(softBox(L.w, L.d, vt.distanceTo(Pt) + L.d, 0.9), c);
     Dt.position.copy(vt).lerp(Pt, 0.5);
     Dt.lookAt(Pt);
     Dt.castShadow = true;
     t.add(Dt);
-    let qt = new THREE.Mesh(new THREE.BoxGeometry(L.w, HOUSE.eaveY - 9 - L.outletY + 2, L.d), c);
+    let qt = new THREE.Mesh(softBox(L.w, HOUSE.eaveY - 9 - L.outletY + 2, L.d, 0.9), c);
     qt.position.set(W, (L.outletY + HOUSE.eaveY - 9) / 2, ct);
     t.add(qt);
-    let te = new THREE.Mesh(new THREE.BoxGeometry(7, 5, 34), c);
-    te.position.set(W, 8, Y + J * 22);
-    t.add(te);
-    let se = new THREE.Mesh(
-      new THREE.BoxGeometry(26, 4.4, 50),
-      new THREE.MeshStandardMaterial({
-        color: 7170661,
-        roughness: 0.9,
-      }),
-    );
-    se.position.set(W, 2.2, Y + J * 45);
-    t.add(se);
+    /* At the foot: a curved kick-out elbow turns the downspout out from the wall into a
+       short extension that empties onto a concrete splash block. */
+    {
+      let el = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(W, 18, dt),
+        new THREE.Vector3(W, 12.5, dt + J * 0.6),
+        new THREE.Vector3(W, 8.6, dt + J * 5),
+        new THREE.Vector3(W, 7.6, dt + J * 11),
+      ]);
+      for (let k = 0; k < 8; k++) {
+        let a = el.getPointAt(k / 8),
+          b = el.getPointAt((k + 1) / 8),
+          seg = new THREE.Mesh(softBox(L.w, a.distanceTo(b) + 0.9, L.d, 0.9), c);
+        seg.position.copy(a).lerp(b, 0.5);
+        seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+        t.add(seg);
+      }
+      let ex = new THREE.Mesh(softBox(L.w, 26, L.d, 0.9), c);
+      ex.rotation.x = Math.PI / 2 - J * 0.05;
+      ex.position.set(W, 7, dt + J * 23);
+      ex.castShadow = true;
+      t.add(ex);
+      let sb = new THREE.Shape();
+      sb.moveTo(-13, 0);
+      sb.lineTo(13, 0);
+      sb.lineTo(13, 4.2);
+      sb.lineTo(9.5, 4.2);
+      sb.quadraticCurveTo(0, -0.6, -9.5, 4.2);
+      sb.lineTo(-13, 4.2);
+      sb.closePath();
+      let sg = new THREE.ExtrudeGeometry(sb, { depth: 52, bevelEnabled: true, bevelThickness: 0.5, bevelSize: 0.5, bevelSegments: 2, curveSegments: 8 }),
+        sp = sg.attributes.position;
+      for (let k = 0; k < sp.count; k++) {
+        let zz = sp.getZ(k),
+          yy = sp.getY(k);
+        if (yy > 1) sp.setY(k, yy - (zz / 52) * 1.6);
+      }
+      sg.computeVertexNormals();
+      let se = new THREE.Mesh(
+        sg,
+        addConcreteFinish(
+          new THREE.MeshStandardMaterial({
+            color: 7896177,
+            roughness: 0.92,
+          }),
+          { broom: null, stain: 0.2, key: "splash" },
+        ),
+      );
+      se.rotation.y = J > 0 ? 0 : Math.PI;
+      se.position.set(W, 0.2, Y + J * 30);
+      se.castShadow = se.receiveShadow = true;
+      t.add(se);
+    }
   }
   let z = [],
     G = new THREE.MeshStandardMaterial({
@@ -4535,6 +4893,30 @@ function buildHouse(s) {
       envMapIntensity: 1.5,
       depthWrite: false,
     }),
+    screenMat = new THREE.MeshStandardMaterial({
+      color: 1118481,
+      transparent: true,
+      opacity: 0.32,
+      roughness: 0.8,
+      depthWrite: false,
+    }),
+    screenFrame = new THREE.MeshStandardMaterial({
+      color: 9211020,
+      metalness: 0.6,
+      roughness: 0.5,
+    }),
+    curtainLit = new THREE.MeshStandardMaterial({
+      color: 15523532,
+      roughness: 0.9,
+      emissive: new THREE.Color(1, 0.78, 0.55),
+      emissiveIntensity: 0.32,
+      side: THREE.DoubleSide,
+    }),
+    curtainDim = new THREE.MeshStandardMaterial({
+      color: 11908533,
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+    }),
     N = (W, Y, J, dt, ct, tt = 100, wt = 132) => {
       let vt = new THREE.Group(),
         Pt = HOUSE.floor + p + wt / 2,
@@ -4548,43 +4930,84 @@ function buildHouse(s) {
             seed: ct,
           }),
         );
-      Dt.position.z = -1.7;
+      /* A double-hung window set into the wall: the room sits back behind white jamb
+         liners, the upper sash on the outside track and the lower sash a step in behind it
+         (each with its own glass and a six-light grid), a half screen over the lower sash,
+         curtains drawn to the sides, and outside a wide head casing with a drip cap and a
+         sloped sill on an apron. */
+      Dt.position.z = -7;
       vt.add(Dt);
-      let qt = new THREE.Mesh(new THREE.PlaneGeometry(tt - 10, wt - 10), dt ? O : U);
-      qt.position.z = -1.3;
-      qt.renderOrder = 2;
-      vt.add(qt);
-      for (let [He, to, fs, $o] of [
-        [tt + 16, 9, 0, wt / 2 + 4.5],
-        [tt + 16, 9, 0, -wt / 2 - 4.5],
-        [9, wt + 18, tt / 2 + 4.5, 0],
-        [9, wt + 18, -tt / 2 - 4.5, 0],
-      ]) {
-        let eo = new THREE.Mesh(new THREE.BoxGeometry(He, to, 3.5), i);
-        eo.position.set(fs, $o, 1);
-        eo.castShadow = true;
-        vt.add(eo);
+      let bx = (w, h, d, x, y, z, m = i, sh = false) => {
+          let o = new THREE.Mesh(softBox(w, h, d, Math.min(0.45, w / 3, h / 3, d / 3), 1), m);
+          o.position.set(x, y, z);
+          o.castShadow = sh;
+          vt.add(o);
+          return o;
+        },
+        hw = tt / 2,
+        hh = wt / 2;
+      for (let [w, h, x, y] of [
+        [tt, 1.4, 0, hh - 0.7],
+        [tt, 1.4, 0, -hh + 0.7],
+        [1.4, wt, hw - 0.7, 0],
+        [1.4, wt, -hw + 0.7, 0],
+      ])
+        bx(w, h, 7, x, y, -3.6);
+      let sash = (yc, h, z, glassMat, bottomRail) => {
+        let w = tt - 2.8;
+        bx(4.6, h, 2.6, -w / 2 + 2.3, yc, z, G);
+        bx(4.6, h, 2.6, w / 2 - 2.3, yc, z, G);
+        bx(w, bottomRail, 2.6, 0, yc - h / 2 + bottomRail / 2, z, G);
+        bx(w, 4.2, 2.6, 0, yc + h / 2 - 2.1, z, G);
+        let gw = w - 9.2,
+          gh = h - bottomRail - 4.2,
+          gy = yc - h / 2 + bottomRail + gh / 2;
+        for (let x of [-gw / 6, gw / 6]) bx(1.5, gh, 1.3, x, gy, z + 0.4, G);
+        bx(gw, 1.5, 1.3, 0, gy, z + 0.4, G);
+        let gl = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), glassMat);
+        gl.position.set(0, gy, z - 0.2);
+        gl.renderOrder = 2;
+        vt.add(gl);
+      };
+      sash(hh / 2 - 0.4, hh - 0.6, -1.9, dt ? O : U, 3.2);
+      sash(-hh / 2 + 0.4, hh - 0.6, -4.6, dt ? O : U, 6.4);
+      {
+        let sc = new THREE.Mesh(new THREE.PlaneGeometry(tt - 3.4, hh - 1.2), screenMat);
+        sc.position.set(0, -hh / 2 + 0.2, -0.75);
+        sc.renderOrder = 3;
+        vt.add(sc);
+        for (let [w, h, x, y] of [
+          [tt - 3, 1, 0, -0.4],
+          [tt - 3, 1, 0, -hh + 0.9],
+          [1, hh - 1, hw - 2, -hh / 2 + 0.2],
+          [1, hh - 1, -hw + 2, -hh / 2 + 0.2],
+        ])
+          bx(w, h, 0.8, x, y, -0.75, screenFrame);
+      }
+      for (let side of [-1, 1]) {
+        let cw = tt * 0.2,
+          cg = new THREE.PlaneGeometry(cw, wt - 8, 14, 1),
+          P = cg.attributes.position;
+        for (let k = 0; k < P.count; k++) {
+          let x = P.getX(k);
+          P.setZ(k, Math.sin((x / cw) * Math.PI * 5 + side) * 1.1);
+        }
+        cg.computeVertexNormals();
+        let c = new THREE.Mesh(cg, dt ? curtainLit : curtainDim);
+        c.position.set(side * (hw - cw / 2 - 1.5), 1, -6.4);
+        vt.add(c);
       }
       for (let [He, to, fs, $o] of [
-        [tt, 6, 0, wt / 2 - 3],
-        [tt, 6, 0, -wt / 2 + 3],
-        [6, wt, tt / 2 - 3, 0],
-        [6, wt, -tt / 2 + 3, 0],
-        [tt, 4, 0, 0],
-      ]) {
-        let eo = new THREE.Mesh(new THREE.BoxGeometry(He, to, 2.5), G);
-        eo.position.set(fs, $o, -0.5);
-        vt.add(eo);
-      }
-      for (let He of [-tt / 6, tt / 6]) {
-        let to = new THREE.Mesh(new THREE.BoxGeometry(1.6, wt - 12, 1.2), G);
-        to.position.set(He, 0, -0.8);
-        vt.add(to);
-      }
-      let te = new THREE.Mesh(new THREE.BoxGeometry(tt + 26, 4, 9), i);
-      te.position.set(0, -wt / 2 - 10, 3.5);
-      te.castShadow = true;
-      vt.add(te);
+        [9, wt + 20, tt / 2 + 4.5, -1],
+        [9, wt + 20, -tt / 2 - 4.5, -1],
+      ])
+        bx(He, to, 3, fs, $o, 1.2, i, true);
+      bx(tt + 22, 12, 3.2, 0, wt / 2 + 6, 1.3, i, true);
+      bx(tt + 26, 2.2, 5.2, 0, wt / 2 + 13, 2.2, i, true);
+      bx(tt + 26, 1, 5.6, 0, wt / 2 + 14.4, 2.3, i);
+      bx(tt + 12, 7, 2.2, 0, -wt / 2 - 16, 0.9, i);
+      let te = bx(tt + 24, 3.6, 8, 0, -wt / 2 - 10.8, 3.4, i, true);
+      te.rotation.x = 0.08;
       let se = f + 0.5;
       if (J === "front") vt.position.set(W, Pt, HOUSE.z1 + se);
       if (J === "back") {
@@ -4647,12 +5070,16 @@ function buildHouse(s) {
             metalness: 0.85,
             roughness: 0.36,
           }),
-          glass = new THREE.MeshStandardMaterial({
+          glass = new THREE.MeshPhysicalMaterial({
             color: 1708040,
-            roughness: 0.12,
-            metalness: 0.1,
+            roughness: 0.06,
+            metalness: 0,
+            clearcoat: 1,
+            clearcoatRoughness: 0.03,
             emissive: new THREE.Color(1, 0.7, 0.42),
-            emissiveIntensity: 0.55,
+            emissiveIntensity: 0.42,
+            emissiveMap: doorGlowMap(),
+            envMapIntensity: 1.4,
           }),
           add = (g, m, x, yy, z) => {
             let o = new THREE.Mesh(g, m);
@@ -4669,7 +5096,6 @@ function buildHouse(s) {
         add(new THREE.BoxGeometry(60, 70, 0.5), glass, 0, 152, 2.9);
         for (let oe of [-10, 10]) add(new THREE.BoxGeometry(1.8, 70, 1.6), bar, oe, 152, 3);
         add(new THREE.BoxGeometry(60, 1.8, 1.6), bar, 0, 152, 3);
-        add(new THREE.BoxGeometry(78, 13, 0.5), brass, 0, 11, 2.8);
         add(new THREE.CylinderGeometry(3.6, 3.6, 0.8, 16).rotateX(Math.PI / 2), brass, ct / 2 - 12, 98, 2.9);
         add(new THREE.CylinderGeometry(2.6, 2.6, 1.6, 16).rotateX(Math.PI / 2), brass, ct / 2 - 12, 116, 3.2);
         add(
@@ -4704,16 +5130,39 @@ function buildHouse(s) {
       );
       vt.position.set(ct / 2 - 12, 98, 5);
       dt.add(vt);
-      let Pt = new THREE.Mesh(
-        new THREE.BoxGeometry(14, 26, 12),
-        new THREE.MeshStandardMaterial({
-          color: 789516,
-          emissive: new THREE.Color(1, 0.72, 0.45),
-          emissiveIntensity: 2.2,
-        }),
-      );
-      Pt.position.set(ct / 2 + 32, tt - 10, 6);
-      dt.add(Pt);
+      /* The porch light: a black lantern on a backplate, glass panes lit from the bulb
+         inside, a cap and a short finial. */
+      {
+        let Pt = new THREE.Group(),
+          blk = new THREE.MeshStandardMaterial({ color: 1315860, roughness: 0.45, metalness: 0.5 }),
+          glow = new THREE.MeshStandardMaterial({
+            color: 789516,
+            emissive: new THREE.Color(1, 0.72, 0.45),
+            emissiveIntensity: 2.2,
+          }),
+          pb = (g, m, x, y, z) => {
+            let o = new THREE.Mesh(g, m);
+            o.position.set(x, y, z);
+            Pt.add(o);
+            return o;
+          };
+        pb(softBox(10, 24, 1.6, 0.6), blk, 0, 0, 0.8);
+        pb(softBox(3, 3, 6, 0.6), blk, 0, 3, 4);
+        pb(new THREE.BoxGeometry(10.5, 15, 10.5), glow, 0, -1, 9.5);
+        for (let [x, z] of [
+          [-5.4, 4.1],
+          [5.4, 4.1],
+          [-5.4, 14.9],
+          [5.4, 14.9],
+        ])
+          pb(new THREE.BoxGeometry(1.1, 16, 1.1), blk, x, -1, z);
+        pb(new THREE.CylinderGeometry(4, 8.4, 4.5, 4, 1).rotateY(Math.PI / 4), blk, 0, 8.8, 9.5);
+        pb(new THREE.CylinderGeometry(0.7, 0.7, 3, 8), blk, 0, 12.2, 9.5);
+        pb(softBox(12.5, 1.6, 12.5, 0.5), blk, 0, -9, 9.5);
+        Pt.position.set(ct / 2 + 32, tt - 10, 0.5);
+        Pt.traverse((o) => o.isMesh && (o.castShadow = false));
+        dt.add(Pt);
+      }
       dt.position.set(W, HOUSE.floor, Y === "front" ? HOUSE.z1 + f + 0.5 : HOUSE.z0 - f - 0.5);
       if (Y === "back") dt.rotation.y = Math.PI;
       t.add(dt);
@@ -4741,22 +5190,55 @@ function buildHouse(s) {
           ...repeatTextures(Z, 2, 1.2),
           roughness: 0.92,
         }),
-    at = new THREE.Mesh(new THREE.BoxGeometry(180, HOUSE.floor - 15, 120), st);
-  at.position.set(FRONT_DOOR.x, (HOUSE.floor - 15) / 2, HOUSE.z1 + 60);
-  at.castShadow = at.receiveShadow = true;
+    cMat = (w, d) =>
+      o.concrete
+        ? addConcreteFinish(
+            new THREE.MeshStandardMaterial({
+              ...surfaceMaps(o.concrete, { w, h: d }),
+              color: 15262940,
+            }),
+            { broom: "x", key: "stoop" },
+          )
+        : st,
+    at = slabBox(FRONT_DOOR.x - 90, FRONT_DOOR.x + 90, HOUSE.z1, HOUSE.z1 + 120, HOUSE.floor - 15, cMat(180, 120), 1.1);
+  at.castShadow = true;
   t.add(at);
-  let Tt = new THREE.Mesh(new THREE.BoxGeometry(180, (HOUSE.floor - 15) / 2, 35), st);
-  Tt.position.set(FRONT_DOOR.x, (HOUSE.floor - 15) / 4, HOUSE.z1 + 137);
-  Tt.receiveShadow = true;
+  let Tt = slabBox(FRONT_DOOR.x - 90, FRONT_DOOR.x + 90, HOUSE.z1 + 119.5, HOUSE.z1 + 154.5, (HOUSE.floor - 15) / 2, cMat(180, 35), 1.1);
   t.add(Tt);
+  /* The back stoop: two poured steps with eased edges, each mapped at true scale. */
   for (let [W, Y, J] of [
-    [HOUSE.floor - 4.5, 34, 19],
-    [(HOUSE.floor - 4) * 0.5, 34, 53],
+    [HOUSE.floor - 4.5, 36, 18],
+    [(HOUSE.floor - 4) * 0.5 + 2, 34, 53],
   ]) {
-    let dt = new THREE.Mesh(new THREE.BoxGeometry(128, W - PATIO.top, Y), st);
-    dt.position.set(BACK_DOOR.x, PATIO.top + (W - PATIO.top) / 2, HOUSE.z0 - J);
-    dt.castShadow = dt.receiveShadow = true;
+    let sm = o.concrete
+        ? addGrime(
+            addConcreteFinish(
+              new THREE.MeshStandardMaterial({
+                ...surfaceMaps(o.concrete, { w: 128, h: Y }),
+                color: 15262940,
+              }),
+              { broom: "x", key: "step" },
+            ),
+            { splash: [0, 10], dust: [0.3, 0.26, 0.21], amount: 0.12, streaks: 0, damp: 0.12 },
+          )
+        : st,
+      dt = slabBox(BACK_DOOR.x - 64, BACK_DOOR.x + 64, HOUSE.z0 - J - Y / 2, HOUSE.z0 - J + Y / 2, W, sm, 1.1);
+    dt.castShadow = true;
     t.add(dt);
+  }
+  {
+    /* A coir doormat on the top step: bristly fiber with a darker woven border. */
+    let mat = addCuticle(
+        new THREE.MeshStandardMaterial({ color: 7623224, roughness: 1 }),
+        { scale: 9, bump: 0.05, tone: 0.55, key: "coir" },
+      ),
+      bd = new THREE.MeshStandardMaterial({ color: 3484191, roughness: 1 }),
+      m1 = new THREE.Mesh(softBox(74, 1.3, 26, 0.5), bd),
+      m2 = new THREE.Mesh(softBox(68, 1.4, 21, 0.4), mat);
+    m1.position.set(BACK_DOOR.x, HOUSE.floor - 4.5 + 0.6, HOUSE.z0 - 17);
+    m2.position.set(BACK_DOOR.x, HOUSE.floor - 4.5 + 0.7, HOUSE.z0 - 17);
+    m1.receiveShadow = m2.receiveShadow = true;
+    t.add(m1, m2);
   }
   let Ct = -220,
     ht = new THREE.Group(),
@@ -5643,31 +6125,193 @@ function buildMyrtle(s, t, e, n, o) {
   b.castShadow = S.castShadow = true;
   s.add(b, S);
 }
-function buildRocker(s, t, e, n, o, r) {
-  let a = new THREE.Group(),
-    i = (h, l, c, u, d, p, f = 0) => {
-      let m = new THREE.Mesh(new THREE.BoxGeometry(h, l, c), r);
-      m.position.set(u, d, p);
-      m.rotation.x = f;
-      m.castShadow = true;
-      a.add(m);
-    };
-  for (let h of [-24, 24]) {
-    let l = [];
-    for (let u = 0; u <= 12; u++) {
-      let d = u / 12 - 0.5;
-      l.push(new THREE.Vector3(h, 3 + d * d * 34, d * 86));
-    }
-    let c = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l), 12, 2.2, 5), r);
-    c.castShadow = true;
-    a.add(c);
-    for (let u of [-18, 18]) i(4, 40, 4, h, 22, u);
-    i(5, 3, 46, h, 66, 2);
-    i(4, 24, 4, h, 54, 20);
+/* Wood parts for the porch furniture. softBox: a board with every edge rounded over (the
+   way a sanded, painted or stained part catches light). grainify: records each part's own
+   long axis before it is moved into place, so the grain shader runs along every board,
+   rail and spindle instead of across them. */
+function softBox(w, h, d, r = 0.6, seg = 2) {
+  r = Math.min(r, w / 2.4, h / 2.4, d / 2.4);
+  let x = w / 2 - r,
+    y = h / 2 - r,
+    c = Math.min(r * 0.9, x * 0.9, y * 0.9),
+    sh = new THREE.Shape();
+  sh.moveTo(-x + c, -y);
+  sh.lineTo(x - c, -y);
+  sh.absarc(x - c, -y + c, c, -Math.PI / 2, 0);
+  sh.lineTo(x, y - c);
+  sh.absarc(x - c, y - c, c, 0, Math.PI / 2);
+  sh.lineTo(-x + c, y);
+  sh.absarc(-x + c, y - c, c, Math.PI / 2, Math.PI);
+  sh.lineTo(-x, -y + c);
+  sh.absarc(-x + c, -y + c, c, Math.PI, Math.PI * 1.5);
+  let g = new THREE.ExtrudeGeometry(sh, {
+    depth: Math.max(0.01, d - 2 * r),
+    bevelEnabled: true,
+    bevelThickness: r,
+    bevelSize: r,
+    bevelSegments: seg,
+    curveSegments: seg + 1,
+  });
+  g.translate(0, 0, -Math.max(0.01, d - 2 * r) / 2);
+  return g;
+}
+function grainify(g, seed = 0) {
+  g = g.index ? g.toNonIndexed() : g;
+  g.computeBoundingBox();
+  let b = g.boundingBox,
+    sz = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z],
+    ax = sz.indexOf(Math.max(...sz)),
+    P = g.attributes.position,
+    A = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) {
+    let v = [P.getX(i), P.getY(i), P.getZ(i)];
+    A[i * 3] = v[ax] + seed * 37.1;
+    A[i * 3 + 1] = v[(ax + 1) % 3] + seed * 11.3;
+    A[i * 3 + 2] = v[(ax + 2) % 3] + seed * 5.7;
   }
-  i(52, 4, 44, 0, 42, 0);
-  for (let h = 0; h < 5; h++) i(6, 64, 2.4, -20 + h * 10, 78, -24, -0.2);
-  i(54, 6, 4, 0, 110, -30, -0.2);
+  g.setAttribute("aGrain", new THREE.BufferAttribute(A, 3));
+  g.deleteAttribute("uv");
+  return g;
+}
+function addWoodGrain(s, { tone = 0.32, key = "" } = {}) {
+  let o = s.onBeforeCompile;
+  s.onBeforeCompile = (h, l) => {
+    o?.call(s, h, l);
+    h.vertexShader = h.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec3 aGrain;\nvarying vec3 vGrain;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGrain = aGrain;");
+    h.fragmentShader = h.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying vec3 vGrain;
+float wgH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float wgN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(wgH(i), wgH(i + vec3(1, 0, 0)), f.x), mix(wgH(i + vec3(0, 1, 0)), wgH(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(wgH(i + vec3(0, 0, 1)), wgH(i + vec3(1, 0, 1)), f.x), mix(wgH(i + vec3(0, 1, 1)), wgH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+float wgG = 0.5;`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+{ vec3 q = vGrain;
+  float warp = wgN(q * vec3(0.04, 0.5, 0.5)) * 3.;
+  float ring = fract((q.y + q.z * 0.6) * 0.9 + warp);
+  float fib = wgN(q * vec3(0.08, 6., 6.));
+  wgG = smoothstep(0.0, 0.35, ring) * smoothstep(1.0, 0.55, ring);
+  diffuseColor.rgb *= 1. - ${tone.toFixed(2)} * (0.55 * (1. - wgG) + 0.45 * fib);
+}`,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+roughnessFactor = clamp(roughnessFactor + (1. - wgG) * 0.12, 0.05, 1.);`,
+      );
+  };
+  let a = s.customProgramCacheKey?.() || "";
+  s.customProgramCacheKey = () => `${a}|wg${tone}${key}`;
+  return s;
+}
+/* A porch rocker: curved runners, turned front legs, raked back posts, a slatted seat that
+   drops toward the back, five curved back slats under an arched crest rail, wide flat arms
+   and turned stretchers. One merged mesh per chair. Front is +z. */
+function rockerGeometry() {
+  let parts = [],
+    seed = 0,
+    up = new THREE.Vector3(0, 1, 0),
+    put = (g, a, b) => {
+      let d = new THREE.Vector3().subVectors(b, a),
+        L = d.length();
+      g = grainify(g, ++seed);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize()));
+      g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+      parts.push(g);
+    },
+    V = (x, y, z) => new THREE.Vector3(x, y, z),
+    beam = (a, b, w, d, r = 0.6) => put(softBox(w, a.distanceTo(b), d, r, 1), a, b),
+    rod = (a, b, r) => put(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 10, 1), a, b),
+    turned = (a, b, r) => {
+      let L = a.distanceTo(b),
+        pr = [
+          [0, 1.05], [0.05, 1.2], [0.09, 1.0], [0.28, 0.92], [0.31, 1.25], [0.335, 0.95], [0.5, 1.08],
+          [0.7, 0.95], [0.84, 0.9], [0.87, 1.22], [0.9, 0.95], [0.985, 0.95], [1, 0.6],
+        ].map(([t, k]) => new THREE.Vector2(r * k, (t - 0.5) * L)),
+        g = new THREE.LatheGeometry(pr, 12);
+      put(g, a, b);
+    },
+    rake = (y) => -17 - ((y - 44) * 13) / 66,
+    bend = (x) => -2.2 * (1 - (x / 23) ** 2),
+    yb = (z) => 0.0075 * z * z;
+  for (let x of [-23, 23]) {
+    let sh = new THREE.Shape(),
+      z0 = -46,
+      z1 = 42;
+    sh.moveTo(z0, yb(z0) + 1.5);
+    for (let k = 0; k <= 24; k++) {
+      let z = z0 + ((z1 - z0) * k) / 24;
+      sh.lineTo(z, yb(z));
+    }
+    for (let k = 24; k >= 0; k--) {
+      let z = z0 + ((z1 - z0) * k) / 24,
+        t = 1 - Math.abs(z) / 46;
+      sh.lineTo(z, yb(z) + 3.4 + 1.8 * t);
+    }
+    let g = new THREE.ExtrudeGeometry(sh, { depth: 2.6, bevelEnabled: true, bevelThickness: 0.4, bevelSize: 0.4, bevelSegments: 2, curveSegments: 2 });
+    g.translate(0, 0, -1.3);
+    g = grainify(g, ++seed);
+    g.rotateY(-Math.PI / 2);
+    g.translate(x, 0, 0);
+    parts.push(g);
+  }
+  for (let x of [-21, 21]) {
+    turned(V(x, 6.2, 17), V(x, 63, 17), 1.75);
+    beam(V(x, 6.2, -17), V(x, 44, -17), 3.6, 3.6, 0.7);
+    beam(V(x, 43.5, -17), V(x * 1.04, 111, -30), 3.4, 3.4, 0.8);
+    beam(V(x, 42, -18.5), V(x, 42, 18.5), 2.4, 6, 0.6);
+    rod(V(x, 21, 17), V(x, 21, -17), 1.05);
+    beam(V(x * 1.08, 64.5, rake(64) - 1), V(x * 1.2, 64.5, 25), 7.5, 2.2, 0.9);
+  }
+  beam(V(-21, 42, 18), V(21, 42, 18), 6, 2.4, 0.6);
+  beam(V(-21, 42, -17), V(21, 42, -17), 6, 2.4, 0.6);
+  rod(V(-21, 24, 17), V(21, 24, 17), 1.05);
+  rod(V(-21, 24, -17), V(21, 24, -17), 1.05);
+  for (let k = 0; k < 7; k++) {
+    let z = 16.5 - k * 5.3,
+      y = 46.2 - (16.5 - z) * 0.06;
+    beam(V(-22.8, y, z), V(22.8, y, z), 1.8, 4.6, k === 0 ? 0.85 : 0.55);
+  }
+  beam(V(-21, 55, rake(55) - 0.3), V(21, 55, rake(55) - 0.3), 5, 2, 0.6);
+  for (let x of [-14, -7, 0, 7, 14]) beam(V(x, 56, rake(56) + bend(x)), V(x, 101, rake(101) + bend(x)), 4.4, 1.4, 0.5);
+  {
+    let sh = new THREE.Shape();
+    sh.moveTo(-23, 0);
+    for (let k = 0; k <= 16; k++) {
+      let x = -23 + (46 * k) / 16;
+      sh.lineTo(x, 7.5 + 3.2 * (1 - (x / 23) ** 2));
+    }
+    sh.lineTo(23, 0);
+    sh.closePath();
+    let g = new THREE.ExtrudeGeometry(sh, { depth: 1.6, bevelEnabled: true, bevelThickness: 0.5, bevelSize: 0.5, bevelSegments: 2, curveSegments: 2 });
+    g.translate(0, 0, -0.8);
+    g = grainify(g, ++seed);
+    let P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) P.setZ(i, P.getZ(i) + bend(P.getX(i)));
+    g.rotateX(-Math.atan2(13, 66));
+    g.translate(0, 100, rake(100));
+    parts.push(g);
+  }
+  let m = mergeGeometries(parts.map((g) => {
+    for (let k of Object.keys(g.attributes)) if (!["position", "normal", "aGrain"].includes(k)) g.deleteAttribute(k);
+    return g.index ? g.toNonIndexed() : g;
+  }));
+  m.computeVertexNormals();
+  return m;
+}
+var rockerGeo = null;
+function buildRocker(s, t, e, n, o, r) {
+  rockerGeo ||= rockerGeometry();
+  let a = new THREE.Mesh(rockerGeo, r);
+  a.castShadow = a.receiveShadow = true;
   a.position.set(t, o, e);
   a.rotation.y = n;
   s.add(a);
@@ -5719,10 +6363,15 @@ function buildMailbox(s, t, e) {
 function buildProps(s, t) {
   let e = seededRandom(88);
   for (let [o, r, a] of PROPS.myrtles) buildMyrtle(s, o, r, a, e);
-  let n = new THREE.MeshStandardMaterial({
-    color: 7031342,
-    roughness: 0.7,
-  });
+  let n = addWoodGrain(
+    new THREE.MeshPhysicalMaterial({
+      color: 6834735,
+      roughness: 0.42,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.4,
+    }),
+    { tone: 0.5, key: "rocker" },
+  );
   for (let [o, r, a] of PROPS.rockers) buildRocker(s, o, r, Math.PI + a, t, n);
   buildMailbox(s, ...PROPS.mailbox);
 }
@@ -6235,13 +6884,86 @@ function orientTo(s, t, e, n) {
   s.matrixWorldNeedsUpdate = true;
   return s;
 }
-function slabBox(s, t, e, n, o, r) {
-  let a = new THREE.Mesh(new THREE.BoxGeometry(t - s, o + 2, n - e), r);
-  a.position.set((s + t) / 2, (o - 2) / 2, (e + n) / 2);
+/* A poured slab from x s..t, z e..n with its top at o: the edges are eased (a finished
+   concrete edge catches a line of light instead of a knife-sharp box corner), and every face
+   is mapped at the same scale as the top, so the sides read as the same concrete instead of
+   the texture stretched into streaks. The material's repeat covers the top once (w by d). */
+function slabBox(s, t, e, n, o, r, bev = 0.9) {
+  let w = t - s,
+    d = n - e,
+    b = Math.min(bev, w / 4, d / 4, (o + 2) / 3),
+    sh = new THREE.Shape();
+  sh.moveTo(s + b, e + b);
+  sh.lineTo(t - b, e + b);
+  sh.lineTo(t - b, n - b);
+  sh.lineTo(s + b, n - b);
+  sh.closePath();
+  let g = new THREE.ExtrudeGeometry(sh, {
+    depth: o + 2 - 2 * b,
+    bevelEnabled: b > 0.01,
+    bevelThickness: b,
+    bevelSize: b,
+    bevelSegments: 2,
+    curveSegments: 1,
+  });
+  g.rotateX(Math.PI / 2);
+  g.translate(0, o - b, 0);
+  g.computeVertexNormals();
+  let P = g.attributes.position,
+    N = g.attributes.normal,
+    U = new Float32Array(P.count * 2);
+  for (let i = 0; i < P.count; i++) {
+    let x = P.getX(i),
+      y = P.getY(i),
+      z = P.getZ(i),
+      ax = Math.abs(N.getX(i)),
+      ay = Math.abs(N.getY(i)),
+      az = Math.abs(N.getZ(i));
+    if (ay >= ax && ay >= az) (U[i * 2] = (x - s) / w), (U[i * 2 + 1] = (z - e) / d);
+    else if (ax >= az) (U[i * 2] = (z - e) / w), (U[i * 2 + 1] = (o - y) / d);
+    else (U[i * 2] = (x - s) / w), (U[i * 2 + 1] = (o - y) / d);
+  }
+  g.setAttribute("uv", new THREE.BufferAttribute(U, 2));
+  g.setAttribute("uv1", new THREE.BufferAttribute(U, 2));
+  let a = new THREE.Mesh(g, r);
   a.receiveShadow = true;
   return a;
 }
 var ANTHILL_POS = [ANT_TRAIL[0][0] - 2.5, 0, ANT_TRAIL[0][2] - 7];
+/* The mound's shape, in centimetres: radius, height, how far its crumb skirt spreads, and
+   the entrance on top (hole radius, the rim heaped round it). */
+var ANTHILL = { R: 10.5, H: 4.6, spread: 1.38, hole: 1.45, rim: 2.5, top: 0 };
+function anthillRadius(a) {
+  return ANTHILL.R * (1 + 0.1 * Math.sin(3 * a + 1.3) + 0.06 * Math.sin(5 * a + 0.4) + 0.035 * Math.sin(9 * a + 2.1));
+}
+/* Height of the mound at a point on the ground, or null off it (unless `edge`, which returns
+   the ground there instead). Used for the mesh, its pellets and the ants' feet. */
+function anthillHeight(x, z, edge = false) {
+  let dx = x - ANTHILL_POS[0],
+    dz = z - ANTHILL_POS[2],
+    r = Math.hypot(dx, dz),
+    R = anthillRadius(Math.atan2(dz, dx)),
+    rn = r / R;
+  if (rn > ANTHILL.spread) return edge ? 0.02 : null;
+  let dome = ANTHILL.H * Math.pow(Math.max(0, 1 - rn * rn), 1.2),
+    skirt = 0.7 * smoothstep(ANTHILL.spread, 0.9, rn),
+    fade = smoothstep(ANTHILL.spread, 1.05, rn),
+    w = fade * Math.min(1, dome / 1.6 + 0.35),
+    y =
+      dome +
+      skirt +
+      (fbm3(x * 0.26, 3.1, z * 0.26, 3, 5) - 0.5) * 1.7 * w +
+      (fbm3(x * 1.05, 7.7, z * 1.05, 2, 9) - 0.5) * 0.75 * w +
+      (fbm3(x * 3.2, 1.3, z * 3.2, 1, 13) - 0.5) * 0.22 * fade;
+  y += 1.15 * Math.exp(-(((r - ANTHILL.rim) / 0.8) ** 2)) * (0.75 + 0.5 * fbm3(x * 0.8, 5.5, z * 0.8, 2, 17));
+  /* The entrance: a rounded lip, then walls that fall almost straight down. */
+  let lip = smoothstep(ANTHILL.hole * 1.45, ANTHILL.hole * 1.02, r),
+    drop = smoothstep(ANTHILL.hole * 1.04, ANTHILL.hole * 0.72, r);
+  y -= 0.35 * lip;
+  y = y + (0.45 - y) * Math.pow(drop, 0.8);
+  return y - 0.04;
+}
+ANTHILL.top = anthillHeight(ANTHILL_POS[0] + ANTHILL.rim, ANTHILL_POS[2]);
 /* The mound mesh, kept so the ant path can be laid over its surface. */
 var anthillMound = null;
 function nearAntTrail(s, t, hw = 1.8) {
@@ -6544,7 +7266,7 @@ function buildGrounds(s) {
     m = SPIDER_SITE.slab,
     b = (D, F) =>
       p
-        ? addFineDetail(
+        ? addConcreteFinish(addFineDetail(
             addDetailNormal(
               new THREE.MeshStandardMaterial({
                 ...surfaceMaps(
@@ -6569,7 +7291,7 @@ function buildGrounds(s) {
             {
               mean: [0.1469, 0.1271, 0.0992],
             },
-          )
+          ), { broom: D > F ? "z" : "x" })
         : new THREE.MeshStandardMaterial({
             ...repeatTextures(d, D / 36, F / 36),
             roughness: 0.94,
@@ -7558,32 +8280,50 @@ function buildGrounds(s) {
   {
     let D = seededRandom(61),
       F = [];
-    /* A fire ant mound: a low dome of loose, granular soil pushed up out of the turf, darker and
-       damp where it was dug last, with crumbs spilled round the foot of it and the entrance on top. */
-    let mR = 10.5,
-      mH = 6.2;
-    for (let _t = 0; _t <= 22; _t++) {
-      let Ft = _t / 22,
-        $e = mR * (1 - Ft) + 1.1 * Ft;
-      F.push(new THREE.Vector2($e, mH * Math.pow(Math.sin((Ft * Math.PI) / 2), 1.25) * (1 - 0.2 * Ft * Ft)));
-    }
-    let B = new THREE.LatheGeometry(F, 64),
-      I = B.attributes.position,
-      mc = new Float32Array(I.count * 3);
-    for (let _t = 0; _t < I.count; _t++) {
-      let Ft = I.getX(_t),
-        $e = I.getY(_t),
-        jo = I.getZ(_t),
-        ke = fbm3(Ft * 0.5, $e * 0.5, jo * 0.5, 3, 7) * 0.9 + fbm3(Ft * 1.7, $e * 1.7, jo * 1.7, 2, 11) * 0.35,
-        Co = Math.min(1, $e / 1.2 + 0.25),
-        ve = 1 + ke * 0.1 * Co,
-        sh = 0.8 + ke * 0.3 + ($e / mH) * 0.12;
-      I.setXYZ(_t, Ft * ve, $e + ke * 0.5 * Co, jo * ve);
-      mc[_t * 3] = 0.3 * sh;
-      mc[_t * 3 + 1] = 0.2 * sh;
-      mc[_t * 3 + 2] = 0.11 * sh;
-    }
-    B.setAttribute("color", new THREE.BufferAttribute(mc, 3));
+    /* A fire ant mound: a lumpy dome of loose soil pellets pushed up out of the turf, the
+       fresh, damp spoil heaped round the entrance on top, and the entrance itself a real hole:
+       a crumbly rim, then a throat that drops away into the dark. The shape is the same
+       function the ants walk on (anthillHeight), so they climb out of the hole and down the
+       mound on its surface instead of through it. */
+    let rings = s.low ? 34 : 52,
+      segs = s.low ? 72 : 120,
+      pos = [],
+      col = [],
+      idx = [],
+      soil = new THREE.Color();
+    for (let ri = 0; ri <= rings; ri++)
+      for (let si = 0; si < segs; si++) {
+        let a = (si / segs) * Math.PI * 2,
+          r = Math.pow(ri / rings, 1.7) * ANTHILL.spread * anthillRadius(a),
+          x = ANTHILL_POS[0] + Math.cos(a) * r,
+          z = ANTHILL_POS[2] + Math.sin(a) * r,
+          y = anthillHeight(x, z, true);
+        pos.push(x, y, z);
+        let rn = r / anthillRadius(a),
+          grain = fbm3(x * 0.9, y * 0.9, z * 0.9, 2, 23),
+          fresh = smoothstep(4.6, 1.6, r) * 0.75 + 0.35 * (fbm3(x * 0.35, 1.7, z * 0.35, 2, 41) > 0.56 ? 1 : 0) * smoothstep(1, 0.5, rn),
+          foot = smoothstep(0.75, 1.3, rn);
+        soil.setRGB(0.4, 0.27, 0.17).lerp(new THREE.Color(0.2, 0.125, 0.075), Math.min(1, fresh));
+        soil.lerp(new THREE.Color(0.26, 0.19, 0.12), foot * 0.6);
+        soil.multiplyScalar(0.82 + grain * 0.36);
+        let inside = smoothstep(ANTHILL.hole * 1.12, ANTHILL.hole * 0.8, r),
+          deep = smoothstep(ANTHILL.top - 1.5, 1.5, y);
+        soil.multiplyScalar((1 - 0.7 * inside) * (1 - 0.92 * inside * deep));
+        soil.convertSRGBToLinear();
+        col.push(soil.r, soil.g, soil.b);
+      }
+    for (let ri = 0; ri < rings; ri++)
+      for (let si = 0; si < segs; si++) {
+        let a = ri * segs + si,
+          b = ri * segs + ((si + 1) % segs),
+          c = a + segs,
+          d = b + segs;
+        idx.push(a, b, c, b, d, c);
+      }
+    let B = new THREE.BufferGeometry();
+    B.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    B.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    B.setIndex(idx);
     B.computeVertexNormals();
     let ot = addCuticle(
         new THREE.MeshStandardMaterial({
@@ -7591,65 +8331,62 @@ function buildGrounds(s) {
           roughness: 1,
         }),
         {
-          scale: 2.6,
-          bump: 0.16,
-          tone: 0.55,
-          key: "mound",
+          scale: 3.4,
+          bump: 0.13,
+          tone: 0.6,
+          key: "mound2",
         },
       ),
       pt = new THREE.Mesh(B, ot);
-    pt.position.set(ANTHILL_POS[0], -0.3, ANTHILL_POS[2]);
     pt.receiveShadow = pt.castShadow = true;
     e.add(pt);
     anthillMound = pt;
-    let bt = new THREE.Mesh(
-      new THREE.CircleGeometry(1.05, 20),
-      new THREE.MeshBasicMaterial({
-        color: 525314,
-      }),
-    );
-    bt.rotation.x = -Math.PI / 2;
-    bt.position.set(ANTHILL_POS[0], 1.9, ANTHILL_POS[2]);
-    bt.scale.setScalar(0.6);
-    e.add(bt);
     {
-      let thr = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.06, 0.55, 2.9, 20, 1, true),
-        new THREE.MeshStandardMaterial({ color: 2363920, roughness: 1, side: THREE.BackSide }),
-      );
-      thr.position.set(ANTHILL_POS[0], 1.9 + 1.45, ANTHILL_POS[2]);
-      e.add(thr);
-    }
-    {
+      /* Soil pellets: thick round the hole where the ants are dumping fresh spoil, scattered
+         over the rest of the dome, and a few spilled into the turf by the trail. */
+      let D = seededRandom(61),
+        n = s.low ? 420 : s.mobile ? 700 : 1100,
+        pg = new THREE.IcosahedronGeometry(1, s.low || s.mobile ? 0 : 1),
+        pp = pg.attributes.position;
+      for (let k = 0; k < pp.count; k++) {
+        let v = new THREE.Vector3().fromBufferAttribute(pp, k);
+        v.multiplyScalar(1 + (fbm3(v.x * 2, v.y * 2, v.z * 2, 2, 5) - 0.5) * 0.5);
+        pp.setXYZ(k, v.x, v.y, v.z);
+      }
+      pg.computeVertexNormals();
       let cr = new THREE.InstancedMesh(
-          new THREE.IcosahedronGeometry(1, 0),
+          pg,
           new THREE.MeshStandardMaterial({
-            color: 6441776,
+            color: 16777215,
             roughness: 1,
-            flatShading: true,
           }),
-          260,
+          n,
         ),
         cm = new THREE.Matrix4(),
         cq = new THREE.Quaternion(),
-        ce2 = new THREE.Euler();
-      for (let _t = 0; _t < 260; _t++) {
-        let Ft = D() * Math.PI * 2,
-          $e = mR * (0.25 + Math.pow(D(), 0.6) * 1.05),
-          jo = Math.max(0, 1 - $e / mR),
-          ke = 0.1 + D() * D() * 0.26;
+        ce2 = new THREE.Euler(),
+        cc = new THREE.Color();
+      for (let k = 0; k < n; k++) {
+        let a = D() * Math.PI * 2,
+          band = D(),
+          r =
+            band < 0.45
+              ? ANTHILL.hole * 1.05 + Math.pow(D(), 1.6) * 3.4
+              : band < 0.9
+                ? D() * anthillRadius(a) * 1.05
+                : anthillRadius(a) * (1 + D() * 0.45),
+          x = ANTHILL_POS[0] + Math.cos(a) * r,
+          z = ANTHILL_POS[2] + Math.sin(a) * r,
+          y = anthillHeight(x, z, true) ?? 0.1,
+          sz = (band < 0.45 ? 0.08 : 0.06) + D() * D() * (band < 0.45 ? 0.2 : 0.14),
+          fresh = band < 0.45 ? 1 : D() < 0.3 ? 0.6 : 0;
         ce2.set(D() * 6, D() * 6, D() * 6);
-        cm.compose(
-          new THREE.Vector3(
-            ANTHILL_POS[0] + Math.cos(Ft) * $e,
-            -0.3 + mH * Math.pow(Math.sin((jo * Math.PI) / 2), 1.25) * (1 - 0.2 * jo * jo) + ke * 0.5,
-            ANTHILL_POS[2] + Math.sin(Ft) * $e,
-          ),
-          cq.setFromEuler(ce2),
-          new THREE.Vector3(ke, ke * 0.7, ke),
-        );
-        cr.setMatrixAt(_t, cm);
+        cm.compose(new THREE.Vector3(x, Math.max(0.1, y) + sz * 0.3, z), cq.setFromEuler(ce2), new THREE.Vector3(sz, sz * (0.65 + D() * 0.3), sz));
+        cr.setMatrixAt(k, cm);
+        cc.setRGB(0.4, 0.27, 0.17).lerp(new THREE.Color(0.19, 0.12, 0.07), fresh).multiplyScalar(0.75 + D() * 0.45);
+        cr.setColorAt(k, cc.convertSRGBToLinear());
       }
+      cr.castShadow = !s.low;
       cr.receiveShadow = true;
       e.add(cr);
     }
@@ -10820,7 +11557,7 @@ function antGeometry(s = 1) {
   return mergeGeometries(l, false);
 }
 var AntColony = class {
-  constructor({ count: t = 60, trail: e, seed: n = 3, shadows: o = true, scale: r = 1, scouts: a = 6, scoutArea: i = null, detail: h = 1 } = {}) {
+  constructor({ count: t = 60, trail: e, seed: n = 3, shadows: o = true, scale: r = 1, scouts: a = 6, scoutArea: i = null, detail: h = 1, nest: ns = null } = {}) {
     this.rnd = seededRandom(n);
     this.trail = e;
     this.scale = r;
@@ -10857,6 +11594,10 @@ var AntColony = class {
     this.ants = [];
     let u = e.curve.getLength();
     this.trailLen = u;
+    /* Nest ants stay near the entrance: they come up out of the hole, wander a short way down
+       the mound and the start of the trail, then turn back and go in again. */
+    let nr = ns ? Math.min(1, ns.length / u) : 0,
+      nc = ns ? ns.count : 0;
     for (let d = 0; d < t; d++) {
       let p = d < a && i;
       if (
@@ -10875,6 +11616,7 @@ var AntColony = class {
           fwd: new THREE.Vector3(0, 0, 1),
           up: new THREE.Vector3(0, 1, 0),
         }),
+        !p && d < a + nc && nr > 0 && ((this.ants[d].range = nr * (0.45 + this.rnd() * 0.55)), (this.ants[d].s = this.rnd() * this.ants[d].range)),
         p)
       ) {
         let f = this.ants[d];
@@ -10921,6 +11663,10 @@ var AntColony = class {
         c.up.set(0, 1, 0);
       } else {
         c.s += (c.dir * u * t) / this.trailLen;
+        if (c.range) {
+          if (c.s > c.range) (c.s = c.range), (c.dir = -1), (c.pause = 0.2 + this.rnd() * 0.6);
+          if (c.s < 0) (c.s = 0), (c.dir = 1), (c.pause = 0.5 + this.rnd() * 1.5);
+        }
         if (c.s > 1) c.s -= 1;
         if (c.s < 0) c.s += 1;
         r.getPointAt(c.s, this._p);
@@ -10929,6 +11675,7 @@ var AntColony = class {
         this._side.crossVectors(this._t, this._n).normalize();
         let m = c.lane + noise1d(e * 0.5 + c.seed, 11) * 0.35 * i + (c.dir < 0 ? 0.25 * i : -0.25 * i);
         c.pos.copy(this._p).addScaledVector(this._side, m);
+        if (this.trail.surface) this.trail.surface(c.pos, this._n);
         c.fwd.copy(this._t).addScaledVector(this._n, -this._t.dot(this._n)).normalize();
         c.fwd.addScaledVector(this._side, noise1d(e * 1.5 + c.seed, 13) * 0.25).normalize();
         c.up.copy(this._n);
@@ -11279,28 +12026,20 @@ var World = class {
         [166, 4, -424],
         [171, 4, -408],
       ],
-      /* The ants come up out of the entrance on top of the mound and walk down its side, so
-         the start of their path is laid over the mound's real surface (found by casting a ray
-         straight down onto it), then joins the trail through the grass. */
-      onMound = (w, k, A = 0.3) => {
-        let _ = 0;
-        if (anthillMound) {
-          anthillMound.updateWorldMatrix(true, false);
-          let q = new THREE.Raycaster(new THREE.Vector3(w, 60, k), new THREE.Vector3(0, -1, 0)).intersectObject(anthillMound)[0];
-          if (q) _ = q.point.y;
-        }
-        return [w, Math.max(0.15, _ + A), k];
-      },
+      /* The ants come up out of the entrance on top of the mound and walk down its side: the
+         start of their path follows the mound's own surface (anthillHeight), from down in the
+         throat, over the rim and down to the trail through the grass. */
       moundPath = (() => {
         let [w, , k] = ANTHILL_POS,
           [A, , _] = ANT_TRAIL[0],
           [q, , L] = ANT_TRAIL[1],
           G = Math.hypot(A - w, _ - k),
-          O = [[w, 2.4, k]];
-        for (let U of [1.4, 3, 4.8, 6.2]) O.push(onMound(w + ((A - w) * U) / G, k + ((_ - k) * U) / G));
-        O.push(onMound(A, _));
+          on = (x, z) => [x, Math.max(0.15, anthillHeight(x, z, true)), z],
+          O = [];
+        for (let U of [0.2, 0.75, 1.15, 1.6, 2.2, 3, 4.2, 5.6, 7.2, 9, 11, 13]) O.push(on(w + ((A - w) * U) / G, k + ((_ - k) * U) / G));
+        if (G > 15.5) O.push(on(A, _));
         let N = Math.hypot(q - A, L - _);
-        for (let U of [3, 5.5]) O.push(onMound(A + ((q - A) * U) / N, _ + ((L - _) * U) / N));
+        for (let U of [3, 5.5]) O.push(on(A + ((q - A) * U) / N, _ + ((L - _) * U) / N));
         return O;
       })(),
       M = [
@@ -11333,10 +12072,29 @@ var World = class {
       trail: {
         curve: g,
         normalAt: T,
+        /* On the mound, stand each ant on the soil itself (after its sideways lane offset)
+           and tilt it to the slope, so it climbs the throat and the dome instead of cutting
+           through them. */
+        surface: (w, k) => {
+          let A = anthillHeight(w.x, w.z);
+          if (A === null) return false;
+          let _ = 0.12,
+            q = anthillHeight(w.x + _, w.z, true),
+            L = anthillHeight(w.x - _, w.z, true),
+            z = anthillHeight(w.x, w.z + _, true),
+            G = anthillHeight(w.x, w.z - _, true);
+          w.y = Math.max(0.1, A);
+          k.set(-(q - L) / (2 * _), 1, -(z - G) / (2 * _)).normalize();
+          return true;
+        },
       },
       shadows: e.shadows && !e.low,
       detail: e.low ? 0.6 : e.mobile ? 0.5 : 1,
       scouts: 10,
+      nest: {
+        length: 26,
+        count: e.low ? 14 : 30,
+      },
       scoutArea: {
         x: 120,
         z: -520,
