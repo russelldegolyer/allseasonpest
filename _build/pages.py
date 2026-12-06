@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261207b"
+CSS_V = "20261207c"
 JS_V = "30"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -104,6 +104,7 @@ def header(path):
         <div class="nav-more">
           <p class="label">Services</p>
           <ul class="chips">{"".join(f'<li><a class="chip" href="{h}">{n}</a></li>' for h, n in [("/services#general-pest", "General pest"), ("/spider-control", "Spiders"), ("/ant-control", "Ants"), ("/rodent-control", "Rodents"), ("/wasp-control", "Wasps"), ("/tick-and-flea-control", "Ticks &amp; fleas"), ("/german-roach-control", "German roaches")])}</ul>
+          <a class="btn login-btn" href="{LOGIN}">Log in {I['next']}</a>
         </div>
       </nav>
       <p class="locs"><span class="vh">Serving Jonesboro, Lake City, Brookland, Paragould and Bono</span>
@@ -139,7 +140,7 @@ def closing():
 def footer():
     items = [(SVC_URL[s["id"]], s["short"]) for s in SERVICES] + [("/spider-control", "Spiders"), ("/ant-control", "Ants")]
     svc = "\n".join(f'            <li><a href="{h}">{n}</a></li>' for h, n in items)
-    co = "\n".join(f'            <li><a href="{h}">{n}</a></li>' for h, n in [("/about", "About"), ("/demo", "3D demo"), ("/contact", "Contact")])
+    co = "\n".join(f'            <li><a href="{h}">{n}</a></li>' for h, n in [("/about", "About"), ("/demo", "3D demo"), ("/contact", "Contact"), (LOGIN, "Log in")])
     areas = "\n".join(f'            <li><a href="{h}">{n}</a></li>' for h, n in [("/", "Jonesboro"), ("/lake-city", "Lake City"), ("/brookland", "Brookland"), ("/paragould", "Paragould"), ("/bono", "Bono")])
     return f"""  <footer class="site-footer">
     <div class="wrap">

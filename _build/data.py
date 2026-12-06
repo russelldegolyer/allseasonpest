@@ -8,6 +8,7 @@ SITE = "https://www.allseasonpestllc.com"
 PHONE_DISPLAY = "870-919-7114"
 PHONE_E164 = "+18709197114"
 EMAIL = "gmail@allseasonpestllc.com"
+LOGIN = "https://app.allseasonpestllc.com/"  # bugRoots: one login for the team CRM and the customer portal
 GOOGLE = "https://share.google/6zaQ4N0pLayfZ2dnY"
 
 
