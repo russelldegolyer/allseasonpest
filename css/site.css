@@ -4178,3 +4178,8 @@ body:has(.privacy-page) { padding-bottom: 0; }
 @media (max-width: 759px) and (max-height: 760px) { .privacy-page .back-link { margin-top: 6px; } .privacy-page { padding-bottom: 10px; } }
 @media (max-width: 759px) { .privacy-page .back-link { margin-top: 8px; } .privacy-page { padding-bottom: 8px; } }
 .privacy-page .wrap > .back-link { margin-left: auto; margin-right: 0; display: flex; }
+/* mobile header: logo gets the same breathing room from the rounded edge as the menu button */
+@media (max-width:899px) {
+  .header-inner > .brand, .header-inner > .brand:hover { padding: 0 12px 0 4px; }
+  .header-inner > .brand img { height: 36px; }
+}
