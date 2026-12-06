@@ -42,6 +42,15 @@
       ]
     },
     {
+      "source": "/((?!css/|js/|img/|fonts/|demo/textures/).*)",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://www.allseasonpestllc.com"
+        }
+      ]
+    },
+    {
       "source": "/(img|fonts|demo/textures)/(.*)",
       "headers": [
         {

@@ -28,7 +28,7 @@ Only the exact word "deploy" counts. Then, in order:
 - **FAQs:** home (`FAQ` in pages.py), each service page (`SERVICE_FAQ` in data.py) and each town page; all get FAQPage schema. Answers only use facts already stated on the site.
 - **Share images:** `img/og/<slug>.jpg`, 1200×630. `python3 tools/og.py [slug…]` makes new ones in the house style (needs Playwright); ant control and the town pages have their own.
 - **Service/town hero on computers** sizes to its content (Phase 6 block at the end of site.css), not the full screen.
-- **Security:** headers and CSP in `vercel.json` (script-src hash-pinned; the demo has its own CSP). `.vercelignore` keeps `_build`, `_demo`, `tools`, `.githooks`, `.github` and test screenshots (`fit_*.png`, `x-*.png`) off the site. `tools/audit_security.py` + `tools/verify_deploy.sh <url>` (live check); CI runs the audit.
+- **Security:** headers and CSP in `vercel.json` (script-src hash-pinned; the demo has its own CSP). Pages send `Access-Control-Allow-Origin` as the site itself instead of Vercel's default `*`; css/js/img/fonts/textures keep `*` so the app can still use them. The http→https→www double redirect is Vercel's HTTPS upgrade plus the domain setting, not fixable from this repo. `.vercelignore` keeps `_build`, `_demo`, `tools`, `.githooks`, `.github` and test screenshots (`fit_*.png`, `x-*.png`) off the site. `tools/audit_security.py` + `tools/verify_deploy.sh <url>` (live check); CI runs the audit.
 - **Booking** is by text or email only — the site collects nothing (no forms, cookies or tracking).
 
 ## How the 3D demo works now (Dec 2026)
