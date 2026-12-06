@@ -2698,3 +2698,17 @@ html { background: var(--bg); }
   }
   .menu-open body::after { opacity: 0; }
 }
+/* phone header sits a little lower, for a more natural gap under the status bar */
+@media (max-width: 899px) {
+  :root { --hdr: calc(80px + env(safe-area-inset-top)); }
+  .header-inner { margin-top: 16px; }
+  .svc-head { top: calc(80px + env(safe-area-inset-top)); }
+  .svc { scroll-margin-top: calc(84px + env(safe-area-inset-top)); }
+}
+@media (max-width: 899px) {
+  /* the gap above the header is padding, so it holds while the header stays pinned during scrolling */
+  .site-header { padding-top: calc(16px + env(safe-area-inset-top)); }
+  .header-inner { margin-top: 0; }
+  .hero-body { min-height: calc(100svh - 6px); }
+}
+@media (max-width: 860px) { .svc-head::before { inset: -14px 0 -18px; background: linear-gradient(180deg, rgba(20, 20, 20, .97) 0, rgba(20, 20, 20, .97) 84%, rgba(20, 20, 20, 0) 100%); } }
