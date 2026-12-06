@@ -27,6 +27,25 @@ js = subprocess.run(
 if "</script" in js.lower():
     sys.exit("demo.js would close its own <script> tag; escape that string")
 page = (here / "page.html").read_text(encoding="utf-8")
+
+# The header is the main site's own header (same markup, styled by /css/site.css and driven by
+# /js/site.js), so the demo always matches the site. Its source is _build/pages.py; the cache
+# versions of the site's stylesheet and script come from there too.
+import re
+site_src = (here.parent / "_build" / "pages.py").read_text(encoding="utf-8")
+site_ns = {"__file__": str(here.parent / "_build" / "data.py"), "__name__": "data"}
+exec(compile((here.parent / "_build" / "data.py").read_text(encoding="utf-8"), "data.py", "exec"), site_ns)
+exec(re.search(r"^def header\(path\):.*?(?=^def )", site_src, re.S | re.M).group(0), site_ns)
+css_v = re.search(r'^CSS_V = "([^"]+)"', site_src, re.M).group(1)
+js_v = re.search(r'^JS_V = "([^"]+)"', site_src, re.M).group(1)
+header_html = site_ns["header"]("/demo").replace('<a class="skip" href="#main">Skip to content</a>', "").strip("\n")
+for mark in ("<!--__SITE_HEADER__-->", "__CSS_V__", "__JS_V__"):
+    if mark not in page:
+        sys.exit(f"page.html must contain {mark}")
+page = page.replace("<!--__SITE_HEADER__-->", header_html).replace("__CSS_V__", css_v).replace("__JS_V__", js_v)
+for key, val in {"__ICON_SMS__": site_ns["I"]["sms"], "__ICON_MAIL__": site_ns["I"]["mail"], "__ICON_NEXT__": site_ns["I"]["next"],
+                 "__SMS__": site_ns["SMS"].replace("&", "&amp;"), "__MAILTO__": site_ns["MAILTO"].replace("&", "&amp;")}.items():
+    page = page.replace(key, val)
 css = (here / "demo.css").read_text(encoding="utf-8")
 for mark in ("/*__DEMO_CSS__*/", "/*__DEMO_JS__*/"):
     if page.count(mark) != 1:

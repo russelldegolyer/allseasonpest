@@ -13622,25 +13622,7 @@ function showFallback() {
   selectAll(".beat").forEach((t) => t.removeAttribute("inert"));
   selectOne("#loader").classList.add("done");
 }
-function setupLogo() {
-  if (SITE.LOGO_SRC) {
-    let s = selectOne("#brandLogo"),
-      t = new Image();
-    t.alt = "All Season Pest Control";
-    t.src = SITE.LOGO_SRC;
-    t.decoding = "async";
-    s.appendChild(t);
-    s.hidden = false;
-    selectOne("#brandWord").hidden = true;
-  }
-  if (SITE.PORTAL_URL)
-    selectAll(".portal-link").forEach((s) => {
-      s.href = SITE.PORTAL_URL;
-      s.hidden = false;
-      s.target = "_blank";
-      s.rel = "noopener";
-    });
-}
+function setupLogo() {}
 function openDrawer() {
   let s = selectOne("#drawer"),
     t = selectOne("#drawerBackdrop");
@@ -13648,7 +13630,7 @@ function openDrawer() {
     lastFocus = document.activeElement;
     s.hidden = false;
     t.hidden = false;
-    for (let e of [selectOne("#top"), selectOne("#hud"), selectOne("#hotspots"), selectOne("#glints"), selectOne("#nav"), selectOne(".skip")])
+    for (let e of [selectOne("#top"), selectOne("#hud"), selectOne("#hotspots"), selectOne("#glints"), selectOne(".site-header"), selectOne(".skip")])
       e?.setAttribute("inert", "");
     requestAnimationFrame(() => {
       s.classList.add("on");
@@ -13692,7 +13674,7 @@ function closeDrawer() {
     t = selectOne("#drawerBackdrop");
   s.classList.remove("on");
   t.classList.remove("on");
-  for (let e of [selectOne("#top"), selectOne("#hud"), selectOne("#hotspots"), selectOne("#glints"), selectOne("#nav"), selectOne(".skip")])
+  for (let e of [selectOne("#top"), selectOne("#hud"), selectOne("#hotspots"), selectOne("#glints"), selectOne(".site-header"), selectOne(".skip")])
     e?.removeAttribute("inert");
   onBug(null);
   drawerOpen = false;
@@ -14175,7 +14157,7 @@ function onResize() {
       let i = a?.getBoundingClientRect();
       return i && i.width && i.height ? i : null;
     },
-    e = [t(document.querySelector(".nav"))];
+    e = [t(document.querySelector(".site-header .header-inner"))];
   hudObstaclesIdle = e.concat([t(hudEl)]).filter(Boolean);
   let n = hudEl.classList.contains("quiet");
   hudEl.classList.add("quiet");
@@ -14319,7 +14301,7 @@ function warmStep() {
 }
 function logoHandoff() {
   let s = loaderEl.querySelector(".logo-loader"),
-    t = document.querySelector(".logo-nav"),
+    t = document.querySelector(".site-header .brand img"),
     e = s?.getBoundingClientRect(),
     n = t?.getBoundingClientRect();
   if (reduceMotion || !e?.width || !n?.width) {
