@@ -1,10 +1,10 @@
 # allseasonpestllc.com — project notes
 
-Two Claude sessions work here: one on the website (this repo) and one on the 3D demo (`_demo/`, `demo/`). The app (bugRoots, repo aspc.crm) has its own session — don't touch it from here.
+One Claude session owns this whole repo: the website and the 3D demo (`_demo/`, `demo/`) — since Dec 6 2026 there is no separate demo session. The app (bugRoots, repo aspc.crm) has its own session — don't touch it from here.
 
 ## When Russell says "deploy"
 Only the exact word "deploy" counts. Then, in order:
-1. `git fetch` and rebase `dev` on `origin/dev` (the demo session pushes too; never force-push).
+1. `git fetch` and rebase `dev` on `origin/dev` (other sessions may have pushed; never force-push).
 2. `python3 _build/build.py` and `python3 _demo/build.py`; commit any rebuilt output.
 3. Checks: `python3 tools/audit_security.py` (also runs as the pre-push hook) — must be 0 findings.
 4. `git checkout main && git merge --ff-only dev && git push origin main && git checkout dev && git push origin dev`.
