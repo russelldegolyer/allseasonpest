@@ -4258,3 +4258,82 @@ body:has(.privacy-page) { padding-bottom: 0; }
   .nav-more .swipe-red .slide-knob { left: 7px; top: 7px; width: 48px; height: 48px; }   /* 7 + 1px border = 8 */
   .nav-more .slide-text { font-size: 16px; line-height: 24px; }
 }
+
+/* ===================================================================
+   Phase 1 grid pass: home page on phones. Every space, size and corner
+   on the 4/8 scale (4 8 12 16 24 32 40 48 64 96); text on 4px line steps.
+   Page gutter 24; cards that bleed sit 8 from the screen like the header.
+   =================================================================== */
+@media (max-width:700px) { :root { --gutter: 24px; } }
+@media (max-width:899px) {
+  :root { --inset: 8px; }
+
+  /* type on 4px line steps */
+  body { line-height: 28px; }
+  body .lead, body .section-head .lead { font-size: 17px; line-height: 28px; }
+  body .label { font-size: 12px; line-height: 16px; }
+  body .h2 { font-size: 32px; line-height: 36px; padding-bottom: 4px; }
+  body .section-head { gap: 16px; }
+
+  /* hero */
+  body .hero-body { padding: 104px var(--gutter) 96px; }
+  body .hero-title { margin-top: 16px; }
+  body .hero .lead { margin-top: 24px; }
+  body .hero-rating { margin-top: 24px; font-size: 15px; line-height: 24px; }
+  body .hero-rating a { gap: 8px; }
+  body .hero-rating .stars { font-size: 14px; line-height: 24px; }
+
+  /* season card */
+  body .season-stage { margin: 0 calc(var(--inset) - var(--gutter)); padding: 8px 24px 32px; border-radius: 24px; }
+  body .season-stage .year { margin-top: 8px; gap: 4px; }
+  body .season-stage .ym { padding-bottom: 8px; }
+  body .season-side { margin-top: 24px; padding: 16px 16px 8px; border-radius: 16px; }
+  body .pest-list { margin-top: 8px; }
+  body .pest-list li { gap: 16px; }
+  body .pest-list a { padding: 8px 0; gap: 12px; line-height: 24px; }
+
+  /* what we treat rows */
+  body .row-name { font-size: 24px; line-height: 28px; }
+  body .row-desc { font-size: 17px; line-height: 28px; }
+  body .price { margin-top: 32px; gap: 8px 48px; }
+  body .price-fig { font-size: 40px; line-height: 44px; padding-bottom: 4px; }
+  body .price .label, body .not-treat .label { margin-bottom: 8px; }
+
+  /* photo carousel */
+  body .shot figcaption { padding: 12px 16px; }
+  body .shot figcaption strong { font-size: 15px; line-height: 20px; }
+  body .shot figcaption span { font-size: 14px; line-height: 20px; }
+  body .car-progress { margin-top: 24px; }
+
+  /* reviews */
+  body .head-btn { padding: 0 8px 0 16px; gap: 8px; height: 44px; }
+  body .review { padding: 32px 24px; gap: 16px; }
+  body .review .stars { font-size: 14px; line-height: 24px; }
+  body .review blockquote { font-size: 17px; line-height: 28px; }
+  body .review figcaption { line-height: 28px; }
+  body .review .more { box-sizing: border-box; height: 40px; padding: 0 16px; font-size: 14px; line-height: 20px; }
+
+  /* questions */
+  body .faq-item summary { padding: 24px 0; gap: 16px; }
+  body .faq-item h3 { font-size: 18px; line-height: 24px; }
+  body .faq-plus { width: 32px; height: 32px; }
+
+  /* closing card */
+  body .closing-card { border-radius: 24px; }
+  body .closing-body { padding: 32px 24px; }
+  body .closing-text { line-height: 28px; }
+
+  /* footer */
+  body .site-footer { margin-top: 32px; padding: 48px 0 32px; }
+  body .ft-col a { font-size: 15px; line-height: 24px; }
+  body .ft-bottom { margin-top: 32px; padding-top: 24px; gap: 8px 24px; font-size: 14px; line-height: 24px; }
+
+  /* booking bar: 64 tall, 8 inset, 48 buttons, radii nest */
+  body .mobile-bar { box-sizing: border-box; height: 64px; padding: 7px; border-radius: 32px; }
+  body .mobile-bar a { height: 48px; gap: 8px; border-radius: 24px; font-size: 15px; line-height: 20px; }
+}
+@media (max-width:899px) {
+  body .svc-rows a { padding: 24px 0; }
+  body .go svg { width: 16px; height: 16px; }
+  body .car-photos .shot { width: 240px; height: 240px; flex-basis: 240px; }
+}
