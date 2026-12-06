@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261206i"
+CSS_V = "20261206j"
 JS_V = "18"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -403,14 +403,11 @@ services = f"""    <section class="page-hero has-photo deep" aria-labelledby="pa
 # ======================= ABOUT =======================
 about = f"""    <section class="page-hero plain about-hero" aria-labelledby="page-title">
       <div class="page-hero-body">
-        <h1 class="h1" id="page-title">Local and easy to deal with</h1>
-        <p class="lead">All Season Pest Control is a small pest control company based in Jonesboro, Arkansas.</p>
-      </div>
-    </section>
-
-    <section class="section" aria-label="At a glance">
-      <div class="wrap">
-        <dl class="stats">
+        <div class="about-intro">
+          <h1 class="h1" id="page-title">Local and easy to deal with</h1>
+          <p class="lead">All Season Pest Control is a small pest control company based in Jonesboro, Arkansas.</p>
+        </div>
+        <dl class="stats" aria-label="At a glance">
           <div class="stat"><dd>5.0</dd><dt>on Google, from 9 reviews</dt></div>
           <div class="stat"><dd>$60–$200</dd><dt>for most services</dt></div>
           <div class="stat"><dd>Unlimited</dd><dt>free re-services between visits</dt></div>
