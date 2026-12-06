@@ -8,9 +8,11 @@
 Run from the repo root:  python3 _demo/build.py
 Needs Node (it runs `npx esbuild` to pack demo.js back down). Commit the rebuilt demo/index.html.
 
-demo.js was recovered from the published bundle, so its short variable names are the bundler's,
-not the original ones; search it by the text you can see on the page (card copy is in page.html)
-or by the film positions, e.g. `p: 0.632` for the "Pests follow edges in" shot.
+demo.js was recovered from a published bundle. Everything declared at its top level has a
+descriptive name (STOPS, CAMERA_KEYS, buildHouse, Mosquito, World, ...); variables inside functions
+are still the bundler's one- and two-letter names. Search it by name, by the text you can see on the
+page (card copy is in page.html), or by film position, e.g. `p: 0.632` for "Pests follow edges in".
+The build shortens names again (--minify-identifiers), so the served page stays small.
 """
 import pathlib, subprocess, sys
 
@@ -19,7 +21,7 @@ out = here.parent / "demo" / "index.html"
 ESBUILD = "esbuild@0.24.0"
 
 js = subprocess.run(
-    ["npx", "--yes", ESBUILD, str(here / "demo.js"), "--minify-whitespace", "--minify-syntax",
+    ["npx", "--yes", ESBUILD, str(here / "demo.js"), "--minify-whitespace", "--minify-syntax", "--minify-identifiers",
      "--format=esm", "--charset=utf8", "--log-level=warning"],
     check=True, capture_output=True, text=True, encoding="utf-8").stdout.rstrip("\n")
 if "</script" in js.lower():

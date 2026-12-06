@@ -1,11 +1,11 @@
-import * as nr from "three";
-import * as yt from "three";
-import { EffectComposer as ei } from "three/addons/postprocessing/EffectComposer.js";
-import { Pass as oi, FullScreenQuad as kn } from "three/addons/postprocessing/Pass.js";
-import { UnrealBloomPass as si } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { ShaderPass as gr } from "three/addons/postprocessing/ShaderPass.js";
-import { FXAAShader as ni } from "three/addons/shaders/FXAAShader.js";
-function xt(s) {
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+function seededRandom(s) {
   let t = s >>> 0;
   return function () {
     (t |= 0), (t = (t + 1831565813) | 0);
@@ -13,17 +13,17 @@ function xt(s) {
     return (e = (e + Math.imul(e ^ (e >>> 7), 61 | e)) ^ e), ((e ^ (e >>> 14)) >>> 0) / 4294967296;
   };
 }
-function Fs(s, t, e) {
+function hash3(s, t, e) {
   let n = (s * 374761393 + t * 668265263 + e * 2147483647) | 0;
   return (n = Math.imul(n ^ (n >>> 13), 1274126177)), ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
-function ti(s, t, e, n) {
+function hash4(s, t, e, n) {
   let o = (s * 374761393 + t * 668265263 + e * 2246822519 + n * 3266489917) | 0;
   return (o = Math.imul(o ^ (o >>> 13), 1274126177)), ((o ^ (o >>> 16)) >>> 0) / 4294967296;
 }
-var ms = (s) => s * s * s * (s * (s * 6 - 15) + 10),
-  je = (s, t, e) => s + (t - s) * e;
-function re(s, t, e = 256, n = 1) {
+var quinticFade = (s) => s * s * s * (s * (s * 6 - 15) + 10),
+  lerp = (s, t, e) => s + (t - s) * e;
+function valueNoise2(s, t, e = 256, n = 1) {
   let o = Math.floor(s),
     r = Math.floor(t),
     a = s - o,
@@ -33,76 +33,75 @@ function re(s, t, e = 256, n = 1) {
     c = ((r % h) + h) % h,
     u = (l + 1) % h,
     d = (c + 1) % h,
-    p = ms(a),
-    f = ms(i);
-  return je(je(Fs(l, c, n), Fs(u, c, n), p), je(Fs(l, d, n), Fs(u, d, n), p), f);
+    p = quinticFade(a),
+    f = quinticFade(i);
+  return lerp(lerp(hash3(l, c, n), hash3(u, c, n), p), lerp(hash3(l, d, n), hash3(u, d, n), p), f);
 }
-function Ye(s, t, { octaves: e = 5, period: n = 8, seed: o = 1, gain: r = 0.5, lac: a = 2 } = {}) {
+function fbm2(s, t, { octaves: e = 5, period: n = 8, seed: o = 1, gain: r = 0.5, lac: a = 2 } = {}) {
   let i = 0.5,
     h = 0,
     l = 0,
     c = 1;
-  for (let u = 0; u < e; u++) (h += i * re(s * c, t * c, n * c, o + u * 17)), (l += i), (i *= r), (c *= a);
+  for (let u = 0; u < e; u++) (h += i * valueNoise2(s * c, t * c, n * c, o + u * 17)), (l += i), (i *= r), (c *= a);
   return h / l;
 }
-function cr(s, t, e, n = 7) {
+function valueNoise3(s, t, e, n = 7) {
   let o = Math.floor(s),
     r = Math.floor(t),
     a = Math.floor(e),
     i = s - o,
     h = t - r,
     l = e - a,
-    c = ms(i),
-    u = ms(h),
-    d = ms(l),
-    p = (m, b, S) => ti(o + m, r + b, a + S, n);
+    c = quinticFade(i),
+    u = quinticFade(h),
+    d = quinticFade(l),
+    p = (m, b, S) => hash4(o + m, r + b, a + S, n);
   return (
-    je(
-      je(je(p(0, 0, 0), p(1, 0, 0), c), je(p(0, 1, 0), p(1, 1, 0), c), u),
-      je(je(p(0, 0, 1), p(1, 0, 1), c), je(p(0, 1, 1), p(1, 1, 1), c), u),
+    lerp(
+      lerp(lerp(p(0, 0, 0), p(1, 0, 0), c), lerp(p(0, 1, 0), p(1, 1, 0), c), u),
+      lerp(lerp(p(0, 0, 1), p(1, 0, 1), c), lerp(p(0, 1, 1), p(1, 1, 1), c), u),
       d,
     ) *
       2 -
     1
   );
 }
-function ao(s, t, e, n = 3, o = 7) {
+function fbm3(s, t, e, n = 3, o = 7) {
   let r = 0.5,
     a = 0,
     i = 0,
     h = 1;
-  for (let l = 0; l < n; l++) (a += r * cr(s * h, t * h, e * h, o + l * 31)), (i += r), (r *= 0.5), (h *= 2.03);
+  for (let l = 0; l < n; l++) (a += r * valueNoise3(s * h, t * h, e * h, o + l * 31)), (i += r), (r *= 0.5), (h *= 2.03);
   return a / i;
 }
-function Ht(s, t = 3) {
-  return cr(s, t * 1.37, t * 0.71, t);
+function noise1d(s, t = 3) {
+  return valueNoise3(s, t * 1.37, t * 0.71, t);
 }
-var ze = (s, t = 0, e = 1) => Math.min(e, Math.max(t, s)),
-  Rt = (s, t, e) => {
-    let n = ze((e - s) / (t - s));
+var clamp = (s, t = 0, e = 1) => Math.min(e, Math.max(t, s)),
+  smoothstep = (s, t, e) => {
+    let n = clamp((e - s) / (t - s));
     return n * n * (3 - 2 * n);
   };
-var Te = (s, t, e, n) => je(s, t, 1 - Math.exp(-e * n));
-import * as ie from "three";
-var Hn = 4;
-function lr(s) {
-  Hn = s;
+var dampTo = (s, t, e, n) => lerp(s, t, 1 - Math.exp(-e * n));
+var textureAnisotropy = 4;
+function setTextureAnisotropy(s) {
+  textureAnisotropy = s;
 }
-function Mn(s, t, e, n = [1, 1]) {
-  let o = new ie.DataTexture(s, t, t, ie.RGBAFormat);
+function makeDataTexture(s, t, e, n = [1, 1]) {
+  let o = new THREE.DataTexture(s, t, t, THREE.RGBAFormat);
   return (
-    (o.wrapS = o.wrapT = ie.RepeatWrapping),
+    (o.wrapS = o.wrapT = THREE.RepeatWrapping),
     o.repeat.set(n[0], n[1]),
     (o.generateMipmaps = !0),
-    (o.minFilter = ie.LinearMipmapLinearFilter),
-    (o.magFilter = ie.LinearFilter),
-    (o.anisotropy = Hn),
-    e && (o.colorSpace = ie.SRGBColorSpace),
+    (o.minFilter = THREE.LinearMipmapLinearFilter),
+    (o.magFilter = THREE.LinearFilter),
+    (o.anisotropy = textureAnisotropy),
+    e && (o.colorSpace = THREE.SRGBColorSpace),
     (o.needsUpdate = !0),
     o
   );
 }
-function io(s, { heightFn: t, colorFn: e, roughFn: n, normalStrength: o = 2, repeat: r = [1, 1] }) {
+function proceduralMaps(s, { heightFn: t, colorFn: e, roughFn: n, normalStrength: o = 2, repeat: r = [1, 1] }) {
   let a = s * s,
     i = new Float32Array(a);
   for (let u = 0; u < s; u++) for (let d = 0; d < s; d++) i[u * s + d] = t(d / s, u / s);
@@ -116,9 +115,9 @@ function io(s, { heightFn: t, colorFn: e, roughFn: n, normalStrength: o = 2, rep
         m = u / s,
         b = i[p],
         S = e(f, m, b);
-      (h[p * 4] = ze(S[0]) * 255), (h[p * 4 + 1] = ze(S[1]) * 255), (h[p * 4 + 2] = ze(S[2]) * 255), (h[p * 4 + 3] = 255);
+      (h[p * 4] = clamp(S[0]) * 255), (h[p * 4 + 1] = clamp(S[1]) * 255), (h[p * 4 + 2] = clamp(S[2]) * 255), (h[p * 4 + 3] = 255);
       let M = n ? n(f, m, b) : 0.8;
-      (l[p * 4] = l[p * 4 + 1] = l[p * 4 + 2] = ze(M) * 255), (l[p * 4 + 3] = 255);
+      (l[p * 4] = l[p * 4 + 1] = l[p * 4 + 2] = clamp(M) * 255), (l[p * 4 + 3] = 255);
       let g = i[u * s + ((d - 1 + s) % s)],
         T = i[u * s + ((d + 1) % s)],
         R = i[((u - 1 + s) % s) * s + d],
@@ -135,27 +134,27 @@ function io(s, { heightFn: t, colorFn: e, roughFn: n, normalStrength: o = 2, rep
         (c[p * 4 + 2] = (k * 0.5 + 0.5) * 255),
         (c[p * 4 + 3] = 255);
     }
-  return { map: Mn(h, s, !0, r), roughnessMap: Mn(l, s, !1, r), normalMap: Mn(c, s, !1, r) };
+  return { map: makeDataTexture(h, s, !0, r), roughnessMap: makeDataTexture(l, s, !1, r), normalMap: makeDataTexture(c, s, !1, r) };
 }
-var Rn = new Map();
-function Xe(s, t) {
-  return Rn.has(s) || Rn.set(s, t()), Rn.get(s);
+var proceduralCache = new Map();
+function cached(s, t) {
+  return proceduralCache.has(s) || proceduralCache.set(s, t()), proceduralCache.get(s);
 }
-function Es(s = 512, t = 3, e = [0.42, 0.4, 0.38]) {
-  return Xe(`concrete2${s}${t}`, () =>
-    io(s, {
+function concreteMaps(s = 512, t = 3, e = [0.42, 0.4, 0.38]) {
+  return cached(`concrete2${s}${t}`, () =>
+    proceduralMaps(s, {
       heightFn: (n, o) => {
-        let r = Ye(n * 3, o * 3, { octaves: 5, period: 3, seed: t }),
-          a = re(n * 3, o * 260, 3, t + 7),
-          i = re(n * 220, o * 220, 220, t + 9),
-          h = re(n * 40, o * 40, 40, t + 4),
+        let r = fbm2(n * 3, o * 3, { octaves: 5, period: 3, seed: t }),
+          a = valueNoise2(n * 3, o * 260, 3, t + 7),
+          i = valueNoise2(n * 220, o * 220, 220, t + 9),
+          h = valueNoise2(n * 40, o * 40, 40, t + 4),
           l = h > 0.93 ? (h - 0.93) * 5 : 0;
         return r * 0.25 + a * 0.1 + i * 0.12 - l * 0.35;
       },
       colorFn: (n, o, r) => {
-        let a = Ye(n * 2, o * 2, { octaves: 4, period: 2, seed: t + 2 }),
-          i = Ye(n * 5, o * 5, { octaves: 3, period: 5, seed: t + 5 }),
-          h = re(n * 300, o * 300, 300, t + 11),
+        let a = fbm2(n * 2, o * 2, { octaves: 4, period: 2, seed: t + 2 }),
+          i = fbm2(n * 5, o * 5, { octaves: 3, period: 5, seed: t + 5 }),
+          h = valueNoise2(n * 300, o * 300, 300, t + 11),
           l = 0.8 + (a - 0.5) * 0.1 + (r - 0.3) * 0.18 - Math.max(0, i - 0.68) * 0.35;
         return h > 0.82 ? (l *= 0.88) : h < 0.12 && (l *= 1.06), [e[0] * l, e[1] * l, e[2] * l];
       },
@@ -164,13 +163,13 @@ function Es(s = 512, t = 3, e = [0.42, 0.4, 0.38]) {
     }),
   );
 }
-function hr(s = 512, t = 5, e = [0.3, 0.22, 0.16]) {
-  return Xe(`wood${s}${t}`, () =>
-    io(s, {
+function woodMaps(s = 512, t = 5, e = [0.3, 0.22, 0.16]) {
+  return cached(`wood${s}${t}`, () =>
+    proceduralMaps(s, {
       heightFn: (n, o) => {
-        let r = Ye(n * 2, o * 8, { octaves: 3, period: 2, seed: t }) * 6,
+        let r = fbm2(n * 2, o * 8, { octaves: 3, period: 2, seed: t }) * 6,
           a = Math.sin((o * 40 + r) * Math.PI),
-          i = re(n * 8, o * 240, 8, t + 3);
+          i = valueNoise2(n * 8, o * 240, 8, t + 3);
         return 0.5 + a * 0.18 + i * 0.25;
       },
       colorFn: (n, o, r) => {
@@ -182,18 +181,18 @@ function hr(s = 512, t = 5, e = [0.3, 0.22, 0.16]) {
     }),
   );
 }
-function Sn(s = 512, t = 8, e = [0.78, 0.76, 0.72], n = 6) {
-  return Xe(`siding${s}${t}${n}`, () =>
-    io(s, {
+function sidingMaps(s = 512, t = 8, e = [0.78, 0.76, 0.72], n = 6) {
+  return cached(`siding${s}${t}${n}`, () =>
+    proceduralMaps(s, {
       heightFn: (o, r) => {
         let a = (r * n) % 1,
           i = a < 0.06 ? (a / 0.06) * 0.3 : 0.3 + (a - 0.06) * 0.7,
-          h = re(o * 6, r * 220, 6, t) * 0.05;
+          h = valueNoise2(o * 6, r * 220, 6, t) * 0.05;
         return i + h;
       },
       colorFn: (o, r, a) => {
         let h = (r * n) % 1 < 0.05 ? 0.45 : 1,
-          c = (0.82 - Ye(o * 4, r * 4, { octaves: 3, period: 4, seed: t + 1 }) * 0.25) * h;
+          c = (0.82 - fbm2(o * 4, r * 4, { octaves: 3, period: 4, seed: t + 1 }) * 0.25) * h;
         return [e[0] * c, e[1] * c, e[2] * c];
       },
       roughFn: () => 0.62,
@@ -201,8 +200,8 @@ function Sn(s = 512, t = 8, e = [0.78, 0.76, 0.72], n = 6) {
     }),
   );
 }
-function dr(s = 512, t = 11) {
-  let e = xt(t),
+function shingleMaps(s = 512, t = 11) {
+  let e = seededRandom(t),
     n = Array.from({ length: 256 }, () => 0.62 + e() * 0.5),
     o = Array.from({ length: 64 }, () => e()),
     r = Array.from({ length: 256 }, () => 0.7 + e() * 0.6),
@@ -216,19 +215,19 @@ function dr(s = 512, t = 11) {
         m = r[(u * 31 + p) & 255];
       return { r: u, c: p, f: f / Math.min(1, m), b: (c * a) % 1 };
     };
-  return Xe(`shingles2${s}${t}`, () =>
-    io(s, {
+  return cached(`shingles2${s}${t}`, () =>
+    proceduralMaps(s, {
       heightFn: (l, c) => {
         let u = h(l, c),
           d = u.f < 0.025 || u.f > 0.995 ? 0.25 : 1,
-          p = re(l * 260, c * 260, 260, t) * 0.22;
+          p = valueNoise2(l * 260, c * 260, 260, t) * 0.22;
         return u.b * 0.7 * d + p;
       },
       colorFn: (l, c, u) => {
         let d = h(l, c),
           p = n[(d.r * 13 + d.c * 7) & 255],
           f = d.b < 0.14 ? 0.55 + d.b * 3 : 1,
-          m = 0.82 + re(l * 420, c * 420, 420, t + 3) * 0.36,
+          m = 0.82 + valueNoise2(l * 420, c * 420, 420, t + 3) * 0.36,
           b = p * f * m * (0.62 + u * 0.45);
         return [0.205 * b, 0.195 * b, 0.19 * b];
       },
@@ -237,12 +236,12 @@ function dr(s = 512, t = 11) {
     }),
   );
 }
-function ur(s = 256, t = 17) {
-  return Xe(`paper2${s}${t}`, () =>
-    io(s, {
-      heightFn: (e, n) => Ye(e * 4, n * 30, { octaves: 4, period: 4, seed: t }),
+function paperMaps(s = 256, t = 17) {
+  return cached(`paper2${s}${t}`, () =>
+    proceduralMaps(s, {
+      heightFn: (e, n) => fbm2(e * 4, n * 30, { octaves: 4, period: 4, seed: t }),
       colorFn: (e, n, o) => {
-        let r = Ye(e * 2, n * 12, { octaves: 3, period: 2, seed: t + 5 }),
+        let r = fbm2(e * 2, n * 12, { octaves: 3, period: 2, seed: t + 5 }),
           a = r > 0.55 ? [0.64, 0.61, 0.55] : r > 0.42 ? [0.5, 0.46, 0.41] : [0.37, 0.34, 0.3],
           i = 0.8 + o * 0.4;
         return [a[0] * i, a[1] * i, a[2] * i];
@@ -252,24 +251,24 @@ function ur(s = 256, t = 17) {
     }),
   );
 }
-function pr(s = 256, t = 19) {
-  return Xe(`hair${s}${t}`, () =>
-    io(s, {
-      heightFn: (e, n) => re(e * 120, n * 12, 120, t) * 0.7 + re(e * 240, n * 40, 240, t + 1) * 0.3,
+function hairMaps(s = 256, t = 19) {
+  return cached(`hair${s}${t}`, () =>
+    proceduralMaps(s, {
+      heightFn: (e, n) => valueNoise2(e * 120, n * 12, 120, t) * 0.7 + valueNoise2(e * 240, n * 40, 240, t + 1) * 0.3,
       colorFn: (e, n, o) => [0.75 + o * 0.25, 0.75 + o * 0.25, 0.75 + o * 0.25],
       roughFn: (e, n, o) => 0.45 + o * 0.4,
       normalStrength: 1.6,
     }),
   );
 }
-function Ls({ size: s = 512, tint: t = "rgba(70,40,25,0.55)", vein: e = "rgba(30,18,12,0.95)", seed: n = 23, cells: o = 7 } = {}) {
-  return Xe(`wing${s}${n}${t}`, () => {
+function wingTexture({ size: s = 512, tint: t = "rgba(70,40,25,0.55)", vein: e = "rgba(30,18,12,0.95)", seed: n = 23, cells: o = 7 } = {}) {
+  return cached(`wing${s}${n}${t}`, () => {
     let r = document.createElement("canvas");
     (r.width = s), (r.height = s / 2);
     let a = r.getContext("2d"),
       i = r.width,
       h = r.height,
-      l = xt(n),
+      l = seededRandom(n),
       c = a.createLinearGradient(0, 0, 0, h);
     c.addColorStop(0, t),
       c.addColorStop(1, t.replace(/[\d.]+\)$/, "0.25)")),
@@ -302,12 +301,12 @@ function Ls({ size: s = 512, tint: t = "rgba(70,40,25,0.55)", vein: e = "rgba(30
         a.beginPath(), a.moveTo(b[0], b[1]), a.lineTo(S[0], S[1]), a.stroke();
       }
     (a.fillStyle = e), a.beginPath(), a.ellipse(i * 0.7, 9, i * 0.05, 5, 0, 0, Math.PI * 2), a.fill();
-    let d = new ie.CanvasTexture(r);
-    return (d.colorSpace = ie.SRGBColorSpace), (d.anisotropy = Hn), d;
+    let d = new THREE.CanvasTexture(r);
+    return (d.colorSpace = THREE.SRGBColorSpace), (d.anisotropy = textureAnisotropy), d;
   });
 }
-function fr(s = 64) {
-  return Xe(`dot${s}`, () => {
+function dotTexture(s = 64) {
+  return cached(`dot${s}`, () => {
     let t = document.createElement("canvas");
     t.width = t.height = s;
     let e = t.getContext("2d"),
@@ -317,19 +316,19 @@ function fr(s = 64) {
       n.addColorStop(1, "rgba(255,255,255,0)"),
       (e.fillStyle = n),
       e.fillRect(0, 0, s, s);
-    let o = new ie.CanvasTexture(t);
-    return (o.colorSpace = ie.SRGBColorSpace), o;
+    let o = new THREE.CanvasTexture(t);
+    return (o.colorSpace = THREE.SRGBColorSpace), o;
   });
 }
-function mr(s = 512, t = 31) {
-  return Xe(`lawn2${s}${t}`, () =>
-    io(s, {
+function lawnMaps(s = 512, t = 31) {
+  return cached(`lawn2${s}${t}`, () =>
+    proceduralMaps(s, {
       heightFn: (e, n) =>
-        re(e * 260, n * 260, 260, t) * 0.55 +
-        re(e * 90, n * 90, 90, t + 5) * 0.25 +
-        Ye(e * 6, n * 6, { octaves: 3, period: 6, seed: t + 1 }) * 0.2,
+        valueNoise2(e * 260, n * 260, 260, t) * 0.55 +
+        valueNoise2(e * 90, n * 90, 90, t + 5) * 0.25 +
+        fbm2(e * 6, n * 6, { octaves: 3, period: 6, seed: t + 1 }) * 0.2,
       colorFn: (e, n, o) => {
-        let r = Ye(e * 3, n * 3, { octaves: 4, period: 3, seed: t + 2 }),
+        let r = fbm2(e * 3, n * 3, { octaves: 4, period: 3, seed: t + 2 }),
           a = Math.max(0, r - 0.6) * 1.1,
           i = 0.74 + o * 0.32;
         return [(0.085 + a * 0.07) * i, (0.155 + a * 0.02) * i, (0.06 + a * 0.015) * i];
@@ -339,12 +338,12 @@ function mr(s = 512, t = 31) {
     }),
   );
 }
-function Er(s = 512, t = 37) {
-  return Xe(`bark${s}${t}`, () =>
-    io(s, {
+function barkMaps(s = 512, t = 37) {
+  return cached(`bark${s}${t}`, () =>
+    proceduralMaps(s, {
       heightFn: (e, n) =>
-        Math.abs(Math.sin((e * 18 + Ye(e * 4, n * 2, { octaves: 3, period: 4, seed: t }) * 3) * Math.PI)) * 0.7 +
-        re(e * 90, n * 30, 90, t + 1) * 0.3,
+        Math.abs(Math.sin((e * 18 + fbm2(e * 4, n * 2, { octaves: 3, period: 4, seed: t }) * 3) * Math.PI)) * 0.7 +
+        valueNoise2(e * 90, n * 30, 90, t + 1) * 0.3,
       colorFn: (e, n, o) => {
         let r = 0.35 + o * 0.6;
         return [0.27 * r, 0.2 * r, 0.15 * r];
@@ -354,13 +353,13 @@ function Er(s = 512, t = 37) {
     }),
   );
 }
-function wr(s = 512, t = 41) {
-  return Xe(`mulch${s}${t}`, () =>
-    io(s, {
+function mulchMaps(s = 512, t = 41) {
+  return cached(`mulch${s}${t}`, () =>
+    proceduralMaps(s, {
       heightFn: (n, o) => {
-        let r = re(n * 60, o * 14, 60, t),
-          a = re(n * 14, o * 60, 14, t + 3);
-        return Math.max(r, a) * 0.8 + re(n * 200, o * 200, 200, t + 5) * 0.2;
+        let r = valueNoise2(n * 60, o * 14, 60, t),
+          a = valueNoise2(n * 14, o * 60, 14, t + 3);
+        return Math.max(r, a) * 0.8 + valueNoise2(n * 200, o * 200, 200, t + 5) * 0.2;
       },
       colorFn: (n, o, r) => {
         let a = 0.25 + r * 0.7;
@@ -371,10 +370,10 @@ function wr(s = 512, t = 41) {
     }),
   );
 }
-yt.ShaderChunk.opaque_fragment.includes("hdrGuard") ||
-  (yt.ShaderChunk.opaque_fragment += `
+THREE.ShaderChunk.opaque_fragment.includes("hdrGuard") ||
+  (THREE.ShaderChunk.opaque_fragment += `
 /* hdrGuard */ gl_FragColor.rgb = min(max(gl_FragColor.rgb, vec3(0.0)), vec3(512.0));`);
-var ri = {
+var dofShader = {
     uniforms: {
       tColor: { value: null },
       tDepth: { value: null },
@@ -385,7 +384,7 @@ var ri = {
       focus: { value: 5 },
       range: { value: 2 },
       maxBlur: { value: 6 },
-      resolution: { value: new yt.Vector2(1, 1) },
+      resolution: { value: new THREE.Vector2(1, 1) },
     },
     vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }",
     fragmentShader: `
@@ -424,14 +423,14 @@ var ri = {
       vec4 o = clean(sum / wsum); gl_FragColor = vec4(o.rgb * ao, 1.);
     }`,
   },
-  ai = {
+  aoShader = {
     uniforms: {
       tDepth: { value: null },
-      projInv: { value: new yt.Matrix4() },
-      proj: { value: new yt.Matrix4() },
+      projInv: { value: new THREE.Matrix4() },
+      proj: { value: new THREE.Matrix4() },
       radius: { value: 20 },
       strength: { value: 0.9 },
-      resolution: { value: new yt.Vector2(1, 1) },
+      resolution: { value: new THREE.Vector2(1, 1) },
     },
     vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }",
     fragmentShader: `
@@ -469,8 +468,8 @@ var ri = {
       gl_FragColor = vec4(vec3(ao >= 0. && ao <= 1. ? ao : 1.), 1.);
     }`,
   },
-  ii = {
-    uniforms: { tDepth: { value: null }, tColor: { value: null }, sunUV: { value: new yt.Vector2(0.5, 0.5) }, aspect: { value: 1 } },
+  shaftsShader = {
+    uniforms: { tDepth: { value: null }, tColor: { value: null }, sunUV: { value: new THREE.Vector2(0.5, 0.5) }, aspect: { value: 1 } },
     vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }",
     fragmentShader: `
     precision highp float;
@@ -492,12 +491,12 @@ var ri = {
       gl_FragColor = vec4(vec3(s >= 0. && s < 100. ? s : 0.), 1.);
     }`,
   },
-  ci = {
+  gradeShader = {
     uniforms: {
       tDiffuse: { value: null },
       tShafts: { value: null },
       shaftOn: { value: 0 },
-      shaftCol: { value: new yt.Color(1, 0.8, 0.5) },
+      shaftCol: { value: new THREE.Color(1, 0.8, 0.5) },
       time: { value: 0 },
       vignette: { value: 0.6 },
       grain: { value: 0.018 },
@@ -552,13 +551,13 @@ var ri = {
       gl_FragColor = vec4(clamp(col, 0., 1.) * fade, 1.);
     }`,
   },
-  zn = class extends oi {
+  PostPass = class extends Pass {
     constructor(t) {
       super(),
         (this.engine = t),
-        (this.dofQuad = new kn(new yt.ShaderMaterial({ ...ri, defines: { TAPS: t.quality?.mobile ? 16 : 28 } }))),
-        (this.aoQuad = new kn(new yt.ShaderMaterial(ai))),
-        (this.shaftQuad = new kn(new yt.ShaderMaterial(ii))),
+        (this.dofQuad = new FullScreenQuad(new THREE.ShaderMaterial({ ...dofShader, defines: { TAPS: t.quality?.mobile ? 16 : 28 } }))),
+        (this.aoQuad = new FullScreenQuad(new THREE.ShaderMaterial(aoShader))),
+        (this.shaftQuad = new FullScreenQuad(new THREE.ShaderMaterial(shaftsShader))),
         (this.needsSwap = !0);
     }
     render(t, e) {
@@ -571,7 +570,7 @@ var ri = {
           l = Math.max(1, o.height >> 1);
         this.aoTarget
           ? (this.aoTarget.width !== h || this.aoTarget.height !== l) && this.aoTarget.setSize(h, l)
-          : (this.aoTarget = new yt.WebGLRenderTarget(h, l, { type: yt.UnsignedByteType, depthBuffer: !1 }));
+          : (this.aoTarget = new THREE.WebGLRenderTarget(h, l, { type: THREE.UnsignedByteType, depthBuffer: !1 }));
         let c = this.aoQuad.material.uniforms;
         (c.tDepth.value = o.depthTexture),
           c.projInv.value.copy(n.camera.projectionMatrixInverse),
@@ -588,7 +587,7 @@ var ri = {
           l = Math.max(1, o.height >> 2);
         this.shaftTarget
           ? (this.shaftTarget.width !== h || this.shaftTarget.height !== l) && this.shaftTarget.setSize(h, l)
-          : (this.shaftTarget = new yt.WebGLRenderTarget(h, l, { type: yt.HalfFloatType, depthBuffer: !1 }));
+          : (this.shaftTarget = new THREE.WebGLRenderTarget(h, l, { type: THREE.HalfFloatType, depthBuffer: !1 }));
         let c = this.shaftQuad.material.uniforms;
         (c.tDepth.value = o.depthTexture),
           (c.tColor.value = o.texture),
@@ -613,7 +612,7 @@ var ri = {
         this.dofQuad.render(t);
     }
   };
-function xr({ budgetMs: s = 250 } = {}) {
+function measureGpu({ budgetMs: s = 250 } = {}) {
   let t = document.createElement("canvas");
   t.width = t.height = 512;
   let e = t.getContext("webgl2", { antialias: !1, powerPreference: "high-performance", preserveDrawingBuffer: !1 });
@@ -669,7 +668,7 @@ in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`,
     m = f ? e.getParameter(f.UNMASKED_RENDERER_WEBGL) : e.getParameter(e.RENDERER);
   return e.getExtension("WEBGL_lose_context")?.loseContext(), { ms: p, renderer: String(m || "") };
 }
-function Cn({ tier: s = null, gpu: t = null } = {}) {
+function chooseQuality({ tier: s = null, gpu: t = null } = {}) {
   let e = window.innerWidth,
     n =
       /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
@@ -707,18 +706,18 @@ function Cn({ tier: s = null, gpu: t = null } = {}) {
     ...a,
   };
 }
-var Bs = class {
-  constructor(t, { quality: e = Cn() } = {}) {
+var Engine = class {
+  constructor(t, { quality: e = chooseQuality() } = {}) {
     (this.canvas = t),
       (this.quality = e),
-      (this.renderer = new yt.WebGLRenderer({ canvas: t, antialias: !1, powerPreference: "high-performance", alpha: !1, stencil: !1 }));
+      (this.renderer = new THREE.WebGLRenderer({ canvas: t, antialias: !1, powerPreference: "high-performance", alpha: !1, stencil: !1 }));
     let n = this.renderer;
-    (n.toneMapping = yt.NeutralToneMapping),
+    (n.toneMapping = THREE.NeutralToneMapping),
       (this.exposureScale = 0.88),
       (n.toneMappingExposure = 1),
-      (n.outputColorSpace = yt.SRGBColorSpace),
+      (n.outputColorSpace = THREE.SRGBColorSpace),
       (n.shadowMap.enabled = e.shadows),
-      (n.shadowMap.type = yt.PCFSoftShadowMap),
+      (n.shadowMap.type = THREE.PCFSoftShadowMap),
       (n.info.autoReset = !1),
       (this.lostHooks = []),
       t.addEventListener("webglcontextlost", (o) => {
@@ -730,13 +729,13 @@ var Bs = class {
       }),
       (this.degradeLevel = 0),
       (this.degradeHooks = []),
-      lr(Math.min(8, n.capabilities.getMaxAnisotropy())),
+      setTextureAnisotropy(Math.min(8, n.capabilities.getMaxAnisotropy())),
       (this.pixelRatio = Math.min(window.devicePixelRatio || 1, e.maxDpr)),
-      (this.scene = new yt.Scene()),
-      (this.camera = new yt.PerspectiveCamera(32, 1, 0.3, 6e4)),
+      (this.scene = new THREE.Scene()),
+      (this.camera = new THREE.PerspectiveCamera(32, 1, 0.3, 6e4)),
       (this.dof = { enabled: !0, focus: 10, range: 2, maxBlur: 6 }),
       (this.ao = { enabled: !0, radius: 20, strength: 0.9 }),
-      (this.shafts = { x: 0.5, y: 0.5, strength: 0, color: new yt.Color(1, 0.8, 0.5) }),
+      (this.shafts = { x: 0.5, y: 0.5, strength: 0, color: new THREE.Color(1, 0.8, 0.5) }),
       (this.grade = { warm: 0 }),
       (this.shaftTexture = null),
       (this.time = 0),
@@ -746,13 +745,13 @@ var Bs = class {
       (this._ft = []),
       (this._lastAdapt = 0),
       (this.stats = { frames: 0, cpuMs: [], dt: [] }),
-      (this.composer = new ei(n)),
-      (this.scenePass = new zn(this)),
+      (this.composer = new EffectComposer(n)),
+      (this.scenePass = new PostPass(this)),
       this.composer.addPass(this.scenePass),
-      e.bloom && ((this.bloom = new si(new yt.Vector2(256, 256), 0.28, 0.5, 0.9)), this.composer.addPass(this.bloom)),
-      (this.finalPass = new gr(ci)),
+      e.bloom && ((this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.28, 0.5, 0.9)), this.composer.addPass(this.bloom)),
+      (this.finalPass = new ShaderPass(gradeShader)),
       this.composer.addPass(this.finalPass),
-      e.fxaa && ((this.fxaa = new gr(ni)), this.composer.addPass(this.fxaa)),
+      e.fxaa && ((this.fxaa = new ShaderPass(FXAAShader)), this.composer.addPass(this.fxaa)),
       this.resize(),
       window.addEventListener("resize", () => this.resize());
   }
@@ -779,10 +778,10 @@ var Bs = class {
       e = Math.max(1, Math.floor(this.height * this.pixelRatio));
     this.mainTarget
       ? ((this.mainTarget.depthTexture.image.width = t), (this.mainTarget.depthTexture.image.height = e), this.mainTarget.setSize(t, e))
-      : (this.mainTarget = new yt.WebGLRenderTarget(t, e, {
-          type: yt.HalfFloatType,
+      : (this.mainTarget = new THREE.WebGLRenderTarget(t, e, {
+          type: THREE.HalfFloatType,
           samples: this.quality.samples,
-          depthTexture: new yt.DepthTexture(t, e),
+          depthTexture: new THREE.DepthTexture(t, e),
         })),
       (this.camera.aspect = this.width / this.height),
       this.camera.updateProjectionMatrix();
@@ -795,7 +794,7 @@ var Bs = class {
     this.frameHooks.push(t);
   }
   setPixelRatio(t) {
-    (t = ze(t, this.quality.minDpr, this.quality.maxDpr)),
+    (t = clamp(t, this.quality.minDpr, this.quality.maxDpr)),
       !(Math.abs(t - this.pixelRatio) < 0.05) && ((this.pixelRatio = t), this.resize());
   }
   stop() {
@@ -949,20 +948,19 @@ var Bs = class {
           (this.setPixelRatio(Math.min(a, this.pixelRatio * 1.1)), (this._lastAdapt = this.time));
   }
 };
-import * as Q from "three";
-var X = { x0: -600, x1: 600, z0: -400, z1: 400, floor: 45, wallTop: 320, overhang: 50, pitch: 0.42 };
-X.ridge = X.wallTop + ((X.z1 - X.z0) / 2) * X.pitch;
-X.eaveY = X.wallTop - X.overhang * X.pitch;
-X.soffit = X.eaveY - 16;
-var jt = { anchor: [-628, 4, -305], slab: { x0: -715, x1: -600, z0: -400, z1: 360, top: 4 } },
-  _n = [
-    [X.x1 - 14, X.z0],
-    [X.x0 + 14, X.z1],
-    [X.x1 - 14, X.z1],
+var HOUSE = { x0: -600, x1: 600, z0: -400, z1: 400, floor: 45, wallTop: 320, overhang: 50, pitch: 0.42 };
+HOUSE.ridge = HOUSE.wallTop + ((HOUSE.z1 - HOUSE.z0) / 2) * HOUSE.pitch;
+HOUSE.eaveY = HOUSE.wallTop - HOUSE.overhang * HOUSE.pitch;
+HOUSE.soffit = HOUSE.eaveY - 16;
+var SPIDER_SITE = { anchor: [-628, 4, -305], slab: { x0: -715, x1: -600, z0: -400, z1: 360, top: 4 } },
+  DOWNSPOUTS = [
+    [HOUSE.x1 - 14, HOUSE.z0],
+    [HOUSE.x0 + 14, HOUSE.z1],
+    [HOUSE.x1 - 14, HOUSE.z1],
   ],
-  ce = { pos: [-540, X.soffit, -428] },
-  Qe = { pos: [-220, 0.5, -938] },
-  Ce = [
+  NEST = { pos: [-540, HOUSE.soffit, -428] },
+  TICK = { pos: [-220, 0.5, -938] },
+  ANT_TRAIL = [
     [58, 0.15, -800],
     [66, 0.15, -778],
     [76, 0.15, -752],
@@ -971,11 +969,11 @@ var jt = { anchor: [-628, 4, -305], slab: { x0: -715, x1: -600, z0: -400, z1: 36
     [103, 0.15, -676],
     [104.4, 0.15, -662.5],
   ],
-  ut = { bucket: [-110, 0, -1090], bucketR: 15, bucketH: 37, fenceZ: -1900, grass: { cx: -150, cz: -980, w: 520, d: 520 } },
-  Gt = { x0: -150, x1: 450, z0: -660, z1: -400, top: 4 },
-  vr = { x: 300 },
-  Me = { x: 160 },
-  be = [
+  YARD = { bucket: [-110, 0, -1090], bucketR: 15, bucketH: 37, fenceZ: -1900, grass: { cx: -150, cz: -980, w: 520, d: 520 } },
+  PATIO = { x0: -150, x1: 450, z0: -660, z1: -400, top: 4 },
+  BACK_DOOR = { x: 300 },
+  FRONT_DOOR = { x: 160 },
+  MOSQUITO_PATH = [
     [0.33, [-522, 244, -455]],
     [0.335, [-508, 230, -442]],
     [0.36, [-472, 204, -548]],
@@ -989,15 +987,15 @@ var jt = { anchor: [-628, 4, -305], slab: { x0: -715, x1: -600, z0: -400, z1: 36
     [0.536, [-108.3, 33.4, -1075.8]],
     [0.6, [-108.3, 33.4, -1075.8]],
   ],
-  li = 0.536,
-  yr = (s, t) =>
-    s === 0 || s >= be.length - 1 || be[s][0] >= li ? 0 : (be[s + 1][1][t] - be[s - 1][1][t]) / (be[s + 1][0] - be[s - 1][0]);
-function vo(s, t = [0, 0, 0]) {
-  if (s <= be[0][0]) return (t[0] = be[0][1][0]), (t[1] = be[0][1][1]), (t[2] = be[0][1][2]), t;
-  for (let e = 0; e < be.length - 1; e++) {
-    let [n, o] = be[e],
-      [r, a] = be[e + 1];
-    if (s <= r || e === be.length - 2) {
+  MOSQUITO_LAND_P = 0.536,
+  mosquitoSlope = (s, t) =>
+    s === 0 || s >= MOSQUITO_PATH.length - 1 || MOSQUITO_PATH[s][0] >= MOSQUITO_LAND_P ? 0 : (MOSQUITO_PATH[s + 1][1][t] - MOSQUITO_PATH[s - 1][1][t]) / (MOSQUITO_PATH[s + 1][0] - MOSQUITO_PATH[s - 1][0]);
+function mosquitoAt(s, t = [0, 0, 0]) {
+  if (s <= MOSQUITO_PATH[0][0]) return (t[0] = MOSQUITO_PATH[0][1][0]), (t[1] = MOSQUITO_PATH[0][1][1]), (t[2] = MOSQUITO_PATH[0][1][2]), t;
+  for (let e = 0; e < MOSQUITO_PATH.length - 1; e++) {
+    let [n, o] = MOSQUITO_PATH[e],
+      [r, a] = MOSQUITO_PATH[e + 1];
+    if (s <= r || e === MOSQUITO_PATH.length - 2) {
       let i = r - n,
         h = Math.min(1, Math.max(0, (s - n) / i)),
         l = h * h,
@@ -1006,13 +1004,13 @@ function vo(s, t = [0, 0, 0]) {
         d = c - 2 * l + h,
         p = -2 * c + 3 * l,
         f = c - l;
-      for (let m = 0; m < 3; m++) t[m] = u * o[m] + d * i * yr(e, m) + p * a[m] + f * i * yr(e + 1, m);
+      for (let m = 0; m < 3; m++) t[m] = u * o[m] + d * i * mosquitoSlope(e, m) + p * a[m] + f * i * mosquitoSlope(e + 1, m);
       return t;
     }
   }
   return t;
 }
-var Tr = [
+var TREES = [
     [-1700, -700, 1.3],
     [-1500, 900, 1.1],
     [2350, -1450, 1.85],
@@ -1024,7 +1022,7 @@ var Tr = [
     [400, 2800, 1.3],
     [-1900, 2600, 1.4],
   ],
-  Yo = {
+  PROPS = {
     myrtles: [[1600, 900, 0.85]],
     rockers: [
       [372, -478, 0.25],
@@ -1032,10 +1030,9 @@ var Tr = [
     ],
     mailbox: [1330, 2050],
   };
-import * as co from "three";
-var hi =
+var contactShadowVertex =
     "varying vec2 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }",
-  di = `
+  contactShadowFragment = `
   uniform vec2 c, hs; uniform float rad, fall, k;
   varying vec2 vW;
   void main() {
@@ -1044,33 +1041,32 @@ var hi =
     float a = d < 0. ? 1. : exp(-d / fall) * (1. - smoothstep(fall * 2.5, fall * 3.2, d));
     gl_FragColor = vec4(0., 0., 0., a * k);
   }`;
-function _o({ center: s, half: t, radius: e = 2, falloff: n = 30, strength: o = 0.5, y: r = 0.2, area: a = null }) {
+function contactShadow({ center: s, half: t, radius: e = 2, falloff: n = 30, strength: o = 0.5, y: r = 0.2, area: a = null }) {
   let i = n * 3.2,
     [h, l, c, u] = a || [s[0] - t[0] - i, s[0] + t[0] + i, s[1] - t[1] - i, s[1] + t[1] + i],
-    d = new co.PlaneGeometry(l - h, u - c);
+    d = new THREE.PlaneGeometry(l - h, u - c);
   d.rotateX(-Math.PI / 2);
-  let p = new co.ShaderMaterial({
-      vertexShader: hi,
-      fragmentShader: di,
+  let p = new THREE.ShaderMaterial({
+      vertexShader: contactShadowVertex,
+      fragmentShader: contactShadowFragment,
       transparent: !0,
       depthWrite: !1,
       polygonOffset: !0,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
       uniforms: {
-        c: { value: new co.Vector2(...s) },
-        hs: { value: new co.Vector2(...t) },
+        c: { value: new THREE.Vector2(...s) },
+        hs: { value: new THREE.Vector2(...t) },
         rad: { value: e },
         fall: { value: n },
         k: { value: o },
       },
     }),
-    f = new co.Mesh(d, p);
+    f = new THREE.Mesh(d, p);
   return f.position.set((h + l) / 2, r, (c + u) / 2), (f.renderOrder = 1), f;
 }
-import * as Ut from "three";
-var Vn = "/demo/textures/",
-  An = {
+var TEXTURE_DIR = "/demo/textures/",
+  SURFACES = {
     siding: { size: [240, 120] },
     roof: { size: [323, 323] },
     concrete: { size: [150, 150] },
@@ -1079,12 +1075,12 @@ var Vn = "/demo/textures/",
     mulch: { size: [80, 80] },
     fence: { size: [117, 117] },
   },
-  Is = null;
+  loadedTextures = null;
 /* The dusk sky for reflections, as an RGBE image: the top half holds the colour, the bottom half
    the shared exponent (grey). A lossless image instead of the old JSON text: the same pixels, a
    third of the download. It is opaque and read with colour management off, so the bytes come back
    exactly as stored. */
-async function ui(s) {
+async function loadSkyMap(s) {
   try {
     let t = await createImageBitmap(await (await fetch(s)).blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" }),
       n = t.width,
@@ -1104,17 +1100,17 @@ async function ui(s) {
           d = e[m + c * 4],
           p = l + c * 4,
           f = d ? Math.pow(2, d - 136) : 0;
-        (r[p] = Ut.DataUtils.toHalfFloat(e[u] * f)),
-          (r[p + 1] = Ut.DataUtils.toHalfFloat(e[u + 1] * f)),
-          (r[p + 2] = Ut.DataUtils.toHalfFloat(e[u + 2] * f)),
-          (r[p + 3] = Ut.DataUtils.toHalfFloat(1));
+        (r[p] = THREE.DataUtils.toHalfFloat(e[u] * f)),
+          (r[p + 1] = THREE.DataUtils.toHalfFloat(e[u + 1] * f)),
+          (r[p + 2] = THREE.DataUtils.toHalfFloat(e[u + 2] * f)),
+          (r[p + 3] = THREE.DataUtils.toHalfFloat(1));
       }
     }
-    let a = new Ut.DataTexture(r, n, o, Ut.RGBAFormat, Ut.HalfFloatType);
+    let a = new THREE.DataTexture(r, n, o, THREE.RGBAFormat, THREE.HalfFloatType);
     return (
-      (a.mapping = Ut.EquirectangularReflectionMapping),
-      (a.colorSpace = Ut.LinearSRGBColorSpace),
-      (a.magFilter = a.minFilter = Ut.LinearFilter),
+      (a.mapping = THREE.EquirectangularReflectionMapping),
+      (a.colorSpace = THREE.LinearSRGBColorSpace),
+      (a.magFilter = a.minFilter = THREE.LinearFilter),
       (a.generateMipmaps = !1),
       (a.needsUpdate = !0),
       a
@@ -1123,58 +1119,58 @@ async function ui(s) {
     return null;
   }
 }
-var Mr = () => Is,
-  Ze = (s) => (Is && Is[s]) || null;
-function br(s, t, e, n) {
+var getTextures = () => loadedTextures,
+  getSurface = (s) => (loadedTextures && loadedTextures[s]) || null;
+function loadTexture(s, t, e, n) {
   return new Promise((o) => {
     s.load(
       t,
       (r) => {
-        (r.wrapS = r.wrapT = Ut.RepeatWrapping), (r.colorSpace = e ? Ut.SRGBColorSpace : Ut.NoColorSpace), (r.anisotropy = n), o(r);
+        (r.wrapS = r.wrapT = THREE.RepeatWrapping), (r.colorSpace = e ? THREE.SRGBColorSpace : THREE.NoColorSpace), (r.anisotropy = n), o(r);
       },
       void 0,
       () => o(null),
     );
   });
 }
-async function Rr({ onProgress: s = () => {}, aniso: t = 8, timeout: e = 15e3 } = {}) {
-  let n = new Ut.TextureLoader(),
+async function loadTextures({ onProgress: s = () => {}, aniso: t = 8, timeout: e = 15e3 } = {}) {
+  let n = new THREE.TextureLoader(),
     o = [],
     r = {},
     a = 0,
     i = () => s(++a / h);
-  for (let l of Object.keys(An)) {
-    r[l] = { size: An[l].size };
+  for (let l of Object.keys(SURFACES)) {
+    r[l] = { size: SURFACES[l].size };
     for (let [c, u, d] of [
       ["map", `${l}_c.webp`, !0],
       ["normalMap", `${l}_n.webp`, !1],
       ["orm", `${l}_orm.webp`, !1],
     ])
       o.push(
-        br(n, Vn + u, d, t).then((p) => {
+        loadTexture(n, TEXTURE_DIR + u, d, t).then((p) => {
           (r[l][c] = p), i();
         }),
       );
   }
   o.push(
-    br(n, Vn + "leaf_clusters.webp", !0, 4).then((l) => {
+    loadTexture(n, TEXTURE_DIR + "leaf_clusters.webp", !0, 4).then((l) => {
       (r.leaves = l), i();
     }),
   ),
     o.push(
-      ui(Vn + "dusk_env.webp").then((l) => {
+      loadSkyMap(TEXTURE_DIR + "dusk_env.webp").then((l) => {
         (r.sky = l), i();
       }),
     );
   let h = o.length;
   await Promise.race([Promise.all(o), new Promise((l) => setTimeout(l, e))]);
-  for (let l of Object.keys(An)) {
+  for (let l of Object.keys(SURFACES)) {
     let c = r[l];
     (c.map && c.normalMap && c.orm) || delete r[l];
   }
-  return (Is = r), r;
+  return (loadedTextures = r), r;
 }
-function Re(s, { w: t = null, h: e = null, perUnit: n = null } = {}) {
+function surfaceMaps(s, { w: t = null, h: e = null, perUnit: n = null } = {}) {
   let o = n ? n / s.size[0] : t / s.size[0],
     r = n ? n / s.size[1] : e / s.size[1],
     a = (h) => {
@@ -1184,7 +1180,7 @@ function Re(s, { w: t = null, h: e = null, perUnit: n = null } = {}) {
     i = a(s.orm);
   return { map: a(s.map), normalMap: a(s.normalMap), roughnessMap: i, aoMap: i, aoMapIntensity: 1, roughness: 1 };
 }
-function Ns(s, t, { scale: e = 8, strength: n = 0.6 } = {}) {
+function addDetailNormal(s, t, { scale: e = 8, strength: n = 0.6 } = {}) {
   let o = s.onBeforeCompile;
   s.onBeforeCompile = (a, i) => {
     o?.call(s, a, i),
@@ -1197,7 +1193,7 @@ uniform sampler2D detailNormal;`,
         )
         .replace(
           "#include <normal_fragment_maps>",
-          Ut.ShaderChunk.normal_fragment_maps.replace(
+          THREE.ShaderChunk.normal_fragment_maps.replace(
             "mapN.xy *= normalScale;",
             `mapN.xy *= normalScale;
          vec3 dN = texture2D(detailNormal, vNormalMapUv * ${e.toFixed(2)}).xyz * 2. - 1.;
@@ -1208,7 +1204,7 @@ uniform sampler2D detailNormal;`,
   let r = s.customProgramCacheKey?.() || "";
   return (s.customProgramCacheKey = () => `${r}|detail${e}${n}`), s;
 }
-function Pn(s, { splash: t = [45, 100], dust: e = [0.36, 0.3, 0.23], amount: n = 0.38, streaks: o = 0.1, damp: r = 0 } = {}) {
+function addGrime(s, { splash: t = [45, 100], dust: e = [0.36, 0.3, 0.23], amount: n = 0.38, streaks: o = 0.1, damp: r = 0 } = {}) {
   let a = s.onBeforeCompile;
   s.onBeforeCompile = (h, l) => {
     a?.call(s, h, l),
@@ -1255,12 +1251,12 @@ vWthr = (modelMatrix * vec4(transformed, 1.)).xyz;`,
    photo: patchy macro variation, faint mowing stripes round the house, and, close to the lens,
    the same photo again at finer scales so the ground never magnifies into blur, shading to the
    thatch and soil that lie between the blades. */
-var LwS = { value: new Ut.Vector2() };
-function Lw(s, { period: t = 7, amount: e = 0.25, tile: n = 110 } = {}) {
+var lawnSnap = { value: new THREE.Vector2() };
+function lawnMaterial(s, { period: t = 7, amount: e = 0.25, tile: n = 110 } = {}) {
   let o = s.onBeforeCompile;
   s.onBeforeCompile = (a, i) => {
     o?.call(s, a, i),
-      (a.uniforms.lawnSnap = LwS),
+      (a.uniforms.lawnSnap = lawnSnap),
       (a.vertexShader = a.vertexShader
         .replace(
           "#include <common>",
@@ -1352,7 +1348,7 @@ varying vec2 vLawnW;`,
 /* Fine detail for surfaces the lens gets close to: the surface's own photo again at finer scales,
    as a ratio to its average colour, faded in with nearness. A texture made for a wall seen from
    across the yard otherwise magnifies into blur in a macro shot. */
-function Fd(s, { mean: t, scale: e = 5.3, near: n = 40, far: o = 260, micro: r = 23, amount: a = 0.8 } = {}) {
+function addFineDetail(s, { mean: t, scale: e = 5.3, near: n = 40, far: o = 260, micro: r = 23, amount: a = 0.8 } = {}) {
   let i = s.onBeforeCompile;
   s.onBeforeCompile = (l, c) => {
     i?.call(s, l, c),
@@ -1375,7 +1371,7 @@ function Fd(s, { mean: t, scale: e = 5.3, near: n = 40, far: o = 260, micro: r =
   let h = s.customProgramCacheKey?.() || "";
   return (s.customProgramCacheKey = () => `${h}|fine${e}${n}${o}`), s;
 }
-function ws(s, { period: t = 6, amount: e = 0.22 } = {}) {
+function addMacroVariation(s, { period: t = 6, amount: e = 0.22 } = {}) {
   let n = s.onBeforeCompile;
   s.onBeforeCompile = (r, a) => {
     n?.call(s, r, a),
@@ -1398,26 +1394,25 @@ function ws(s, { period: t = 6, amount: e = 0.22 } = {}) {
   let o = s.customProgramCacheKey?.() || "";
   return (s.customProgramCacheKey = () => `${o}|macro${t}${e}`), s;
 }
-import * as ue from "three";
-var Gn = { meta: "/demo/textures/bake.json", a: "/demo/textures/bake_a.webp", b: "/demo/textures/bake_b.webp" };
-var lo = {
+var BAKE_FILES = { meta: "/demo/textures/bake.json", a: "/demo/textures/bake_a.webp", b: "/demo/textures/bake_b.webp" };
+var bakeUniforms = {
     bakeA: { value: null },
     bakeB: { value: null },
-    bakeAtlas: { value: new ue.Vector2(1, 1) },
-    bakeO: { value: [0, 1, 2, 3, 4].map(() => new ue.Vector4()) },
-    bakeN: { value: [0, 1, 2, 3, 4].map(() => new ue.Vector4()) },
-    bakeT: { value: [0, 1, 2, 3, 4].map(() => new ue.Vector4()) },
+    bakeAtlas: { value: new THREE.Vector2(1, 1) },
+    bakeO: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4()) },
+    bakeN: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4()) },
+    bakeT: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4()) },
     bakeCount: { value: 0 },
     bakeOn: { value: 1 },
     bakeGlowOn: { value: 1 },
     bakeSpecK: { value: 0.6 },
   },
-  kr = lo,
-  Dn = null,
-  zr = () => Dn;
-function Hr(s) {
+  bakeUniformsRef = bakeUniforms,
+  lightBake = null,
+  getLightBake = () => lightBake;
+function loadImageTexture(s) {
   return new Promise((t) => {
-    new ue.TextureLoader().load(
+    new THREE.TextureLoader().load(
       s,
       (e) => t(e),
       void 0,
@@ -1425,18 +1420,18 @@ function Hr(s) {
     );
   });
 }
-async function Cr({ timeout: s = 15e3 } = {}) {
+async function loadLightBake({ timeout: s = 15e3 } = {}) {
   try {
     let t = (async () => {
-        let a = await (await fetch(Gn.meta)).json(),
-          [i, h] = await Promise.all([Hr(Gn.a), Hr(Gn.b)]);
+        let a = await (await fetch(BAKE_FILES.meta)).json(),
+          [i, h] = await Promise.all([loadImageTexture(BAKE_FILES.a), loadImageTexture(BAKE_FILES.b)]);
         if (!i || !h || !a?.volumes?.length) return null;
         for (let l of [i, h])
-          (l.colorSpace = ue.NoColorSpace),
+          (l.colorSpace = THREE.NoColorSpace),
             (l.flipY = !1),
             (l.generateMipmaps = !1),
-            (l.magFilter = l.minFilter = ue.LinearFilter),
-            (l.wrapS = l.wrapT = ue.ClampToEdgeWrapping),
+            (l.magFilter = l.minFilter = THREE.LinearFilter),
+            (l.wrapS = l.wrapT = THREE.ClampToEdgeWrapping),
             (l.needsUpdate = !0);
         return { meta: a, a: i, b: h };
       })(),
@@ -1444,23 +1439,23 @@ async function Cr({ timeout: s = 15e3 } = {}) {
     if (!e) return null;
     let { meta: n, a: o, b: r } = e;
     return (
-      (lo.bakeA.value = o),
-      (lo.bakeB.value = r),
-      lo.bakeAtlas.value.set(n.atlas[0], n.atlas[1]),
+      (bakeUniforms.bakeA.value = o),
+      (bakeUniforms.bakeB.value = r),
+      bakeUniforms.bakeAtlas.value.set(n.atlas[0], n.atlas[1]),
       n.volumes.slice(0, 5).forEach((a, i) => {
-        lo.bakeO.value[i].set(a.origin[0], a.origin[1], a.origin[2], a.voxel),
-          lo.bakeN.value[i].set(a.n[0], a.n[1], a.n[2], a.cols),
-          lo.bakeT.value[i].set(a.at[0], a.at[1], a.fade, a.origin[1] <= 0 ? 1 : 0);
+        bakeUniforms.bakeO.value[i].set(a.origin[0], a.origin[1], a.origin[2], a.voxel),
+          bakeUniforms.bakeN.value[i].set(a.n[0], a.n[1], a.n[2], a.cols),
+          bakeUniforms.bakeT.value[i].set(a.at[0], a.at[1], a.fade, a.origin[1] <= 0 ? 1 : 0);
       }),
-      (lo.bakeCount.value = Math.min(5, n.volumes.length)),
-      (Dn = n),
+      (bakeUniforms.bakeCount.value = Math.min(5, n.volumes.length)),
+      (lightBake = n),
       n
     );
   } catch {
     return null;
   }
 }
-var Sr = `
+var bakeChunk = `
 uniform sampler2D bakeA, bakeB;
 uniform vec2 bakeAtlas;
 uniform vec4 bakeO[5], bakeN[5], bakeT[5];
@@ -1503,7 +1498,7 @@ float bakeVisible(vec4 bk, float ground, vec3 n) {
   return clamp(clamp(bk.w + dot(bk.xyz, n), 0., 1.) + ground * (0.5 - 0.5 * n.y), 0., 1.);
 }
 `,
-  pi = `
+  multiBounceChunk = `
 // occluded directions aren't black: they see nearby surfaces that pass some light on, more so
 // the lighter those surfaces are (Jimenez et al. 2016, multi-bounce fit). Uses this surface's
 // brightness, not its colour, so warm concrete and brick don't tint their own corners orange.
@@ -1513,7 +1508,7 @@ vec3 bakeBounce(float v, vec3 al) {
   return vec3(max(v, ((v * a + b) * v + c) * v));
 }
 `;
-function fi(s, t, { vertex: e = !1 } = {}) {
+function applyBake(s, t, { vertex: e = !1 } = {}) {
   if (!s || !s.isMeshStandardMaterial || s.userData.baked) return s;
   s.userData.baked = !0;
   let n = s.onBeforeCompile,
@@ -1524,13 +1519,13 @@ varying vec2 vBakeX;`
       : "varying vec3 vBakeP;";
   s.onBeforeCompile = (a, i) => {
     n?.call(s, a, i),
-      Object.assign(a.uniforms, lo, { bakeStrength: t }),
+      Object.assign(a.uniforms, bakeUniforms, { bakeStrength: t }),
       (a.vertexShader = a.vertexShader
         .replace(
           "#include <common>",
           `#include <common>
 ${o}
-${e ? Sr : ""}`,
+${e ? bakeChunk : ""}`,
         )
         .replace(
           "#include <project_vertex>",
@@ -1545,7 +1540,7 @@ ${e ? Sr : ""}`,
           vBakeP = (modelMatrix * bkp).xyz;
           ${e ? "vBakeK = bakeLookup(vBakeP, normalize(inverseTransformDirection(transformedNormal, viewMatrix)), vBakeX);" : ""} }`,
         ));
-    let h = ue.ShaderChunk.lights_fragment_begin.replace(
+    let h = THREE.ShaderChunk.lights_fragment_begin.replace(
       "getDirectionalLightInfo( directionalLight, directLight );",
       `getDirectionalLightInfo( directionalLight, directLight );
 #if UNROLLED_LOOP_INDEX == 0
@@ -1557,8 +1552,8 @@ ${e ? Sr : ""}`,
         "#include <common>",
         `#include <common>
 ${o}
-${Sr}
-${pi}`,
+${bakeChunk}
+${multiBounceChunk}`,
       )
       .replace(
         "#include <lights_fragment_begin>",
@@ -1591,50 +1586,50 @@ ${pi}`,
   let r = s.customProgramCacheKey?.() || "";
   return (s.customProgramCacheKey = () => `${r}|baked${e ? "V" : ""}`), (s.needsUpdate = !0), s;
 }
-function Fn(s, t = { value: 1 }, { vertex: e = (n) => !1 } = {}) {
-  if (!Dn) return 0;
+function applyBakeToScene(s, t = { value: 1 }, { vertex: e = (n) => !1 } = {}) {
+  if (!lightBake) return 0;
   let n = 0;
   for (let o of s)
     o?.traverse((r) => {
       if (!(!r.isMesh || r.userData.noBake))
         for (let a of Array.isArray(r.material) ? r.material : [r.material])
-          a?.isMeshStandardMaterial && !a.userData.baked && (fi(a, t, { vertex: e(r) }), n++);
+          a?.isMeshStandardMaterial && !a.userData.baked && (applyBake(a, t, { vertex: e(r) }), n++);
     });
   return n;
 }
-var ho = (s, t = [0, 0, 0]) => {
-    let e = vo(s);
+var mosquitoPlus = (s, t = [0, 0, 0]) => {
+    let e = mosquitoAt(s);
     return [e[0] + t[0], e[1] + t[1], e[2] + t[2]];
   },
-  _r = jt.anchor,
-  Ln = ce.pos,
-  uo = ut.bucket,
-  mi = [Ln[0], Ln[1] - 4, Ln[2]],
-  Fe = (s, t) => [s[0] + t[0], s[1] + t[1], s[2] + t[2]],
-  Ei = (s, t, e) => [s[0] + (t[0] - s[0]) * e, s[1] + (t[1] - s[1]) * e, s[2] + (t[2] - s[2]) * e],
-  Bn = (s, t, e = 0) => {
-    let n = vo(s - 0.004),
-      o = vo(s + 0.004),
-      r = vo(s),
+  spiderAnchor = SPIDER_SITE.anchor,
+  nestPos = NEST.pos,
+  bucketPos = YARD.bucket,
+  nestBelow = [nestPos[0], nestPos[1] - 4, nestPos[2]],
+  add3 = (s, t) => [s[0] + t[0], s[1] + t[1], s[2] + t[2]],
+  lerp3 = (s, t, e) => [s[0] + (t[0] - s[0]) * e, s[1] + (t[1] - s[1]) * e, s[2] + (t[2] - s[2]) * e],
+  behindMosquito = (s, t, e = 0) => {
+    let n = mosquitoAt(s - 0.004),
+      o = mosquitoAt(s + 0.004),
+      r = mosquitoAt(s),
       a = [o[0] - n[0], o[1] - n[1], o[2] - n[2]],
       i = Math.hypot(...a) || 1;
     return [r[0] - (a[0] / i) * t, r[1] - (a[1] / i) * t + e, r[2] - (a[2] / i) * t];
   },
-  Vr = (s, t, e, n) => {
-    let o = vo(s),
+  orbitMosquito = (s, t, e, n) => {
+    let o = mosquitoAt(s),
       r = Math.cos((e * Math.PI) / 180),
       a = Math.sin((e * Math.PI) / 180),
       i = (n * Math.PI) / 180;
     return [o[0] - t * r * Math.sin(i), o[1] - t * a, o[2] + t * r * Math.cos(i)];
   },
-  Xo = [
+  CHAPTERS = [
     { id: "recluse", label: "Recluse", start: 0.94, land: 0.08 },
     { id: "wasp", label: "Paper wasp", start: 0.19, land: 0.27 },
     { id: "yard", label: "Backyard", start: 0.385, land: 0.45 },
     { id: "foundation", label: "Foundation", start: 0.59, land: 0.645 },
     { id: "home", label: "The home", start: 0.74, land: 0.812 },
   ],
-  Vo = [
+  STOPS = [
     [0.08, "landing", "the opening: low on the slab with the brown recluse crawling in front of the logs"],
     [0.112, "spider", "eased back off the spider, the logs and the slab around it"],
     [0.14, "woodpile", "up off the slab to where the woodpile meets the siding: a cellar spider in the web between them"],
@@ -1655,7 +1650,7 @@ var ho = (s, t = [0, 0, 0]) => {
     [0.873, "about", "the front of the house"],
     [0.923, "area", "the house from the side yard"],
   ];
-function Fr(s = Vo) {
+function cardWindows(s = STOPS) {
   let t = s.length,
     e = (n) => n - Math.floor(n);
   return s.map(([n], o) => {
@@ -1671,7 +1666,7 @@ function Fr(s = Vo) {
     ];
   });
 }
-var Ao = {
+var PACING = {
     loopPx: 18e3,
     floor: 0.25,
     blur: 0.003,
@@ -1687,7 +1682,7 @@ var Ao = {
       [0.936, 0.985, 2.2],
     ],
   },
-  Lr = {
+  MOVE = {
     maxTurn: 70,
     maxTravel: 4.5,
     minDur: 1.1,
@@ -1697,65 +1692,65 @@ var Ao = {
        climb to the eave, the swing from the bucket down behind the anthill, and the short hops
        along the foundation to the back door. */
     scale: (s, t) =>
-      Pr(s) && Pr(t)
+      inLoopBridge(s) && inLoopBridge(t)
         ? 1.35
-        : Wd(s) && Wd(t)
+        : inWoodpile(s) && inWoodpile(t)
           ? 1.45
-          : Ev(s) && Ev(t)
+          : inEaveToNest(s) && inEaveToNest(t)
             ? 1.15
-            : Gr(s) && Gr(t)
-              ? Ar.scale
-              : Tk(s) && Tk(t)
+            : inNestToTick(s) && inNestToTick(t)
+              ? NEST_TO_TICK.scale
+              : inTickToBucket(s) && inTickToBucket(t)
                 ? 1.5
-                : Bk(s) && Bk(t)
+                : inBucketToAnthill(s) && inBucketToAnthill(t)
                   ? 1.2
-                : Dr(s) && Dr(t)
-                  ? wi
-                  : Fz(s) && Fz(t)
+                : inAntTrail(s) && inAntTrail(t)
+                  ? ANT_TRAIL_SLOW
+                  : inFoundation(s) && inFoundation(t)
                     ? 1.25
                     : 1,
-    weight: (s) => 1 + Ar.extra * gi(s, 0.25, 0.262, 0.358, 0.374) + 1.7 * gi(s, 0.418, 0.438, 0.4585, 0.459) + 6 * gi(s, 0.508, 0.515, 0.5372, 0.5376),
+    weight: (s) => 1 + NEST_TO_TICK.extra * smoothBand(s, 0.25, 0.262, 0.358, 0.374) + 1.7 * smoothBand(s, 0.418, 0.438, 0.4585, 0.459) + 6 * smoothBand(s, 0.508, 0.515, 0.5372, 0.5376),
   },
-  Ar = { extra: 1.2, scale: 1.62 };
-function Pr(s) {
+  NEST_TO_TICK = { extra: 1.2, scale: 1.62 };
+function inLoopBridge(s) {
   return s >= 0.92 || s <= 0.081;
 }
-function Gr(s) {
+function inNestToTick(s) {
   return s >= 0.261 && s <= 0.459;
 }
-function Wd(s) {
+function inWoodpile(s) {
   return s >= 0.079 && s <= 0.193;
 }
-function Ev(s) {
+function inEaveToNest(s) {
   return s >= 0.191 && s <= 0.263;
 }
-function Bk(s) {
+function inBucketToAnthill(s) {
   return s >= 0.536 && s <= 0.613;
 }
-function Tk(s) {
+function inTickToBucket(s) {
   return s >= 0.457 && s <= 0.538;
 }
-function Fz(s) {
+function inFoundation(s) {
   return s >= 0.671 && s <= 0.719;
 }
-var wi = 2.2;
-function Dr(s) {
+var ANT_TRAIL_SLOW = 2.2;
+function inAntTrail(s) {
   return s >= 0.611 && s <= 0.633;
 }
-function gi(s, t, e, n, o) {
+function smoothBand(s, t, e, n, o) {
   let r = (a, i, h) => {
     let l = Math.min(1, Math.max(0, (h - a) / (i - a)));
     return l * l * (3 - 2 * l);
   };
   return r(t, e, s) * (1 - r(n, o, s));
 }
-var po = [
+var CAMERA_KEYS = [
   { p: 0, look: [-638, 20, -316], pos: [-760, 66, -35], fov: 28, exposure: 1.02, key: 0.85, aperture: 0.4, rim: 0.1, trace: 0 },
   { p: 0.04, look: [-630, 9, -308], pos: [-671, 28, -215], fov: 24, exposure: 1.03, key: 0.95, aperture: 0.1, rim: 0.12, trace: 0 },
   {
     p: 0.08,
-    look: Fe(_r, [0, 1.4, -1]),
-    pos: Fe(_r, [-8, 6, 17]),
+    look: add3(spiderAnchor, [0, 1.4, -1]),
+    pos: add3(spiderAnchor, [-8, 6, 17]),
     fov: 21,
     exposure: 1.05,
     key: 1,
@@ -1800,7 +1795,7 @@ var po = [
   { p: 0.228, look: [-560, 258, -432], pos: [-700, 205, -505], fov: 31, exposure: 1.03, key: 0.95, aperture: 0.3, rim: 0.12, trace: 0 },
   {
     p: 0.262,
-    look: Fe(mi, [0, -2, -3]),
+    look: add3(nestBelow, [0, -2, -3]),
     pos: [-575, 236, -412],
     fov: 30,
     exposure: 1.04,
@@ -1822,12 +1817,12 @@ var po = [
     trace: 0,
     tangent: { pz: -248.5914 },
   },
-  { p: 0.335, look: ho(0.335), pos: Vr(0.335, 30, 3, 65), fov: 30, exposure: 0.86, key: 0.95, aperture: 0.14, rim: 0.24, trace: 0 },
-  { p: 0.36, look: ho(0.36), pos: Vr(0.36, 16, -26, 43), fov: 30, exposure: 1.03, key: 0.95, aperture: 0.14, rim: 0.26, trace: 0 },
+  { p: 0.335, look: mosquitoPlus(0.335), pos: orbitMosquito(0.335, 30, 3, 65), fov: 30, exposure: 0.86, key: 0.95, aperture: 0.14, rim: 0.24, trace: 0 },
+  { p: 0.36, look: mosquitoPlus(0.36), pos: orbitMosquito(0.36, 16, -26, 43), fov: 30, exposure: 1.03, key: 0.95, aperture: 0.14, rim: 0.26, trace: 0 },
   {
     p: 0.39,
-    look: ho(0.39),
-    pos: Bn(0.39, 15, 5),
+    look: mosquitoPlus(0.39),
+    pos: behindMosquito(0.39, 15, 5),
     fov: 30,
     exposure: 1.03,
     key: 0.95,
@@ -1836,12 +1831,12 @@ var po = [
     trace: 0,
     tangent: { px: 3541.5473, py: -2903.7315, pz: -5414.4243 },
   },
-  { p: 0.418, look: ho(0.418), pos: Bn(0.418, 13, 3), fov: 30, exposure: 1.04, key: 0.97, aperture: 0.12, rim: 0.3, trace: 0 },
-  { p: 0.44, look: ho(0.44), pos: Bn(0.44, 7.5, 1.6), fov: 30, exposure: 1.05, key: 1, aperture: 0.09, rim: 0.3, trace: 0 },
+  { p: 0.418, look: mosquitoPlus(0.418), pos: behindMosquito(0.418, 13, 3), fov: 30, exposure: 1.04, key: 0.97, aperture: 0.12, rim: 0.3, trace: 0 },
+  { p: 0.44, look: mosquitoPlus(0.44), pos: behindMosquito(0.44, 7.5, 1.6), fov: 30, exposure: 1.05, key: 1, aperture: 0.09, rim: 0.3, trace: 0 },
   {
     p: 0.458,
-    look: [Qe.pos[0], 0.3, Qe.pos[2]],
-    pos: [Qe.pos[0] - 2.35, 0.86, Qe.pos[2] + 2.95],
+    look: [TICK.pos[0], 0.3, TICK.pos[2]],
+    pos: [TICK.pos[0] - 2.35, 0.86, TICK.pos[2] + 2.95],
     fov: 32,
     exposure: 1.06,
     key: 1,
@@ -1855,8 +1850,8 @@ var po = [
      the anthill is a straight push in toward the house, with no swing round afterwards. */
   {
     p: 0.492,
-    look: Ei(ho(0.492), Fe(uo, [0, 30, 0]), 0.3),
-    pos: ho(0.492, [-34, 26, -16]),
+    look: lerp3(mosquitoPlus(0.492), add3(bucketPos, [0, 30, 0]), 0.3),
+    pos: mosquitoPlus(0.492, [-34, 26, -16]),
     fov: 32,
     exposure: 1.05,
     key: 1,
@@ -1864,11 +1859,11 @@ var po = [
     rim: 0.22,
     trace: 0,
   },
-  { p: 0.514, look: ho(0.514), pos: ho(0.514, [-6, 20, -66]), fov: 36, exposure: 1.05, key: 1, aperture: 0.2, rim: 0.16, trace: 0, pull: 1.2 },
+  { p: 0.514, look: mosquitoPlus(0.514), pos: mosquitoPlus(0.514, [-6, 20, -66]), fov: 36, exposure: 1.05, key: 1, aperture: 0.2, rim: 0.16, trace: 0, pull: 1.2 },
   {
     p: 0.537,
-    look: Fe(uo, [3, 43, 10]),
-    pos: Fe(uo, [-10, 63, -47]),
+    look: add3(bucketPos, [3, 43, 10]),
+    pos: add3(bucketPos, [-10, 63, -47]),
     fov: 46,
     exposure: 1.06,
     key: 1,
@@ -1877,7 +1872,7 @@ var po = [
     trace: 0,
     pull: 1.25,
   },
-  { p: 0.566, look: Fe(uo, [60, 30, 120]), pos: Fe(uo, [0, 78, -10]), fov: 36, exposure: 1.04, key: 0.9, aperture: 0.4, rim: 0.12, trace: 0 },
+  { p: 0.566, look: add3(bucketPos, [60, 30, 120]), pos: add3(bucketPos, [0, 78, -10]), fov: 36, exposure: 1.04, key: 0.9, aperture: 0.4, rim: 0.12, trace: 0 },
   { p: 0.59, look: [70, 8, -745], pos: [-60, 75, -950], fov: 32, exposure: 1.02, key: 0.85, aperture: 0.3, rim: 0.1, trace: 0 },
   {
     p: 0.612,
@@ -1949,10 +1944,10 @@ var po = [
   { p: 0.938, look: [-590, 58, -205], pos: [-1229, 185, 791], fov: 32, exposure: 1, key: 0.7, aperture: 0.35, rim: 0.08, trace: 0.3 },
   { p: 0.966, look: [-646, 30, -325], pos: [-923, 120, 274], fov: 31, exposure: 1.01, key: 0.8, aperture: 0.38, rim: 0.1, trace: 0.1 },
 ];
-for (let s of po) s.shift ?? (s.shift = s.p >= 0.76 && s.p <= 0.93 ? 1.5 : 1);
-for (let s of po) s.aperture *= s.aperture >= 0.2 ? 1.6 : 1.25;
-for (let s of po) s.keyY ?? (s.keyY = s.p >= 0.205 && s.p <= 0.325 ? -0.55 : 0.85);
-var xi = [
+for (let s of CAMERA_KEYS) s.shift ?? (s.shift = s.p >= 0.76 && s.p <= 0.93 ? 1.5 : 1);
+for (let s of CAMERA_KEYS) s.aperture *= s.aperture >= 0.2 ? 1.6 : 1.25;
+for (let s of CAMERA_KEYS) s.keyY ?? (s.keyY = s.p >= 0.205 && s.p <= 0.325 ? -0.55 : 0.85);
+var AMBIENT_KEYS = [
     [0.922, 1],
     [0.938, 1.05],
     [0.966, 1.1],
@@ -1975,16 +1970,16 @@ var xi = [
     [0.672, 1.15],
     [0.732, 1],
   ],
-  yi = (s) => {
-    let t = xi.map(([e, n]) => [e < 0.5 && s > 0.9 ? e + 1 : e > 0.9 && s < 0.5 ? e - 1 : e, n]).sort((e, n) => e[0] - n[0]);
+  ambientAt = (s) => {
+    let t = AMBIENT_KEYS.map(([e, n]) => [e < 0.5 && s > 0.9 ? e + 1 : e > 0.9 && s < 0.5 ? e - 1 : e, n]).sort((e, n) => e[0] - n[0]);
     if (s <= t[0][0]) return t[0][1];
     for (let e = 0; e < t.length - 1; e++)
       if (s <= t[e + 1][0]) return t[e][1] + ((t[e + 1][1] - t[e][1]) * (s - t[e][0])) / (t[e + 1][0] - t[e][0]);
     return t[t.length - 1][1];
   };
-for (let s of po) s.amb ?? (s.amb = +yi(s.p).toFixed(3));
-for (let s of po) ((s.p >= 0.335 && s.p <= 0.484) || (s.p >= 0.588 && s.p <= 0.632)) && (s.exposure += 0.08);
-var no = [
+for (let s of CAMERA_KEYS) s.amb ?? (s.amb = +ambientAt(s.p).toFixed(3));
+for (let s of CAMERA_KEYS) ((s.p >= 0.335 && s.p <= 0.484) || (s.p >= 0.588 && s.p <= 0.632)) && (s.exposure += 0.08);
+var TIME_OF_DAY_KEYS = [
     [0, 0.15],
     [0.04, 0.03],
     [0.08, 0.012],
@@ -2006,15 +2001,15 @@ var no = [
     [0.966, 0.4],
     [1, 0.15],
   ],
-  vi = (s) => {
-    for (let t = 0; t < no.length - 1; t++)
-      if (s <= no[t + 1][0]) return no[t][1] + ((no[t + 1][1] - no[t][1]) * (s - no[t][0])) / (no[t + 1][0] - no[t][0]);
-    return no[no.length - 1][1];
+  timeOfDayAt = (s) => {
+    for (let t = 0; t < TIME_OF_DAY_KEYS.length - 1; t++)
+      if (s <= TIME_OF_DAY_KEYS[t + 1][0]) return TIME_OF_DAY_KEYS[t][1] + ((TIME_OF_DAY_KEYS[t + 1][1] - TIME_OF_DAY_KEYS[t][1]) * (s - TIME_OF_DAY_KEYS[t][0])) / (TIME_OF_DAY_KEYS[t + 1][0] - TIME_OF_DAY_KEYS[t][0]);
+    return TIME_OF_DAY_KEYS[TIME_OF_DAY_KEYS.length - 1][1];
   };
-for (let s of po) s.tod ?? (s.tod = +vi(s.p).toFixed(3));
-for (let s of po) s.pull ?? (s.pull = 1);
-var Br = ["exposure", "key", "aperture", "rim", "trace", "shift", "keyY", "amb", "pull", "tod"];
-function Ti(s, t, e, n) {
+for (let s of CAMERA_KEYS) s.tod ?? (s.tod = +timeOfDayAt(s.p).toFixed(3));
+for (let s of CAMERA_KEYS) s.pull ?? (s.pull = 1);
+var PARAM_CHANNELS = ["exposure", "key", "aperture", "rim", "trace", "shift", "keyY", "amb", "pull", "tod"];
+function monotoneSlope(s, t, e, n) {
   let o = s / e,
     r = t / n;
   if (o * r <= 0) return 0;
@@ -2022,7 +2017,7 @@ function Ti(s, t, e, n) {
     i = 3 * Math.min(Math.abs(o), Math.abs(r));
   return Math.sign(a) * Math.min(Math.abs(a), i);
 }
-var In = class {
+var MonotoneCurve = class {
     constructor(t, e, n = 0, o = !0, r = null) {
       (this.xs = t), (this.ys = e), (this.wrap = n), (this.n = t.length), (this.m = new Float64Array(this.n));
       for (let a = 0; a < this.n; a++) {
@@ -2035,7 +2030,7 @@ var In = class {
           [u, d] = this.at(a + 1),
           p = l - i,
           f = u - l;
-        this.m[a] = o ? Ti(c - h, d - c, p, f) : (((d - c) / f) * p + ((c - h) / p) * f) / (p + f);
+        this.m[a] = o ? monotoneSlope(c - h, d - c, p, f) : (((d - c) / f) * p + ((c - h) / p) * f) / (p + f);
       }
     }
     at(t) {
@@ -2065,11 +2060,11 @@ var In = class {
       return (2 * p - 3 * d + 1) * o + (p - 2 * d + u) * c * i + (-2 * p + 3 * d) * a + (p - d) * c * h;
     }
   },
-  Us = class {
+  CameraFilm = class {
     constructor(t, e = []) {
       (t = [...t].sort((r, a) => r.p - a.p)), (this.keys = t);
       let n = t.map((r) => r.p),
-        o = (r, a) => new In(n, t.map(r), 0, !0, t.some((i) => i.tangent?.[a] !== void 0) ? t.map((i) => i.tangent?.[a]) : null);
+        o = (r, a) => new MonotoneCurve(n, t.map(r), 0, !0, t.some((i) => i.tangent?.[a] !== void 0) ? t.map((i) => i.tangent?.[a]) : null);
       (this.ch = {
         px: o((r) => r.pos[0], "px"),
         py: o((r) => r.pos[1], "py"),
@@ -2096,7 +2091,7 @@ var In = class {
       return e;
     }
   };
-function pe(s, t, e, n, o) {
+function loopWindow(s, t, e, n, o) {
   let r = (d) => d - Math.floor(d),
     a = (d) => r(d - t),
     i = a(e),
@@ -2110,7 +2105,7 @@ function pe(s, t, e, n, o) {
   };
   return c < i ? u(0, i, c) : c <= h ? 1 : 1 - u(h, l, c);
 }
-var qs = class {
+var Pacing = class {
   constructor(t, { samples: e = 4e3, floor: n = 0.45, blur: o = 0.012, holds: r = [], regions: a = [], plateaus: i = [] } = {}) {
     let h = e,
       l = { pos: [0, 0, 0], look: [0, 0, 0], fov: 35, r: 1, params: {} },
@@ -2200,7 +2195,7 @@ var qs = class {
     return e + (r + i) / this.n;
   }
 };
-function Ir(s, t, { shotsPerSec: e = 3, free: n = 0.3, n: o = 3e3, look: r = 0.004, slow: a = [] } = {}) {
+function makeShotRate(s, t, { shotsPerSec: e = 3, free: n = 0.3, n: o = 3e3, look: r = 0.004, slow: a = [] } = {}) {
   let i = { pos: [0, 0, 0], look: [0, 0, 0], params: {} },
     h = { pos: [0, 0, 0], look: [0, 0, 0], params: {} },
     l = (m) => m - Math.floor(m),
@@ -2243,7 +2238,7 @@ function Ir(s, t, { shotsPerSec: e = 3, free: n = 0.3, n: o = 3e3, look: r = 0.0
   };
   return (f.table = p), (f.rate = u), f;
 }
-function Nr(
+function makeMoveFor(
   s,
   t,
   {
@@ -2310,7 +2305,7 @@ function Nr(
     };
   };
 }
-function Ur(s, t, e, { maxTurn: n = 120, limitScale: o = 0.55, minDur: r = 1.1, maxDur: a = 4.4, n: i = 120 } = {}) {
+function makeDurFor(s, t, e, { maxTurn: n = 120, limitScale: o = 0.55, minDur: r = 1.1, maxDur: a = 4.4, n: i = 120 } = {}) {
   let h = (d) => d - Math.floor(d),
     l = { pos: [0, 0, 0], look: [0, 0, 0], params: {} },
     c = { pos: [0, 0, 0], look: [0, 0, 0], params: {} },
@@ -2337,32 +2332,31 @@ function Ur(s, t, e, { maxTurn: n = 120, limitScale: o = 0.55, minDur: r = 1.1, 
     return Math.min(a, Math.max(r, f * 1.5 * o, m / n));
   };
 }
-import * as gt from "three";
-var Ws = new gt.Vector3(0.47, 0, -0.88).normalize();
-function Le(s, t, e, n) {
+var SUN_AZIMUTH = new THREE.Vector3(0.47, 0, -0.88).normalize();
+function todMix(s, t, e, n) {
   return n < 0.45 ? s + (t - s) * (n / 0.45) : t + (e - t) * ((n - 0.45) / 0.55);
 }
-var Qo = (s, t, e, n, o) => o.setRGB(Le(s[0], t[0], e[0], n), Le(s[1], t[1], e[1], n), Le(s[2], t[2], e[2], n)),
-  Nn = (s, t, e) => {
+var todColor = (s, t, e, n, o) => o.setRGB(todMix(s[0], t[0], e[0], n), todMix(s[1], t[1], e[1], n), todMix(s[2], t[2], e[2], n)),
+  smoothstepAlt = (s, t, e) => {
     let n = Math.min(1, Math.max(0, (e - s) / (t - s)));
     return n * n * (3 - 2 * n);
   };
-function Os(s, t = new gt.Vector3()) {
-  let e = gt.MathUtils.degToRad(Le(7, 0.4, -6, s));
-  return t.set(Ws.x * Math.cos(e), Math.sin(e), Ws.z * Math.cos(e));
+function sunDirection(s, t = new THREE.Vector3()) {
+  let e = THREE.MathUtils.degToRad(todMix(7, 0.4, -6, s));
+  return t.set(SUN_AZIMUTH.x * Math.cos(e), Math.sin(e), SUN_AZIMUTH.z * Math.cos(e));
 }
-var fe = { sun: { x: Ws.x, y: 0.1, z: Ws.z }, sunCol: { x: 1, y: 0.8, z: 0.5 }, params: { x: 0, y: 0.0015, z: 6, w: 0 } };
-gt.ShaderChunk.fog_pars_vertex = `
+var atmosphere = { sun: { x: SUN_AZIMUTH.x, y: 0.1, z: SUN_AZIMUTH.z }, sunCol: { x: 1, y: 0.8, z: 0.5 }, params: { x: 0, y: 0.0015, z: 6, w: 0 } };
+THREE.ShaderChunk.fog_pars_vertex = `
 #ifdef USE_FOG
 	varying float vFogDepth;
 	varying vec3 vFogRay;
 #endif`;
-gt.ShaderChunk.fog_vertex = `
+THREE.ShaderChunk.fog_vertex = `
 #ifdef USE_FOG
 	vFogDepth = - mvPosition.z;
 	vFogRay = ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xyz;   // world-space offset from the camera
 #endif`;
-gt.ShaderChunk.fog_pars_fragment = `
+THREE.ShaderChunk.fog_pars_fragment = `
 #ifdef USE_FOG
 	uniform vec3 fogColor;
 	varying float vFogDepth;
@@ -2377,7 +2371,7 @@ gt.ShaderChunk.fog_pars_fragment = `
 		uniform float fogFar;
 	#endif
 #endif`;
-gt.ShaderChunk.fog_fragment = `
+THREE.ShaderChunk.fog_fragment = `
 #ifdef USE_FOG
 	float fogFactor;
 	vec3 fogCol = fogColor;
@@ -2398,36 +2392,36 @@ gt.ShaderChunk.fog_fragment = `
 	}
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogCol, fogFactor );
 #endif`;
-for (let s of Object.keys(gt.ShaderLib)) {
-  let t = gt.ShaderLib[s].uniforms;
-  !t || !t.fogColor || ((t.hazeSun = { value: fe.sun }), (t.hazeSunCol = { value: fe.sunCol }), (t.hazeParams = { value: fe.params }));
+for (let s of Object.keys(THREE.ShaderLib)) {
+  let t = THREE.ShaderLib[s].uniforms;
+  !t || !t.fogColor || ((t.hazeSun = { value: atmosphere.sun }), (t.hazeSunCol = { value: atmosphere.sunCol }), (t.hazeParams = { value: atmosphere.params }));
 }
-function Un(s, t = {}) {
+function skyState(s, t = {}) {
   let e = Math.min(1, Math.max(0, s));
   return (
     (t.tod = e),
-    (t.sunDir = Os(e, t.sunDir || new gt.Vector3())),
-    (t.sunCol = Qo([1, 0.74, 0.5], [1, 0.5, 0.25], [1, 0.627, 0.44], e, t.sunCol || new gt.Color())),
-    (t.sunI = Le(4.6, 2.5, 1.3, e)),
-    (t.hemiSky = Qo([0.66, 0.76, 1], [0.56, 0.6, 0.86], [0.659, 0.698, 0.824], e, t.hemiSky || new gt.Color())),
-    (t.hemiGround = Qo([0.5, 0.4, 0.26], [0.38, 0.28, 0.2], [0.29, 0.227, 0.17], e, t.hemiGround || new gt.Color())),
-    (t.hemiI = Le(1.05, 1.25, 1.7, e)),
-    (t.envI = Le(0.62, 0.58, 0.85, e)),
-    (t.fogCol = Qo([0.5, 0.56, 0.68], [0.36, 0.33, 0.44], [0.15, 0.14, 0.2], e, t.fogCol || new gt.Color())),
-    (t.hazeSunCol = Qo([1.55, 1.05, 0.56], [1.35, 0.64, 0.3], [0.5, 0.3, 0.25], e, t.hazeSunCol || new gt.Color())),
-    (t.hazeDensity = Le(13e-6, 15e-6, 11e-6, e)),
-    (t.hazeFalloff = 1 / Le(650, 550, 450, e)),
-    (t.hazeLobe = Le(9, 10, 5, e)),
-    (t.exposure = Le(0.74, 0.86, 1, e)),
-    (t.lights = Nn(0.42, 0.82, e)),
-    (t.stars = Nn(0.7, 1, e) * 0.22),
-    (t.keyCol = Qo([1, 0.9, 0.78], [1, 0.88, 0.78], [1, 0.94, 0.88], e, t.keyCol || new gt.Color())),
-    (t.shafts = Nn(0.62, 0, e)),
-    (t.gradeWarm = Le(1, 0.8, 0.25, e)),
+    (t.sunDir = sunDirection(e, t.sunDir || new THREE.Vector3())),
+    (t.sunCol = todColor([1, 0.74, 0.5], [1, 0.5, 0.25], [1, 0.627, 0.44], e, t.sunCol || new THREE.Color())),
+    (t.sunI = todMix(4.6, 2.5, 1.3, e)),
+    (t.hemiSky = todColor([0.66, 0.76, 1], [0.56, 0.6, 0.86], [0.659, 0.698, 0.824], e, t.hemiSky || new THREE.Color())),
+    (t.hemiGround = todColor([0.5, 0.4, 0.26], [0.38, 0.28, 0.2], [0.29, 0.227, 0.17], e, t.hemiGround || new THREE.Color())),
+    (t.hemiI = todMix(1.05, 1.25, 1.7, e)),
+    (t.envI = todMix(0.62, 0.58, 0.85, e)),
+    (t.fogCol = todColor([0.5, 0.56, 0.68], [0.36, 0.33, 0.44], [0.15, 0.14, 0.2], e, t.fogCol || new THREE.Color())),
+    (t.hazeSunCol = todColor([1.55, 1.05, 0.56], [1.35, 0.64, 0.3], [0.5, 0.3, 0.25], e, t.hazeSunCol || new THREE.Color())),
+    (t.hazeDensity = todMix(13e-6, 15e-6, 11e-6, e)),
+    (t.hazeFalloff = 1 / todMix(650, 550, 450, e)),
+    (t.hazeLobe = todMix(9, 10, 5, e)),
+    (t.exposure = todMix(0.74, 0.86, 1, e)),
+    (t.lights = smoothstepAlt(0.42, 0.82, e)),
+    (t.stars = smoothstepAlt(0.7, 1, e) * 0.22),
+    (t.keyCol = todColor([1, 0.9, 0.78], [1, 0.88, 0.78], [1, 0.94, 0.88], e, t.keyCol || new THREE.Color())),
+    (t.shafts = smoothstepAlt(0.62, 0, e)),
+    (t.gradeWarm = todMix(1, 0.8, 0.25, e)),
     t
   );
 }
-var qr = `
+var skyChunk = `
   uniform vec3 sunDir; uniform float tod; uniform float time; uniform float stars;
   varying vec3 vDir;
   float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -2482,13 +2476,13 @@ var qr = `
     return col;
   }
 `;
-function qn(s = 4e4) {
-  let t = new gt.ShaderMaterial({
-      uniforms: { sunDir: { value: Os(0) }, tod: { value: 0 }, time: { value: 0 }, stars: { value: 0 } },
+function makeSky(s = 4e4) {
+  let t = new THREE.ShaderMaterial({
+      uniforms: { sunDir: { value: sunDirection(0) }, tod: { value: 0 }, time: { value: 0 }, stars: { value: 0 } },
       vertexShader:
         "varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }",
       fragmentShader:
-        qr +
+        skyChunk +
         `
       void main(){
         vec3 d = normalize(vDir);
@@ -2516,29 +2510,29 @@ function qn(s = 4e4) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
-      side: gt.BackSide,
+      side: THREE.BackSide,
       depthWrite: !1,
       fog: !1,
     }),
-    e = new gt.Mesh(new gt.SphereGeometry(s, 48, 24), t);
+    e = new THREE.Mesh(new THREE.SphereGeometry(s, 48, 24), t);
   return (e.frustumCulled = !1), (e.renderOrder = -10), e;
 }
-var gs = class {
+var SkyEnvironment = class {
   constructor(t, e, n = 128) {
     (this.renderer = t),
-      (this.scene = new gt.Scene()),
-      (this.mat = new gt.ShaderMaterial({
+      (this.scene = new THREE.Scene()),
+      (this.mat = new THREE.ShaderMaterial({
         uniforms: { sunDir: e.sunDir, tod: e.tod, time: { value: 0 }, stars: { value: 0 } },
         vertexShader:
           "varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-        fragmentShader: qr + "void main(){ gl_FragColor = vec4(sky(normalize(vDir), 0.), 1.0); }",
-        side: gt.BackSide,
+        fragmentShader: skyChunk + "void main(){ gl_FragColor = vec4(sky(normalize(vDir), 0.), 1.0); }",
+        side: THREE.BackSide,
         depthWrite: !1,
       })),
-      this.scene.add(new gt.Mesh(new gt.SphereGeometry(10, 48, 24), this.mat)),
-      (this.cube = new gt.WebGLCubeRenderTarget(n, { type: gt.HalfFloatType, generateMipmaps: !1 })),
-      (this.cubeCam = new gt.CubeCamera(0.1, 100, this.cube)),
-      (this.pmrem = new gt.PMREMGenerator(t)),
+      this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), this.mat)),
+      (this.cube = new THREE.WebGLCubeRenderTarget(n, { type: THREE.HalfFloatType, generateMipmaps: !1 })),
+      (this.cubeCam = new THREE.CubeCamera(0.1, 100, this.cube)),
+      (this.pmrem = new THREE.PMREMGenerator(t)),
       (this.target = null),
       (this.last = -1);
   }
@@ -2551,20 +2545,18 @@ var gs = class {
         this.target.texture);
   }
 };
-import * as Wr from "three";
-function Or() {
-  return new Wr.Color(0.15, 0.14, 0.2);
+function fogColor() {
+  return new THREE.Color(0.15, 0.14, 0.2);
 }
-import * as Et from "three";
-var xs = {
-    keyDir: { value: new Et.Vector3(0, 1, 0) },
-    keyColor: { value: new Et.Color(1, 0.94, 0.86) },
-    glowDir: { value: new Et.Vector3(-0.28, 0.2, -1).normalize() },
-    glowColor: { value: new Et.Color(1, 0.6, 0.42) },
-    ambient: { value: new Et.Color(0.1, 0.105, 0.13) },
+var webLighting = {
+    keyDir: { value: new THREE.Vector3(0, 1, 0) },
+    keyColor: { value: new THREE.Color(1, 0.94, 0.86) },
+    glowDir: { value: new THREE.Vector3(-0.28, 0.2, -1).normalize() },
+    glowColor: { value: new THREE.Color(1, 0.6, 0.42) },
+    ambient: { value: new THREE.Color(0.1, 0.105, 0.13) },
     viewH: { value: 900 },
   },
-  bi = `
+  webVertexShader = `
   attribute vec3 aT; attribute float aSide; attribute float aRad; attribute float aVar;
   uniform float viewH;
   varying vec3 vT; varying vec3 vW; varying float vSide; varying float vFade; varying float vVar;
@@ -2582,7 +2574,7 @@ var xs = {
     vT = T; vW = wp.xyz; vSide = aSide; vVar = aVar;
     gl_Position = projectionMatrix * viewMatrix * wp;
   }`,
-  Mi = `
+  webFragmentShader = `
   uniform vec3 keyDir, keyColor, glowDir, glowColor, ambient; uniform float opacity, glint;
   varying vec3 vT; varying vec3 vW; varying float vSide; varying float vFade; varying float vVar;
   float kk(vec3 T, vec3 H){ float d = dot(T, H); return sqrt(max(0., 1. - d * d)); }
@@ -2601,17 +2593,17 @@ var xs = {
     if (a < 0.003) discard;
     gl_FragColor = vec4(col, a);
   }`;
-function Ri({ opacity: s = 0.6, glint: t = 1 } = {}) {
-  return new Et.ShaderMaterial({
-    uniforms: { ...xs, opacity: { value: s }, glint: { value: t } },
-    vertexShader: bi,
-    fragmentShader: Mi,
+function webMaterial({ opacity: s = 0.6, glint: t = 1 } = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...webLighting, opacity: { value: s }, glint: { value: t } },
+    vertexShader: webVertexShader,
+    fragmentShader: webFragmentShader,
     transparent: !0,
     depthWrite: !1,
-    side: Et.DoubleSide,
+    side: THREE.DoubleSide,
   });
 }
-function ys(s, t = {}) {
+function webStrands(s, t = {}) {
   let e = 0,
     n = 0;
   for (let m of s) (e += m.pts.length * 2), (n += (m.pts.length - 1) * 6);
@@ -2623,7 +2615,7 @@ function ys(s, t = {}) {
     l = new Uint32Array(n),
     c = 0,
     u = 0,
-    d = new Et.Vector3();
+    d = new THREE.Vector3();
   for (let m of s) {
     let b = m.pts.length,
       S = c;
@@ -2644,15 +2636,15 @@ function ys(s, t = {}) {
       }
     }
   }
-  let p = new Et.BufferGeometry();
-  p.setAttribute("position", new Et.BufferAttribute(o, 3)),
-    p.setAttribute("aT", new Et.BufferAttribute(r, 3)),
-    p.setAttribute("aSide", new Et.BufferAttribute(a, 1)),
-    p.setAttribute("aRad", new Et.BufferAttribute(i, 1)),
-    p.setAttribute("aVar", new Et.BufferAttribute(h, 1)),
-    p.setIndex(new Et.BufferAttribute(l, 1)),
+  let p = new THREE.BufferGeometry();
+  p.setAttribute("position", new THREE.BufferAttribute(o, 3)),
+    p.setAttribute("aT", new THREE.BufferAttribute(r, 3)),
+    p.setAttribute("aSide", new THREE.BufferAttribute(a, 1)),
+    p.setAttribute("aRad", new THREE.BufferAttribute(i, 1)),
+    p.setAttribute("aVar", new THREE.BufferAttribute(h, 1)),
+    p.setIndex(new THREE.BufferAttribute(l, 1)),
     p.computeBoundingSphere();
-  let f = new Et.Mesh(p, Ri(t));
+  let f = new THREE.Mesh(p, webMaterial(t));
   if (((f.renderOrder = 3), (f.frustumCulled = !0), (f.userData.noOcclude = !0), t.dew !== 0)) {
     let m = 1 + s.length * 7919,
       b = () => (m = (m * 16807) % 2147483647) / 2147483647,
@@ -2661,8 +2653,8 @@ function ys(s, t = {}) {
       for (let g = 1; g < M.pts.length - 1; g++) b() < (t.dew ?? 0.03) && S.push([M.pts[g], Math.max(0.025, M.r * (1.4 + b() * 2.2))]);
     if (S.length) {
       let M = Math.min(S.length, 60),
-        g = new Et.InstancedMesh(Hi, Si, M),
-        T = new Et.Matrix4();
+        g = new THREE.InstancedMesh(dewGeometry, dewMaterial, M),
+        T = new THREE.Matrix4();
       for (let R = 0; R < M; R++) {
         let [v, E] = S[R];
         T.makeScale(E, E * 0.92, E).setPosition(v.x, v.y - E * 0.5, v.z), g.setMatrixAt(R, T);
@@ -2672,9 +2664,9 @@ function ys(s, t = {}) {
   }
   return f;
 }
-var Hi = new Et.IcosahedronGeometry(1, 0),
-  Si = new Et.MeshStandardMaterial({ color: 14673642, roughness: 0.04, metalness: 0, envMapIntensity: 2.2, emissive: 1711394 });
-function Ko(s, t, e, n = 14) {
+var dewGeometry = new THREE.IcosahedronGeometry(1, 0),
+  dewMaterial = new THREE.MeshStandardMaterial({ color: 14673642, roughness: 0.04, metalness: 0, envMapIntensity: 2.2, emissive: 1711394 });
+function sagCurve(s, t, e, n = 14) {
   let o = [],
     r = s.distanceTo(t);
   for (let a = 0; a <= n; a++) {
@@ -2684,10 +2676,10 @@ function Ko(s, t, e, n = 14) {
   }
   return o;
 }
-function $r(s, t, e, { count: n = 160, seed: o = 1, r = 0.006, droop: a = 0.25 } = {}) {
-  let i = xt(o),
+function webSheetStrands(s, t, e, { count: n = 160, seed: o = 1, r = 0.006, droop: a = 0.25 } = {}) {
+  let i = seededRandom(o),
     h = [],
-    l = new Et.Vector3().crossVectors(t, e).normalize(),
+    l = new THREE.Vector3().crossVectors(t, e).normalize(),
     c = (u, d) => {
       let p = (1 - u * u) * (1 - d * d) * a * Math.min(t.length(), e.length());
       return s
@@ -2695,7 +2687,7 @@ function $r(s, t, e, { count: n = 160, seed: o = 1, r = 0.006, droop: a = 0.25 }
         .addScaledVector(t, u)
         .addScaledVector(e, d)
         .addScaledVector(l, -p)
-        .add(new Et.Vector3(0, -p * 0.5, 0));
+        .add(new THREE.Vector3(0, -p * 0.5, 0));
     };
   for (let u = 0; u < n; u++) {
     let d = () => (i() + i() + i()) / 1.5 - 1,
@@ -2716,14 +2708,14 @@ function $r(s, t, e, { count: n = 160, seed: o = 1, r = 0.006, droop: a = 0.25 }
   }
   return h;
 }
-var Zo = null;
-function ki() {
-  if (Zo) return Zo;
+var webSheetTextureCache = null;
+function webSheetTexture() {
+  if (webSheetTextureCache) return webSheetTextureCache;
   let s = 512,
     t = document.createElement("canvas");
   t.width = t.height = s;
   let e = t.getContext("2d"),
-    n = xt(77);
+    n = seededRandom(77);
   e.lineCap = "round";
   for (let o = 0; o < 2600; o++) {
     let r = s / 2 + (n() - 0.5) * s * 0.8 * Math.sqrt(n()),
@@ -2739,13 +2731,13 @@ function ki() {
       e.quadraticCurveTo(r + l, a - l, r + (Math.cos(h) * i) / 2, a + (Math.sin(h) * i) / 2),
       e.stroke();
   }
-  return (Zo = new Et.CanvasTexture(t)), (Zo.colorSpace = Et.SRGBColorSpace), (Zo.anisotropy = 4), Zo;
+  return (webSheetTextureCache = new THREE.CanvasTexture(t)), (webSheetTextureCache.colorSpace = THREE.SRGBColorSpace), (webSheetTextureCache.anisotropy = 4), webSheetTextureCache;
 }
-function jr(s, t, e, { opacity: n = 0.32, droop: o = 0.25 } = {}) {
-  let r = new Et.PlaneGeometry(2, 2, 8, 8),
+function webSheet(s, t, e, { opacity: n = 0.32, droop: o = 0.25 } = {}) {
+  let r = new THREE.PlaneGeometry(2, 2, 8, 8),
     a = r.attributes.position,
-    i = new Et.Vector3().crossVectors(t, e).normalize(),
-    h = new Et.Vector3();
+    i = new THREE.Vector3().crossVectors(t, e).normalize(),
+    h = new THREE.Vector3();
   for (let c = 0; c < a.count; c++) {
     let u = (a.getX(c) / 2) * 2,
       d = (a.getY(c) / 2) * 2,
@@ -2753,14 +2745,14 @@ function jr(s, t, e, { opacity: n = 0.32, droop: o = 0.25 } = {}) {
     h.copy(s).addScaledVector(t, u).addScaledVector(e, d).addScaledVector(i, -p), (h.y -= p * 0.5), a.setXYZ(c, h.x, h.y, h.z);
   }
   r.computeVertexNormals();
-  let l = new Et.Mesh(
+  let l = new THREE.Mesh(
     r,
-    new Et.MeshStandardMaterial({
-      map: ki(),
+    new THREE.MeshStandardMaterial({
+      map: webSheetTexture(),
       transparent: !0,
       opacity: n,
       depthWrite: !1,
-      side: Et.DoubleSide,
+      side: THREE.DoubleSide,
       roughness: 0.8,
       color: 13224914,
       emissive: 789776,
@@ -2768,16 +2760,14 @@ function jr(s, t, e, { opacity: n = 0.32, droop: o = 0.25 } = {}) {
   );
   return (l.renderOrder = 2), (l.userData.noOcclude = !0), l;
 }
-import * as y from "three";
-import * as _e from "three";
-var zi = `
+var roomVertexShader = `
   varying vec3 vP; varying vec3 vCam;
   void main() {
     vP = position;
     vCam = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
   }`,
-  Ci = `
+  roomFragmentShader = `
   uniform vec3 room;      // half width, depth, x offset of the room centre from the window centre
   uniform vec2 yr;        // floor and ceiling height relative to the window centre
   uniform vec2 win;       // half size of the opening
@@ -2869,13 +2859,13 @@ var zi = `
     }
     gl_FragColor = vec4(col, 1.);
   }`,
-  Yr = [
+  ROOM_PALETTES = [
     { wall: [0.78, 0.7, 0.6], floor: [0.42, 0.27, 0.16], sofa: [0.25, 0.3, 0.34], art: [0.3, 0.42, 0.45] },
     { wall: [0.72, 0.73, 0.68], floor: [0.5, 0.36, 0.22], sofa: [0.42, 0.3, 0.22], art: [0.6, 0.4, 0.25] },
     { wall: [0.8, 0.74, 0.66], floor: [0.36, 0.24, 0.15], sofa: [0.32, 0.26, 0.3], art: [0.25, 0.35, 0.28] },
   ];
-function Xr({ w: s, h: t, sill: e, lit: n, seed: o = 1 }) {
-  let r = Yr[o % Yr.length],
+function windowRoom({ w: s, h: t, sill: e, lit: n, seed: o = 1 }) {
+  let r = ROOM_PALETTES[o % ROOM_PALETTES.length],
     a = (u) => {
       let d = Math.sin(o * 91.7 + u * 13.1) * 43758.5453;
       return d - Math.floor(d);
@@ -2884,28 +2874,28 @@ function Xr({ w: s, h: t, sill: e, lit: n, seed: o = 1 }) {
     h = 244 - e - t / 2,
     l = 170 + a(1) * 70,
     c = (a(2) - 0.5) * 90;
-  return new _e.ShaderMaterial({
-    vertexShader: zi,
-    fragmentShader: Ci,
+  return new THREE.ShaderMaterial({
+    vertexShader: roomVertexShader,
+    fragmentShader: roomFragmentShader,
     uniforms: {
-      room: { value: new _e.Vector3(l, 360 + a(3) * 120, c) },
-      yr: { value: new _e.Vector2(i, h) },
-      win: { value: new _e.Vector2(s / 2, t / 2) },
+      room: { value: new THREE.Vector3(l, 360 + a(3) * 120, c) },
+      yr: { value: new THREE.Vector2(i, h) },
+      win: { value: new THREE.Vector2(s / 2, t / 2) },
       lit: { value: n ? 1 : 0.06 },
-      lamp: { value: new _e.Vector3((a(4) > 0.5 ? 1 : -1) * (l - 45), i + 135, -(220 + a(5) * 100)) },
-      wallCol: { value: new _e.Color(...r.wall) },
-      floorCol: { value: new _e.Color(...r.floor) },
-      sofaCol: { value: new _e.Color(...r.sofa) },
-      artCol: { value: new _e.Color(...r.art) },
+      lamp: { value: new THREE.Vector3((a(4) > 0.5 ? 1 : -1) * (l - 45), i + 135, -(220 + a(5) * 100)) },
+      wallCol: { value: new THREE.Color(...r.wall) },
+      floorCol: { value: new THREE.Color(...r.floor) },
+      sofaCol: { value: new THREE.Color(...r.sofa) },
+      artCol: { value: new THREE.Color(...r.art) },
       curtain: { value: 0.22 + a(6) * 0.14 },
       dusk: { value: 1 },
     },
   });
 }
-var C = X,
-  le = C.x1 - C.x0,
-  Zt = C.z1 - C.z0;
-function Po(s, t, e) {
+var layout = HOUSE,
+  houseWidth = layout.x1 - layout.x0,
+  houseDepth = layout.z1 - layout.z0;
+function repeatTextures(s, t, e) {
   let n = {};
   for (let [o, r] of Object.entries(s)) {
     let a = r.clone();
@@ -2913,11 +2903,11 @@ function Po(s, t, e) {
   }
   return n;
 }
-var Qr = {
+var traceShader = {
     uniforms: {
       reveal: { value: 0 },
       time: { value: 0 },
-      color: { value: new y.Color(0.85, 0.05, 0.07) },
+      color: { value: new THREE.Color(0.85, 0.05, 0.07) },
       intensity: { value: 1.1 },
       hover: { value: 0 },
       fade: { value: 1 },
@@ -2934,8 +2924,8 @@ var Qr = {
       gl_FragColor = vec4(color * intensity * (1. + hover * 1.2), a);
     }`,
   },
-  Zr = {
-    uniforms: { reveal: { value: 0 }, time: { value: 0 }, color: { value: new y.Color(0.75, 0.04, 0.06) } },
+  traceFillShader = {
+    uniforms: { reveal: { value: 0 }, time: { value: 0 }, color: { value: new THREE.Color(0.75, 0.04, 0.06) } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
     fragmentShader: `
     uniform float reveal, time; uniform vec3 color; varying vec2 vUv;
@@ -2945,30 +2935,30 @@ var Qr = {
       gl_FragColor = vec4(color, a);
     }`,
   };
-function vs(s, t) {
-  let e = new y.CatmullRomCurve3(s, !1, "catmullrom", 0),
+function traceTube(s, t) {
+  let e = new THREE.CatmullRomCurve3(s, !1, "catmullrom", 0),
     n = Math.max(16, Math.floor(e.getLength() / 8)),
-    o = new y.TubeGeometry(e, n, t, 5, !1),
-    r = new y.ShaderMaterial({
-      ...Qr,
-      uniforms: y.UniformsUtils.clone(Qr.uniforms),
+    o = new THREE.TubeGeometry(e, n, t, 5, !1),
+    r = new THREE.ShaderMaterial({
+      ...traceShader,
+      uniforms: THREE.UniformsUtils.clone(traceShader.uniforms),
       transparent: !0,
       depthWrite: !1,
-      blending: y.AdditiveBlending,
+      blending: THREE.AdditiveBlending,
     }),
-    a = new y.Mesh(o, r);
+    a = new THREE.Mesh(o, r);
   return (a.renderOrder = 5), a;
 }
-function $s(s, t, e, n, o, r) {
+function openingOutline(s, t, e, n, o, r) {
   return [
     [-e / 2, -n / 2],
     [e / 2, -n / 2],
     [e / 2, n / 2],
     [-e / 2, n / 2],
     [-e / 2, -n / 2 + 0.01],
-  ].map(([i, h]) => (o === "z" ? new y.Vector3(s + i, t + h, r) : new y.Vector3(r, t + h, s + i)));
+  ].map(([i, h]) => (o === "z" ? new THREE.Vector3(s + i, t + h, r) : new THREE.Vector3(r, t + h, s + i)));
 }
-function _i(s, t, e, n, o = null) {
+function wallWithOpenings(s, t, e, n, o = null) {
   let r = [...new Set([-s, s, ...n.flatMap((d) => [d[0], d[2]])])].sort((d, p) => d - p),
     a = [...new Set([t, e, ...n.flatMap((d) => [d[1], d[3]])])].sort((d, p) => d - p),
     i = [],
@@ -2990,52 +2980,52 @@ function _i(s, t, e, n, o = null) {
       p = l(0, o);
     for (let f = 0; f < d.length - 1; f++) h.push(d[f], d[f + 1], p);
   }
-  let c = new y.BufferGeometry();
-  c.setAttribute("position", new y.Float32BufferAttribute(i, 3));
+  let c = new THREE.BufferGeometry();
+  c.setAttribute("position", new THREE.Float32BufferAttribute(i, 3));
   let u = [];
   for (let d = 0; d < i.length; d += 3) u.push(i[d] / 90, (i[d + 1] - t) / 90);
-  return c.setAttribute("uv", new y.Float32BufferAttribute(u, 2)), c.setIndex(h), c.computeVertexNormals(), c;
+  return c.setAttribute("uv", new THREE.Float32BufferAttribute(u, 2)), c.setIndex(h), c.computeVertexNormals(), c;
 }
-function Kr(s) {
-  let t = new y.Group();
+function buildHouse(s) {
+  let t = new THREE.Group();
   t.name = "house";
   let e = s.texSize,
-    n = Es(e, 17, [0.5, 0.49, 0.47]),
-    o = { found: Ze("concrete"), siding: Ze("siding"), roof: Ze("roof"), concrete: Ze("concrete") },
+    n = concreteMaps(e, 17, [0.5, 0.49, 0.47]),
+    o = { found: getSurface("concrete"), siding: getSurface("siding"), roof: getSurface("roof"), concrete: getSurface("concrete") },
     r = (W) =>
-      Pn(
+      addGrime(
         o.found
-          ? Fd(
-              Ns(
-                new y.MeshStandardMaterial({
-                  ...Re({ ...o.found, size: [110, 110] }, { w: W, h: C.floor }),
+          ? addFineDetail(
+              addDetailNormal(
+                new THREE.MeshStandardMaterial({
+                  ...surfaceMaps({ ...o.found, size: [110, 110] }, { w: W, h: layout.floor }),
                   color: 13223357,
-                  normalScale: new y.Vector2(0.8, 0.8),
+                  normalScale: new THREE.Vector2(0.8, 0.8),
                 }),
                 n.normalMap,
                 { scale: 110 / 12, strength: 0.45 },
               ),
               { mean: [0.1469, 0.1271, 0.0992], scale: 6.1 },
             )
-          : new y.MeshStandardMaterial({ ...Po(n, W / 36, C.floor / 36), roughness: 0.95, normalScale: new y.Vector2(0.45, 0.45) }),
+          : new THREE.MeshStandardMaterial({ ...repeatTextures(n, W / 36, layout.floor / 36), roughness: 0.95, normalScale: new THREE.Vector2(0.45, 0.45) }),
         { splash: [0, 14], dust: [0.3, 0.26, 0.21], amount: 0.15, streaks: 0, damp: 0.18 },
       ),
-    a = Sn(e, 41, [0.2, 0.205, 0.215], 6),
-    i = new y.MeshStandardMaterial({ color: 14276303, roughness: 0.55 }),
-    h = Sn(512, 53, [0.85, 0.84, 0.8], 24),
-    l = dr(e, 11),
-    c = new y.MeshStandardMaterial({ color: 3879467, roughness: 0.42, metalness: 0.3 });
+    a = sidingMaps(e, 41, [0.2, 0.205, 0.215], 6),
+    i = new THREE.MeshStandardMaterial({ color: 14276303, roughness: 0.55 }),
+    h = sidingMaps(512, 53, [0.85, 0.84, 0.8], 24),
+    l = shingleMaps(e, 11),
+    c = new THREE.MeshStandardMaterial({ color: 3879467, roughness: 0.42, metalness: 0.3 });
   for (let [W, Y, J, dt] of [
-    [le, 0, C.z1, 0],
-    [le, 0, C.z0, Math.PI],
-    [Zt, C.x1, 0, Math.PI / 2],
-    [Zt, C.x0, 0, -Math.PI / 2],
+    [houseWidth, 0, layout.z1, 0],
+    [houseWidth, 0, layout.z0, Math.PI],
+    [houseDepth, layout.x1, 0, Math.PI / 2],
+    [houseDepth, layout.x0, 0, -Math.PI / 2],
   ]) {
-    let ct = new y.Mesh(new y.PlaneGeometry(W, C.floor), r(W));
-    ct.position.set(Y, C.floor / 2, J), (ct.rotation.y = dt), (ct.receiveShadow = !0), t.add(ct);
+    let ct = new THREE.Mesh(new THREE.PlaneGeometry(W, layout.floor), r(W));
+    ct.position.set(Y, layout.floor / 2, J), (ct.rotation.y = dt), (ct.receiveShadow = !0), t.add(ct);
   }
-  let u = new y.Mesh(new y.BoxGeometry(le, 2, Zt), r(le));
-  (u.position.y = C.floor - 1), t.add(u);
+  let u = new THREE.Mesh(new THREE.BoxGeometry(houseWidth, 2, houseDepth), r(houseWidth));
+  (u.position.y = layout.floor - 1), t.add(u);
   let d = [
       [-420, "front", !0, 3],
       [-200, "front", !0, 5],
@@ -3048,21 +3038,21 @@ function Kr(s) {
     p = 92,
     f = 2.2,
     m = 1.5,
-    b = C.floor + m,
-    S = C.soffit - b,
+    b = layout.floor + m,
+    S = layout.soffit - b,
     M = b + S / 2,
-    g = (W) => C.ridge - Math.abs(W) * C.pitch,
-    T = Pn(
+    g = (W) => layout.ridge - Math.abs(W) * layout.pitch,
+    T = addGrime(
       o.siding
-        ? new y.MeshStandardMaterial({ ...Re(o.siding, { perUnit: 90 }), color: 3816513, normalScale: new y.Vector2(1.1, 1.1) })
-        : new y.MeshStandardMaterial({ ...Po(a, 1, 1), roughness: 0.62, normalScale: new y.Vector2(1.2, 1.2) }),
-      { splash: [C.floor, C.floor + 45], dust: [0.2, 0.17, 0.13], amount: 0.42, streaks: 0.12 },
+        ? new THREE.MeshStandardMaterial({ ...surfaceMaps(o.siding, { perUnit: 90 }), color: 3816513, normalScale: new THREE.Vector2(1.1, 1.1) })
+        : new THREE.MeshStandardMaterial({ ...repeatTextures(a, 1, 1), roughness: 0.62, normalScale: new THREE.Vector2(1.2, 1.2) }),
+      { splash: [layout.floor, layout.floor + 45], dust: [0.2, 0.17, 0.13], amount: 0.42, streaks: 0.12 },
     ),
     R = {
-      front: { len: le + 2 * f, x: 0, z: C.z1 + f, ry: 0, local: (W) => W, gable: !1 },
-      back: { len: le + 2 * f, x: 0, z: C.z0 - f, ry: Math.PI, local: (W) => -W, gable: !1 },
-      left: { len: Zt + 2 * f, x: C.x0 - f, z: 0, ry: -Math.PI / 2, local: (W) => W, gable: !0 },
-      right: { len: Zt + 2 * f, x: C.x1 + f, z: 0, ry: Math.PI / 2, local: (W) => -W, gable: !0 },
+      front: { len: houseWidth + 2 * f, x: 0, z: layout.z1 + f, ry: 0, local: (W) => W, gable: !1 },
+      back: { len: houseWidth + 2 * f, x: 0, z: layout.z0 - f, ry: Math.PI, local: (W) => -W, gable: !1 },
+      left: { len: houseDepth + 2 * f, x: layout.x0 - f, z: 0, ry: -Math.PI / 2, local: (W) => W, gable: !0 },
+      right: { len: houseDepth + 2 * f, x: layout.x1 + f, z: 0, ry: Math.PI / 2, local: (W) => -W, gable: !0 },
     };
   for (let [W, Y] of Object.entries(R)) {
     let J = Y.len / 2,
@@ -3070,180 +3060,180 @@ function Kr(s) {
         .filter((se) => se[1] === W)
         .map(([se, , , , oe = 100, Xt = 132]) => {
           let ae = Y.local(se),
-            He = C.floor + p;
+            He = layout.floor + p;
           return [ae - oe / 2, He, ae + oe / 2, He + Xt];
         }),
-      ct = _i(J, b, g(Zt / 2 + f), dt, Y.gable ? C.ridge : null),
-      tt = new y.Mesh(ct, T);
+      ct = wallWithOpenings(J, b, g(houseDepth / 2 + f), dt, Y.gable ? layout.ridge : null),
+      tt = new THREE.Mesh(ct, T);
     tt.position.set(Y.x, 0, Y.z), (tt.rotation.y = Y.ry), (tt.castShadow = tt.receiveShadow = !0), t.add(tt);
     let wt = Y.x,
       vt = Y.z,
       Pt = Y.ry,
       Dt = Y.len,
-      qt = new y.Mesh(new y.BoxGeometry(Dt, 1.2, f), new y.MeshStandardMaterial({ color: 1710877, roughness: 0.7 }));
-    qt.position.set(0, C.floor + m + 0.6, -f / 2 - 0.2),
-      qt.applyMatrix4(new y.Matrix4().makeRotationY(Pt)),
-      qt.position.add(new y.Vector3(wt, 0, vt)),
+      qt = new THREE.Mesh(new THREE.BoxGeometry(Dt, 1.2, f), new THREE.MeshStandardMaterial({ color: 1710877, roughness: 0.7 }));
+    qt.position.set(0, layout.floor + m + 0.6, -f / 2 - 0.2),
+      qt.applyMatrix4(new THREE.Matrix4().makeRotationY(Pt)),
+      qt.position.add(new THREE.Vector3(wt, 0, vt)),
       t.add(qt);
-    let te = new y.Mesh(new y.PlaneGeometry(Dt, m + 3.2), new y.MeshBasicMaterial({ color: 131586 }));
-    te.position.set(0, C.floor + m / 2 - 1.5, -f + 0.25),
-      te.applyMatrix4(new y.Matrix4().makeRotationY(Pt)),
-      te.position.add(new y.Vector3(wt, 0, vt)),
+    let te = new THREE.Mesh(new THREE.PlaneGeometry(Dt, m + 3.2), new THREE.MeshBasicMaterial({ color: 131586 }));
+    te.position.set(0, layout.floor + m / 2 - 1.5, -f + 0.25),
+      te.applyMatrix4(new THREE.Matrix4().makeRotationY(Pt)),
+      te.position.add(new THREE.Vector3(wt, 0, vt)),
       t.add(te);
   }
   for (let [W, Y] of [
-    [C.x0, C.z0],
-    [C.x1, C.z0],
-    [C.x0, C.z1],
-    [C.x1, C.z1],
+    [layout.x0, layout.z0],
+    [layout.x1, layout.z0],
+    [layout.x0, layout.z1],
+    [layout.x1, layout.z1],
   ]) {
-    let J = new y.Mesh(new y.BoxGeometry(11, S, 11), i);
+    let J = new THREE.Mesh(new THREE.BoxGeometry(11, S, 11), i);
     J.position.set(W + Math.sign(W) * 3.5, M, Y + Math.sign(Y) * 3.5), (J.castShadow = !0), t.add(J);
   }
   for (let W of [1, -1]) {
-    let Y = new y.Mesh(new y.BoxGeometry(4, 50, 40), i);
-    Y.position.set(W * (le / 2 + 3), C.wallTop + 70, 0), t.add(Y);
-    let J = new y.Mesh(new y.PlaneGeometry(32, 42), new y.MeshStandardMaterial({ color: 1118481, roughness: 0.8 }));
-    J.position.set(W * (le / 2 + 5.1), C.wallTop + 70, 0), (J.rotation.y = (W * Math.PI) / 2), t.add(J);
+    let Y = new THREE.Mesh(new THREE.BoxGeometry(4, 50, 40), i);
+    Y.position.set(W * (houseWidth / 2 + 3), layout.wallTop + 70, 0), t.add(Y);
+    let J = new THREE.Mesh(new THREE.PlaneGeometry(32, 42), new THREE.MeshStandardMaterial({ color: 1118481, roughness: 0.8 }));
+    J.position.set(W * (houseWidth / 2 + 5.1), layout.wallTop + 70, 0), (J.rotation.y = (W * Math.PI) / 2), t.add(J);
   }
   {
-    let Y = Zt / 2 - 8,
-      J = new y.Shape();
-    J.moveTo(-Y, 1), J.lineTo(Y, 1), J.lineTo(Y, g(Y) - 8), J.lineTo(0, C.ridge - 8), J.lineTo(-Y, g(Y) - 8), J.closePath();
-    let dt = new y.ExtrudeGeometry(J, { depth: le - 16, bevelEnabled: !1 });
-    dt.rotateY(Math.PI / 2), dt.translate(C.x0 + 8, 0, 0);
-    let ct = new y.MeshBasicMaterial({ color: 328708 });
-    (ct.userData.blocker = !0), t.add(new y.Mesh(dt, ct));
+    let Y = houseDepth / 2 - 8,
+      J = new THREE.Shape();
+    J.moveTo(-Y, 1), J.lineTo(Y, 1), J.lineTo(Y, g(Y) - 8), J.lineTo(0, layout.ridge - 8), J.lineTo(-Y, g(Y) - 8), J.closePath();
+    let dt = new THREE.ExtrudeGeometry(J, { depth: houseWidth - 16, bevelEnabled: !1 });
+    dt.rotateY(Math.PI / 2), dt.translate(layout.x0 + 8, 0, 0);
+    let ct = new THREE.MeshBasicMaterial({ color: 328708 });
+    (ct.userData.blocker = !0), t.add(new THREE.Mesh(dt, ct));
   }
   let v = 35,
-    E = C.x0 - v,
-    w = C.x1 + v,
-    k = Math.hypot(Zt / 2 + C.overhang, C.ridge - C.eaveY),
+    E = layout.x0 - v,
+    w = layout.x1 + v,
+    k = Math.hypot(houseDepth / 2 + layout.overhang, layout.ridge - layout.eaveY),
     A = o.roof
-      ? ws(new y.MeshStandardMaterial({ ...Re(o.roof, { perUnit: 140 }), color: 9342608, side: y.DoubleSide }), {
+      ? addMacroVariation(new THREE.MeshStandardMaterial({ ...surfaceMaps(o.roof, { perUnit: 140 }), color: 9342608, side: THREE.DoubleSide }), {
           period: 2.5,
           amount: 0.12,
         })
-      : new y.MeshStandardMaterial({ ...Po(l, 1, 1), roughness: 0.92, side: y.DoubleSide });
+      : new THREE.MeshStandardMaterial({ ...repeatTextures(l, 1, 1), roughness: 0.92, side: THREE.DoubleSide });
   for (let W of [1, -1]) {
-    let Y = W * (Zt / 2 + C.overhang),
-      J = new y.BufferGeometry();
-    J.setAttribute("position", new y.Float32BufferAttribute([E, C.eaveY, Y, w, C.eaveY, Y, w, C.ridge, 0, E, C.ridge, 0], 3));
+    let Y = W * (houseDepth / 2 + layout.overhang),
+      J = new THREE.BufferGeometry();
+    J.setAttribute("position", new THREE.Float32BufferAttribute([E, layout.eaveY, Y, w, layout.eaveY, Y, w, layout.ridge, 0, E, layout.ridge, 0], 3));
     let dt = (w - E) / 140,
       ct = k / 140;
-    J.setAttribute("uv", new y.Float32BufferAttribute([0, 0, dt, 0, dt, ct, 0, ct], 2)),
+    J.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, dt, 0, dt, ct, 0, ct], 2)),
       J.setIndex(W > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]),
       J.computeVertexNormals();
-    let tt = new y.Mesh(J, A);
+    let tt = new THREE.Mesh(J, A);
     (tt.castShadow = tt.receiveShadow = !0), t.add(tt);
-    let wt = new y.Mesh(new y.BoxGeometry(w - E, 20, 3), i);
-    wt.position.set(0, C.eaveY - 8, Y), (wt.castShadow = !0), t.add(wt);
-    let vt = new y.Mesh(
-      new y.PlaneGeometry(w - E + 3, C.overhang),
-      new y.MeshStandardMaterial({ ...Po(h, (w - E) / 90, C.overhang / 90), roughness: 0.75, side: y.DoubleSide }),
+    let wt = new THREE.Mesh(new THREE.BoxGeometry(w - E, 20, 3), i);
+    wt.position.set(0, layout.eaveY - 8, Y), (wt.castShadow = !0), t.add(wt);
+    let vt = new THREE.Mesh(
+      new THREE.PlaneGeometry(w - E + 3, layout.overhang),
+      new THREE.MeshStandardMaterial({ ...repeatTextures(h, (w - E) / 90, layout.overhang / 90), roughness: 0.75, side: THREE.DoubleSide }),
     );
-    (vt.rotation.x = Math.PI / 2), vt.position.set(0, C.soffit, W * (Zt / 2 + C.overhang / 2)), (vt.receiveShadow = !0), t.add(vt);
-    let Pt = new y.Mesh(new y.PlaneGeometry(w - E - 40, 6), new y.MeshStandardMaterial({ color: 2894633, roughness: 0.8 }));
-    (Pt.rotation.x = Math.PI / 2), Pt.position.set(0, C.soffit - 0.2, W * (Zt / 2 + C.overhang * 0.62)), t.add(Pt);
-    let Dt = new y.Mesh(new y.BoxGeometry(le + 6, 14, 2.5), i);
-    Dt.position.set(0, C.soffit - 7, W * (Zt / 2 + f + 1)), t.add(Dt);
-    let qt = new y.Mesh(new y.CylinderGeometry(7, 7, w - E, 14, 1, !0, 0, Math.PI), c);
-    (qt.rotation.z = Math.PI / 2), (qt.rotation.x = Math.PI), qt.position.set(0, C.eaveY - 2, Y + W * 7.5), t.add(qt);
-    let te = new y.Mesh(new y.BoxGeometry(w - E, 1.2, 15), c);
-    te.position.set(0, C.eaveY - 9, Y + W * 7.5), t.add(te);
+    (vt.rotation.x = Math.PI / 2), vt.position.set(0, layout.soffit, W * (houseDepth / 2 + layout.overhang / 2)), (vt.receiveShadow = !0), t.add(vt);
+    let Pt = new THREE.Mesh(new THREE.PlaneGeometry(w - E - 40, 6), new THREE.MeshStandardMaterial({ color: 2894633, roughness: 0.8 }));
+    (Pt.rotation.x = Math.PI / 2), Pt.position.set(0, layout.soffit - 0.2, W * (houseDepth / 2 + layout.overhang * 0.62)), t.add(Pt);
+    let Dt = new THREE.Mesh(new THREE.BoxGeometry(houseWidth + 6, 14, 2.5), i);
+    Dt.position.set(0, layout.soffit - 7, W * (houseDepth / 2 + f + 1)), t.add(Dt);
+    let qt = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, w - E, 14, 1, !0, 0, Math.PI), c);
+    (qt.rotation.z = Math.PI / 2), (qt.rotation.x = Math.PI), qt.position.set(0, layout.eaveY - 2, Y + W * 7.5), t.add(qt);
+    let te = new THREE.Mesh(new THREE.BoxGeometry(w - E, 1.2, 15), c);
+    te.position.set(0, layout.eaveY - 9, Y + W * 7.5), t.add(te);
   }
   for (let W of [1, -1])
     for (let Y of [1, -1]) {
-      let J = new y.Vector3(W * (le / 2 + v), C.eaveY - 8, Y * (Zt / 2 + C.overhang)),
-        dt = new y.Vector3(W * (le / 2 + v), C.ridge - 8, 0),
+      let J = new THREE.Vector3(W * (houseWidth / 2 + v), layout.eaveY - 8, Y * (houseDepth / 2 + layout.overhang)),
+        dt = new THREE.Vector3(W * (houseWidth / 2 + v), layout.ridge - 8, 0),
         ct = J.distanceTo(dt),
-        tt = new y.Mesh(new y.BoxGeometry(3, 20, ct), i);
+        tt = new THREE.Mesh(new THREE.BoxGeometry(3, 20, ct), i);
       tt.position.copy(J).lerp(dt, 0.5), tt.lookAt(dt), t.add(tt);
     }
   for (let W of [1, -1])
     for (let Y of [1, -1]) {
-      let J = Zt / 2 + f,
-        dt = new y.Vector3(W * (le / 2 + f), C.ridge - J * C.pitch, Y * J),
-        ct = new y.Vector3(W * (le / 2 + f), C.ridge, 0),
-        tt = new y.Mesh(new y.BoxGeometry(7, 14, dt.distanceTo(ct) + 6), i);
+      let J = houseDepth / 2 + f,
+        dt = new THREE.Vector3(W * (houseWidth / 2 + f), layout.ridge - J * layout.pitch, Y * J),
+        ct = new THREE.Vector3(W * (houseWidth / 2 + f), layout.ridge, 0),
+        tt = new THREE.Mesh(new THREE.BoxGeometry(7, 14, dt.distanceTo(ct) + 6), i);
       tt.position.copy(dt).lerp(ct, 0.5), tt.lookAt(ct), tt.translateY(-7.3), t.add(tt);
     }
   {
-    let W = new y.MeshStandardMaterial({ ...Po(h, 1, 1), roughness: 0.75, side: y.DoubleSide });
+    let W = new THREE.MeshStandardMaterial({ ...repeatTextures(h, 1, 1), roughness: 0.75, side: THREE.DoubleSide });
     for (let Y of [1, -1])
       for (let J of [1, -1]) {
-        let dt = Y * (le / 2 + f),
-          ct = Y * (le / 2 + v - 1.5),
-          tt = J * (Zt / 2 + C.overhang),
-          wt = (Dt) => C.ridge - Math.abs(Dt) * C.pitch - 1.2,
-          vt = new y.BufferGeometry();
-        vt.setAttribute("position", new y.Float32BufferAttribute([dt, wt(tt), tt, ct, wt(tt), tt, ct, wt(0), 0, dt, wt(0), 0], 3));
-        let Pt = Math.hypot(Zt / 2 + C.overhang, (Zt / 2 + C.overhang) * C.pitch);
-        vt.setAttribute("uv", new y.Float32BufferAttribute([0, 0, (ct - dt) / 90, 0, (ct - dt) / 90, Pt / 90, 0, Pt / 90], 2)),
+        let dt = Y * (houseWidth / 2 + f),
+          ct = Y * (houseWidth / 2 + v - 1.5),
+          tt = J * (houseDepth / 2 + layout.overhang),
+          wt = (Dt) => layout.ridge - Math.abs(Dt) * layout.pitch - 1.2,
+          vt = new THREE.BufferGeometry();
+        vt.setAttribute("position", new THREE.Float32BufferAttribute([dt, wt(tt), tt, ct, wt(tt), tt, ct, wt(0), 0, dt, wt(0), 0], 3));
+        let Pt = Math.hypot(houseDepth / 2 + layout.overhang, (houseDepth / 2 + layout.overhang) * layout.pitch);
+        vt.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, (ct - dt) / 90, 0, (ct - dt) / 90, Pt / 90, 0, Pt / 90], 2)),
           vt.setIndex([0, 1, 2, 0, 2, 3]),
           vt.computeVertexNormals(),
-          t.add(new y.Mesh(vt, W));
+          t.add(new THREE.Mesh(vt, W));
       }
   }
-  let _ = new y.MeshStandardMaterial({ color: 14276303, roughness: 0.55, side: y.DoubleSide });
+  let _ = new THREE.MeshStandardMaterial({ color: 14276303, roughness: 0.55, side: THREE.DoubleSide });
   for (let W of [1, -1])
     for (let Y of [1, -1]) {
-      let J = W * (le / 2 + v),
-        dt = Y * (Zt / 2),
-        ct = Y * (Zt / 2 + C.overhang + 1.5),
-        tt = new y.BufferGeometry();
+      let J = W * (houseWidth / 2 + v),
+        dt = Y * (houseDepth / 2),
+        ct = Y * (houseDepth / 2 + layout.overhang + 1.5),
+        tt = new THREE.BufferGeometry();
       tt.setAttribute(
         "position",
-        new y.Float32BufferAttribute(
-          [J, C.soffit - 0.5, dt, J, C.soffit - 0.5, ct, J, C.eaveY, ct, J, C.ridge - Math.abs(dt) * C.pitch, dt],
+        new THREE.Float32BufferAttribute(
+          [J, layout.soffit - 0.5, dt, J, layout.soffit - 0.5, ct, J, layout.eaveY, ct, J, layout.ridge - Math.abs(dt) * layout.pitch, dt],
           3,
         ),
       ),
         tt.setIndex([0, 1, 2, 0, 2, 3]),
         tt.computeVertexNormals(),
-        t.add(new y.Mesh(tt, _));
+        t.add(new THREE.Mesh(tt, _));
     }
-  let q = new y.Mesh(
-    new y.BoxGeometry(w - E, 6, 30),
+  let q = new THREE.Mesh(
+    new THREE.BoxGeometry(w - E, 6, 30),
     o.roof
-      ? new y.MeshStandardMaterial({ ...Re(o.roof, { w: w - E, h: 30 }), color: 8026748 })
-      : new y.MeshStandardMaterial({ ...Po(l, (w - E) / 140, 0.2), roughness: 0.92 }),
+      ? new THREE.MeshStandardMaterial({ ...surfaceMaps(o.roof, { w: w - E, h: 30 }), color: 8026748 })
+      : new THREE.MeshStandardMaterial({ ...repeatTextures(l, (w - E) / 140, 0.2), roughness: 0.92 }),
   );
-  q.position.set(0, C.ridge + 2, 0), t.add(q);
+  q.position.set(0, layout.ridge + 2, 0), t.add(q);
   let L = { w: 7, d: 5, top: 246, outletY: 272 };
-  for (let [W, Y] of _n) {
+  for (let [W, Y] of DOWNSPOUTS) {
     let J = Math.sign(Y),
       dt = Y + J * (f + L.d / 2 + 0.6),
-      ct = J * (Zt / 2 + C.overhang + 7.5),
+      ct = J * (houseDepth / 2 + layout.overhang + 7.5),
       tt = L.top - 12,
-      wt = new y.Mesh(new y.BoxGeometry(L.w, tt, L.d), c);
+      wt = new THREE.Mesh(new THREE.BoxGeometry(L.w, tt, L.d), c);
     wt.position.set(W, 12 + tt / 2, dt), (wt.castShadow = !0), t.add(wt);
     for (let oe of [-1.9, 1.9]) {
-      let Xt = new y.Mesh(new y.BoxGeometry(0.45, tt, 0.35), c);
+      let Xt = new THREE.Mesh(new THREE.BoxGeometry(0.45, tt, 0.35), c);
       Xt.position.set(W + oe, 12 + tt / 2, dt + J * (L.d / 2 + 0.1)), t.add(Xt);
     }
     for (let oe of [55, 135, 215]) {
-      let Xt = new y.Mesh(new y.BoxGeometry(L.w + 0.8, 1.8, L.d + 0.8), c);
+      let Xt = new THREE.Mesh(new THREE.BoxGeometry(L.w + 0.8, 1.8, L.d + 0.8), c);
       Xt.position.set(W, oe, dt), t.add(Xt);
       for (let ae of [-1, 1]) {
-        let He = new y.Mesh(new y.BoxGeometry(2.4, 1.8, 0.5), c);
+        let He = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.8, 0.5), c);
         He.position.set(W + ae * (L.w / 2 + 1.4), oe, Y + J * (f + 0.3)), t.add(He);
       }
     }
-    let vt = new y.Vector3(W, L.top - 2, dt),
-      Pt = new y.Vector3(W, L.outletY, ct),
-      Dt = new y.Mesh(new y.BoxGeometry(L.w, L.d, vt.distanceTo(Pt) + L.d), c);
+    let vt = new THREE.Vector3(W, L.top - 2, dt),
+      Pt = new THREE.Vector3(W, L.outletY, ct),
+      Dt = new THREE.Mesh(new THREE.BoxGeometry(L.w, L.d, vt.distanceTo(Pt) + L.d), c);
     Dt.position.copy(vt).lerp(Pt, 0.5), Dt.lookAt(Pt), (Dt.castShadow = !0), t.add(Dt);
-    let qt = new y.Mesh(new y.BoxGeometry(L.w, C.eaveY - 9 - L.outletY + 2, L.d), c);
-    qt.position.set(W, (L.outletY + C.eaveY - 9) / 2, ct), t.add(qt);
-    let te = new y.Mesh(new y.BoxGeometry(7, 5, 34), c);
+    let qt = new THREE.Mesh(new THREE.BoxGeometry(L.w, layout.eaveY - 9 - L.outletY + 2, L.d), c);
+    qt.position.set(W, (L.outletY + layout.eaveY - 9) / 2, ct), t.add(qt);
+    let te = new THREE.Mesh(new THREE.BoxGeometry(7, 5, 34), c);
     te.position.set(W, 8, Y + J * 22), t.add(te);
-    let se = new y.Mesh(new y.BoxGeometry(26, 4.4, 50), new y.MeshStandardMaterial({ color: 7170661, roughness: 0.9 }));
+    let se = new THREE.Mesh(new THREE.BoxGeometry(26, 4.4, 50), new THREE.MeshStandardMaterial({ color: 7170661, roughness: 0.9 }));
     se.position.set(W, 2.2, Y + J * 45), t.add(se);
   }
   let z = [],
-    G = new y.MeshStandardMaterial({ color: 1776670, roughness: 0.5 }),
-    O = new y.MeshPhysicalMaterial({
+    G = new THREE.MeshStandardMaterial({ color: 1776670, roughness: 0.5 }),
+    O = new THREE.MeshPhysicalMaterial({
       color: 0,
       transparent: !0,
       opacity: 0.2,
@@ -3252,7 +3242,7 @@ function Kr(s) {
       envMapIntensity: 1.1,
       depthWrite: !1,
     }),
-    U = new y.MeshPhysicalMaterial({
+    U = new THREE.MeshPhysicalMaterial({
       color: 329482,
       transparent: !0,
       opacity: 0.55,
@@ -3262,11 +3252,11 @@ function Kr(s) {
       depthWrite: !1,
     }),
     N = (W, Y, J, dt, ct, tt = 100, wt = 132) => {
-      let vt = new y.Group(),
-        Pt = C.floor + p + wt / 2,
-        Dt = new y.Mesh(new y.PlaneGeometry(tt, wt), Xr({ w: tt, h: wt, sill: p, lit: dt, seed: ct }));
+      let vt = new THREE.Group(),
+        Pt = layout.floor + p + wt / 2,
+        Dt = new THREE.Mesh(new THREE.PlaneGeometry(tt, wt), windowRoom({ w: tt, h: wt, sill: p, lit: dt, seed: ct }));
       (Dt.position.z = -1.7), vt.add(Dt);
-      let qt = new y.Mesh(new y.PlaneGeometry(tt - 10, wt - 10), dt ? O : U);
+      let qt = new THREE.Mesh(new THREE.PlaneGeometry(tt - 10, wt - 10), dt ? O : U);
       (qt.position.z = -1.3), (qt.renderOrder = 2), vt.add(qt);
       for (let [He, to, fs, $o] of [
         [tt + 16, 9, 0, wt / 2 + 4.5],
@@ -3274,7 +3264,7 @@ function Kr(s) {
         [9, wt + 18, tt / 2 + 4.5, 0],
         [9, wt + 18, -tt / 2 - 4.5, 0],
       ]) {
-        let eo = new y.Mesh(new y.BoxGeometry(He, to, 3.5), i);
+        let eo = new THREE.Mesh(new THREE.BoxGeometry(He, to, 3.5), i);
         eo.position.set(fs, $o, 1), (eo.castShadow = !0), vt.add(eo);
       }
       for (let [He, to, fs, $o] of [
@@ -3284,29 +3274,29 @@ function Kr(s) {
         [6, wt, -tt / 2 + 3, 0],
         [tt, 4, 0, 0],
       ]) {
-        let eo = new y.Mesh(new y.BoxGeometry(He, to, 2.5), G);
+        let eo = new THREE.Mesh(new THREE.BoxGeometry(He, to, 2.5), G);
         eo.position.set(fs, $o, -0.5), vt.add(eo);
       }
       for (let He of [-tt / 6, tt / 6]) {
-        let to = new y.Mesh(new y.BoxGeometry(1.6, wt - 12, 1.2), G);
+        let to = new THREE.Mesh(new THREE.BoxGeometry(1.6, wt - 12, 1.2), G);
         to.position.set(He, 0, -0.8), vt.add(to);
       }
-      let te = new y.Mesh(new y.BoxGeometry(tt + 26, 4, 9), i);
+      let te = new THREE.Mesh(new THREE.BoxGeometry(tt + 26, 4, 9), i);
       te.position.set(0, -wt / 2 - 10, 3.5), (te.castShadow = !0), vt.add(te);
       let se = f + 0.5;
-      J === "front" && vt.position.set(W, Pt, C.z1 + se),
-        J === "back" && (vt.position.set(W, Pt, C.z0 - se), (vt.rotation.y = Math.PI)),
-        J === "left" && (vt.position.set(C.x0 - se, Pt, Y), (vt.rotation.y = -Math.PI / 2)),
-        J === "right" && (vt.position.set(C.x1 + se, Pt, Y), (vt.rotation.y = Math.PI / 2)),
+      J === "front" && vt.position.set(W, Pt, layout.z1 + se),
+        J === "back" && (vt.position.set(W, Pt, layout.z0 - se), (vt.rotation.y = Math.PI)),
+        J === "left" && (vt.position.set(layout.x0 - se, Pt, Y), (vt.rotation.y = -Math.PI / 2)),
+        J === "right" && (vt.position.set(layout.x1 + se, Pt, Y), (vt.rotation.y = Math.PI / 2)),
         t.add(vt);
       let oe = tt + 30,
         Xt = wt + 32,
         ae = se + 6;
       return (
-        J === "front" && z.push($s(W, Pt, oe, Xt, "z", C.z1 + ae)),
-        J === "back" && z.push($s(W, Pt, oe, Xt, "z", C.z0 - ae)),
-        J === "left" && z.push($s(Y, Pt, oe, Xt, "x", C.x0 - ae)),
-        J === "right" && z.push($s(Y, Pt, oe, Xt, "x", C.x1 + ae)),
+        J === "front" && z.push(openingOutline(W, Pt, oe, Xt, "z", layout.z1 + ae)),
+        J === "back" && z.push(openingOutline(W, Pt, oe, Xt, "z", layout.z0 - ae)),
+        J === "left" && z.push(openingOutline(Y, Pt, oe, Xt, "x", layout.x0 - ae)),
+        J === "right" && z.push(openingOutline(Y, Pt, oe, Xt, "x", layout.x1 + ae)),
         vt
       );
     };
@@ -3315,103 +3305,103 @@ function Kr(s) {
     N(wt ? 0 : W, wt ? W : 0, Y, J, dt, ct, tt);
   }
   let j = (W, Y, J) => {
-      let dt = new y.Group(),
+      let dt = new THREE.Group(),
         ct = 92,
         tt = 205,
-        wt = new y.Mesh(new y.BoxGeometry(ct, tt, 5), new y.MeshStandardMaterial({ color: J, roughness: 0.45 }));
+        wt = new THREE.Mesh(new THREE.BoxGeometry(ct, tt, 5), new THREE.MeshStandardMaterial({ color: J, roughness: 0.45 }));
       (wt.position.y = tt / 2), dt.add(wt);
       {
         /* A real door: two raised panels below (a groove round each, the field proud of it), a
            six-pane window above with the lit room behind it, a kick plate, a deadbolt and an
            aluminium threshold. */
-        let dk = new y.MeshStandardMaterial({ color: new y.Color(J).multiplyScalar(0.55), roughness: 0.55 }),
-          fld = new y.MeshStandardMaterial({ color: new y.Color(J).multiplyScalar(1.12), roughness: 0.42 }),
-          bar = new y.MeshStandardMaterial({ color: J, roughness: 0.45 }),
-          brass = new y.MeshStandardMaterial({ color: 11901798, metalness: 0.85, roughness: 0.36 }),
-          glass = new y.MeshStandardMaterial({ color: 1708040, roughness: 0.12, metalness: 0.1, emissive: new y.Color(1, 0.7, 0.42), emissiveIntensity: 0.55 }),
+        let dk = new THREE.MeshStandardMaterial({ color: new THREE.Color(J).multiplyScalar(0.55), roughness: 0.55 }),
+          fld = new THREE.MeshStandardMaterial({ color: new THREE.Color(J).multiplyScalar(1.12), roughness: 0.42 }),
+          bar = new THREE.MeshStandardMaterial({ color: J, roughness: 0.45 }),
+          brass = new THREE.MeshStandardMaterial({ color: 11901798, metalness: 0.85, roughness: 0.36 }),
+          glass = new THREE.MeshStandardMaterial({ color: 1708040, roughness: 0.12, metalness: 0.1, emissive: new THREE.Color(1, 0.7, 0.42), emissiveIntensity: 0.55 }),
           add = (g, m, x, yy, z) => {
-            let o = new y.Mesh(g, m);
+            let o = new THREE.Mesh(g, m);
             return o.position.set(x, yy, z), dt.add(o), o;
           };
         for (let oe of [-21, 21])
-          add(new y.BoxGeometry(31, 78, 0.6), dk, oe, 58, 2.5), add(new y.BoxGeometry(25, 72, 1.6), fld, oe, 58, 2.7), add(new y.BoxGeometry(19, 66, 2.2), bar, oe, 58, 2.7);
-        add(new y.BoxGeometry(66, 76, 0.8), dk, 0, 152, 2.5), add(new y.BoxGeometry(60, 70, 0.5), glass, 0, 152, 2.9);
-        for (let oe of [-10, 10]) add(new y.BoxGeometry(1.8, 70, 1.6), bar, oe, 152, 3);
-        add(new y.BoxGeometry(60, 1.8, 1.6), bar, 0, 152, 3);
-        add(new y.BoxGeometry(78, 13, 0.5), brass, 0, 11, 2.8);
-        add(new y.CylinderGeometry(3.6, 3.6, 0.8, 16).rotateX(Math.PI / 2), brass, ct / 2 - 12, 98, 2.9);
-        add(new y.CylinderGeometry(2.6, 2.6, 1.6, 16).rotateX(Math.PI / 2), brass, ct / 2 - 12, 116, 3.2);
-        add(new y.BoxGeometry(ct + 12, 2.4, 10), new y.MeshStandardMaterial({ color: 9211020, metalness: 0.7, roughness: 0.45 }), 0, 1.2, 3.5);
+          add(new THREE.BoxGeometry(31, 78, 0.6), dk, oe, 58, 2.5), add(new THREE.BoxGeometry(25, 72, 1.6), fld, oe, 58, 2.7), add(new THREE.BoxGeometry(19, 66, 2.2), bar, oe, 58, 2.7);
+        add(new THREE.BoxGeometry(66, 76, 0.8), dk, 0, 152, 2.5), add(new THREE.BoxGeometry(60, 70, 0.5), glass, 0, 152, 2.9);
+        for (let oe of [-10, 10]) add(new THREE.BoxGeometry(1.8, 70, 1.6), bar, oe, 152, 3);
+        add(new THREE.BoxGeometry(60, 1.8, 1.6), bar, 0, 152, 3);
+        add(new THREE.BoxGeometry(78, 13, 0.5), brass, 0, 11, 2.8);
+        add(new THREE.CylinderGeometry(3.6, 3.6, 0.8, 16).rotateX(Math.PI / 2), brass, ct / 2 - 12, 98, 2.9);
+        add(new THREE.CylinderGeometry(2.6, 2.6, 1.6, 16).rotateX(Math.PI / 2), brass, ct / 2 - 12, 116, 3.2);
+        add(new THREE.BoxGeometry(ct + 12, 2.4, 10), new THREE.MeshStandardMaterial({ color: 9211020, metalness: 0.7, roughness: 0.45 }), 0, 1.2, 3.5);
       }
       for (let [te, se, oe, Xt] of [
         [ct + 22, 11, 0, tt + 5.5],
         [11, tt + 11, ct / 2 + 5.5, tt / 2],
         [11, tt + 11, -ct / 2 - 5.5, tt / 2],
       ]) {
-        let ae = new y.Mesh(new y.BoxGeometry(te, se, 4), i);
+        let ae = new THREE.Mesh(new THREE.BoxGeometry(te, se, 4), i);
         ae.position.set(oe, Xt, 1.5), (ae.castShadow = !0), dt.add(ae);
       }
-      let vt = new y.Mesh(new y.SphereGeometry(3, 12, 8), new y.MeshStandardMaterial({ color: 12162907, metalness: 0.9, roughness: 0.3 }));
+      let vt = new THREE.Mesh(new THREE.SphereGeometry(3, 12, 8), new THREE.MeshStandardMaterial({ color: 12162907, metalness: 0.9, roughness: 0.3 }));
       vt.position.set(ct / 2 - 12, 98, 5), dt.add(vt);
-      let Pt = new y.Mesh(
-        new y.BoxGeometry(14, 26, 12),
-        new y.MeshStandardMaterial({ color: 789516, emissive: new y.Color(1, 0.72, 0.45), emissiveIntensity: 2.2 }),
+      let Pt = new THREE.Mesh(
+        new THREE.BoxGeometry(14, 26, 12),
+        new THREE.MeshStandardMaterial({ color: 789516, emissive: new THREE.Color(1, 0.72, 0.45), emissiveIntensity: 2.2 }),
       );
       Pt.position.set(ct / 2 + 32, tt - 10, 6),
         dt.add(Pt),
-        dt.position.set(W, C.floor, Y === "front" ? C.z1 + f + 0.5 : C.z0 - f - 0.5),
+        dt.position.set(W, layout.floor, Y === "front" ? layout.z1 + f + 0.5 : layout.z0 - f - 0.5),
         Y === "back" && (dt.rotation.y = Math.PI),
         t.add(dt);
-      let Dt = Y === "front" ? C.z1 + 10 : C.z0 - 10;
+      let Dt = Y === "front" ? layout.z1 + 10 : layout.z0 - 10;
       return (
         z.push([
-          new y.Vector3(W - ct / 2 - 14, C.floor - 2, Dt),
-          new y.Vector3(W - ct / 2 - 14, C.floor + tt + 14, Dt),
-          new y.Vector3(W + ct / 2 + 14, C.floor + tt + 14, Dt),
-          new y.Vector3(W + ct / 2 + 14, C.floor - 2, Dt),
+          new THREE.Vector3(W - ct / 2 - 14, layout.floor - 2, Dt),
+          new THREE.Vector3(W - ct / 2 - 14, layout.floor + tt + 14, Dt),
+          new THREE.Vector3(W + ct / 2 + 14, layout.floor + tt + 14, Dt),
+          new THREE.Vector3(W + ct / 2 + 14, layout.floor - 2, Dt),
         ]),
-        new y.Vector3(Y === "front" ? W + ct / 2 + 32 : W - ct / 2 - 32, C.floor + tt - 10, Y === "front" ? C.z1 + 30 : C.z0 - 30)
+        new THREE.Vector3(Y === "front" ? W + ct / 2 + 32 : W - ct / 2 - 32, layout.floor + tt - 10, Y === "front" ? layout.z1 + 30 : layout.z0 - 30)
       );
     },
-    P = j(Me.x, "front", 4853010),
-    V = j(vr.x, "back", 2763566),
-    Z = Es(512, 25, [0.46, 0.45, 0.43]),
+    P = j(FRONT_DOOR.x, "front", 4853010),
+    V = j(BACK_DOOR.x, "back", 2763566),
+    Z = concreteMaps(512, 25, [0.46, 0.45, 0.43]),
     st = o.concrete
-      ? new y.MeshStandardMaterial({ ...Re(o.concrete, { w: 180, h: 120 }), color: 15262940 })
-      : new y.MeshStandardMaterial({ ...Po(Z, 2, 1.2), roughness: 0.92 }),
-    at = new y.Mesh(new y.BoxGeometry(180, C.floor - 15, 120), st);
-  at.position.set(Me.x, (C.floor - 15) / 2, C.z1 + 60), (at.castShadow = at.receiveShadow = !0), t.add(at);
-  let Tt = new y.Mesh(new y.BoxGeometry(180, (C.floor - 15) / 2, 35), st);
-  Tt.position.set(Me.x, (C.floor - 15) / 4, C.z1 + 137), (Tt.receiveShadow = !0), t.add(Tt);
+      ? new THREE.MeshStandardMaterial({ ...surfaceMaps(o.concrete, { w: 180, h: 120 }), color: 15262940 })
+      : new THREE.MeshStandardMaterial({ ...repeatTextures(Z, 2, 1.2), roughness: 0.92 }),
+    at = new THREE.Mesh(new THREE.BoxGeometry(180, layout.floor - 15, 120), st);
+  at.position.set(FRONT_DOOR.x, (layout.floor - 15) / 2, layout.z1 + 60), (at.castShadow = at.receiveShadow = !0), t.add(at);
+  let Tt = new THREE.Mesh(new THREE.BoxGeometry(180, (layout.floor - 15) / 2, 35), st);
+  Tt.position.set(FRONT_DOOR.x, (layout.floor - 15) / 4, layout.z1 + 137), (Tt.receiveShadow = !0), t.add(Tt);
   for (let [W, Y, J] of [
-    [C.floor - 4.5, 34, 19],
-    [(C.floor - 4) * 0.5, 34, 53],
+    [layout.floor - 4.5, 34, 19],
+    [(layout.floor - 4) * 0.5, 34, 53],
   ]) {
-    let dt = new y.Mesh(new y.BoxGeometry(128, W - Gt.top, Y), st);
-    dt.position.set(vr.x, Gt.top + (W - Gt.top) / 2, C.z0 - J), (dt.castShadow = dt.receiveShadow = !0), t.add(dt);
+    let dt = new THREE.Mesh(new THREE.BoxGeometry(128, W - PATIO.top, Y), st);
+    dt.position.set(BACK_DOOR.x, PATIO.top + (W - PATIO.top) / 2, layout.z0 - J), (dt.castShadow = dt.receiveShadow = !0), t.add(dt);
   }
   let Ct = -220,
-    ht = new y.Group(),
-    At = new y.Mesh(new y.BoxGeometry(76, 72, 76), new y.MeshStandardMaterial({ color: 9211794, roughness: 0.45, metalness: 0.35 }));
+    ht = new THREE.Group(),
+    At = new THREE.Mesh(new THREE.BoxGeometry(76, 72, 76), new THREE.MeshStandardMaterial({ color: 9211794, roughness: 0.45, metalness: 0.35 }));
   (At.position.y = 40), ht.add(At);
-  let Yt = new y.Mesh(new y.CylinderGeometry(30, 30, 2, 24), new y.MeshStandardMaterial({ color: 1710618, roughness: 0.6 }));
+  let Yt = new THREE.Mesh(new THREE.CylinderGeometry(30, 30, 2, 24), new THREE.MeshStandardMaterial({ color: 1710618, roughness: 0.6 }));
   (Yt.position.y = 77), ht.add(Yt);
-  let Ge = new y.Mesh(new y.BoxGeometry(90, 5, 90), st);
+  let Ge = new THREE.Mesh(new THREE.BoxGeometry(90, 5, 90), st);
   (Ge.position.y = 2.5),
     ht.add(Ge),
-    ht.position.set(C.x1 + 90, 0, Ct),
+    ht.position.set(layout.x1 + 90, 0, Ct),
     ht.traverse((W) => {
       W.isMesh && ((W.castShadow = !0), (W.receiveShadow = !0));
     }),
     t.add(ht);
-  let we = new y.MeshStandardMaterial({ color: 1381653, roughness: 0.7 }),
-    De = new y.Mesh(
-      new y.TubeGeometry(
-        new y.CatmullRomCurve3([
-          new y.Vector3(C.x1 + 50, 30, Ct + 20),
-          new y.Vector3(C.x1 + 20, 32, Ct + 20),
-          new y.Vector3(C.x1 + 6, 70, Ct + 20),
-          new y.Vector3(C.x1 + 3, 78, Ct + 20),
+  let we = new THREE.MeshStandardMaterial({ color: 1381653, roughness: 0.7 }),
+    De = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(layout.x1 + 50, 30, Ct + 20),
+          new THREE.Vector3(layout.x1 + 20, 32, Ct + 20),
+          new THREE.Vector3(layout.x1 + 6, 70, Ct + 20),
+          new THREE.Vector3(layout.x1 + 3, 78, Ct + 20),
         ]),
         30,
         1.6,
@@ -3420,50 +3410,50 @@ function Kr(s) {
       we,
     );
   t.add(De);
-  let ge = new y.Mesh(
-    new y.CylinderGeometry(1.5, 1.5, 8, 8),
-    new y.MeshStandardMaterial({ color: 9071162, metalness: 0.8, roughness: 0.35 }),
+  let ge = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.5, 1.5, 8, 8),
+    new THREE.MeshStandardMaterial({ color: 9071162, metalness: 0.8, roughness: 0.35 }),
   );
-  (ge.rotation.z = Math.PI / 2), ge.position.set(C.x1 + 6, 60, 120), t.add(ge);
+  (ge.rotation.z = Math.PI / 2), ge.position.set(layout.x1 + 6, 60, 120), t.add(ge);
   let Nt = 7,
     wo = 1.2,
     Tn = [
-      new y.Vector3(C.x0 - Nt, wo, C.z1 + Nt),
-      new y.Vector3(C.x1 + Nt, wo, C.z1 + Nt),
-      new y.Vector3(C.x1 + Nt, wo, C.z0 - Nt),
-      new y.Vector3(C.x0 - Nt, wo, C.z0 - Nt),
-      new y.Vector3(C.x0 - Nt, wo, C.z1 + Nt - 0.1),
+      new THREE.Vector3(layout.x0 - Nt, wo, layout.z1 + Nt),
+      new THREE.Vector3(layout.x1 + Nt, wo, layout.z1 + Nt),
+      new THREE.Vector3(layout.x1 + Nt, wo, layout.z0 - Nt),
+      new THREE.Vector3(layout.x0 - Nt, wo, layout.z0 - Nt),
+      new THREE.Vector3(layout.x0 - Nt, wo, layout.z1 + Nt - 0.1),
     ],
     Uo = (W) => [
-      new y.Vector3(E + 10, C.soffit - 1, W * (Zt / 2 + C.overhang - 6)),
-      new y.Vector3(w - 10, C.soffit - 1, W * (Zt / 2 + C.overhang - 6)),
+      new THREE.Vector3(E + 10, layout.soffit - 1, W * (houseDepth / 2 + layout.overhang - 6)),
+      new THREE.Vector3(w - 10, layout.soffit - 1, W * (houseDepth / 2 + layout.overhang - 6)),
     ],
     bn = [
-      new y.Vector3(C.x1 + 8, 64, Ct + 10),
-      new y.Vector3(C.x1 + 8, 92, Ct + 10),
-      new y.Vector3(C.x1 + 8, 92, Ct + 30),
-      new y.Vector3(C.x1 + 8, 64, Ct + 30),
-      new y.Vector3(C.x1 + 8, 64, Ct + 10.1),
+      new THREE.Vector3(layout.x1 + 8, 64, Ct + 10),
+      new THREE.Vector3(layout.x1 + 8, 92, Ct + 10),
+      new THREE.Vector3(layout.x1 + 8, 92, Ct + 30),
+      new THREE.Vector3(layout.x1 + 8, 64, Ct + 30),
+      new THREE.Vector3(layout.x1 + 8, 64, Ct + 10.1),
     ],
     ps = {
-      foundation: [vs(Tn, 1.8)],
-      openings: z.map((W) => vs(W, 0.9)),
-      eaves: [vs(Uo(1), 1.1), vs(Uo(-1), 1.1)],
-      utility: [vs(bn, 1.4)],
+      foundation: [traceTube(Tn, 1.8)],
+      openings: z.map((W) => traceTube(W, 0.9)),
+      eaves: [traceTube(Uo(1), 1.1), traceTube(Uo(-1), 1.1)],
+      utility: [traceTube(bn, 1.4)],
     };
   for (let W of Object.values(ps)) for (let Y of W) t.add(Y);
   let qo = [
-      [C.x0 - Nt, C.z1 + Nt],
-      [C.x1 + Nt, C.z1 + Nt],
-      [C.x1 + Nt, C.z0 - Nt],
-      [C.x0 - Nt, C.z0 - Nt],
+      [layout.x0 - Nt, layout.z1 + Nt],
+      [layout.x1 + Nt, layout.z1 + Nt],
+      [layout.x1 + Nt, layout.z0 - Nt],
+      [layout.x0 - Nt, layout.z0 - Nt],
     ],
     Je = 90,
     Wo = [
-      [C.x0 - Nt - Je, C.z1 + Nt + Je],
-      [C.x1 + Nt + Je, C.z1 + Nt + Je],
-      [C.x1 + Nt + Je, C.z0 - Nt - Je],
-      [C.x0 - Nt - Je, C.z0 - Nt - Je],
+      [layout.x0 - Nt - Je, layout.z1 + Nt + Je],
+      [layout.x1 + Nt + Je, layout.z1 + Nt + Je],
+      [layout.x1 + Nt + Je, layout.z0 - Nt - Je],
+      [layout.x0 - Nt - Je, layout.z0 - Nt - Je],
     ],
     zo = [],
     Ps = [],
@@ -3480,44 +3470,42 @@ function Kr(s) {
       zo.push(dt[0], 5.5, dt[1]), Ps.push(0, ct);
     Gs.push(J, J + 2, J + 1, J, J + 3, J + 2);
   }
-  let Oo = new y.BufferGeometry();
-  Oo.setAttribute("position", new y.Float32BufferAttribute(zo, 3)),
-    Oo.setAttribute("uv", new y.Float32BufferAttribute(Ps, 2)),
+  let Oo = new THREE.BufferGeometry();
+  Oo.setAttribute("position", new THREE.Float32BufferAttribute(zo, 3)),
+    Oo.setAttribute("uv", new THREE.Float32BufferAttribute(Ps, 2)),
     Oo.setIndex(Gs);
-  let We = new y.Mesh(
+  let We = new THREE.Mesh(
     Oo,
-    new y.ShaderMaterial({
-      ...Zr,
-      uniforms: y.UniformsUtils.clone(Zr.uniforms),
+    new THREE.ShaderMaterial({
+      ...traceFillShader,
+      uniforms: THREE.UniformsUtils.clone(traceFillShader.uniforms),
       transparent: !0,
       depthWrite: !1,
-      blending: y.AdditiveBlending,
-      side: y.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
     }),
   );
   (We.renderOrder = 4), t.add(We);
   let go = [
-    { id: "foundation", pos: new y.Vector3(C.x1 + 8, 6, C.z1 + 8), normal: new y.Vector3(1, 0, 1).normalize(), group: "foundation" },
-    { id: "door", pos: new y.Vector3(Me.x, C.floor + 215, C.z1 + 12), normal: new y.Vector3(0, 0, 1), group: "openings" },
-    { id: "window", pos: new y.Vector3(-200, C.floor + 92 + 132 + 20, C.z1 + 10), normal: new y.Vector3(0, 0, 1), group: "openings" },
+    { id: "foundation", pos: new THREE.Vector3(layout.x1 + 8, 6, layout.z1 + 8), normal: new THREE.Vector3(1, 0, 1).normalize(), group: "foundation" },
+    { id: "door", pos: new THREE.Vector3(FRONT_DOOR.x, layout.floor + 215, layout.z1 + 12), normal: new THREE.Vector3(0, 0, 1), group: "openings" },
+    { id: "window", pos: new THREE.Vector3(-200, layout.floor + 92 + 132 + 20, layout.z1 + 10), normal: new THREE.Vector3(0, 0, 1), group: "openings" },
     {
       id: "eaves",
-      pos: new y.Vector3(-420, C.soffit - 2, C.z1 + C.overhang - 6),
-      normal: new y.Vector3(0, -0.3, 1).normalize(),
+      pos: new THREE.Vector3(-420, layout.soffit - 2, layout.z1 + layout.overhang - 6),
+      normal: new THREE.Vector3(0, -0.3, 1).normalize(),
       group: "eaves",
     },
-    { id: "utility", pos: new y.Vector3(C.x1 + 10, 92, Ct + 20), normal: new y.Vector3(1, 0, 0), group: "utility" },
+    { id: "utility", pos: new THREE.Vector3(layout.x1 + 10, 92, Ct + 20), normal: new THREE.Vector3(1, 0, 0), group: "utility" },
   ];
   return { group: t, traces: ps, band: We, hotspots: go, lights: { front: P, back: V } };
 }
-import * as x from "three";
-import * as H from "three";
-var Vi = { edgeZ: -2290, farZ: -5e4, x0: -8e4, x1: 8e4, water: -9 };
-function Ai() {
+var DELTA = { edgeZ: -2290, farZ: -5e4, x0: -8e4, x1: 8e4, water: -9 };
+function strokeTexture() {
   let e = document.createElement("canvas");
   (e.width = 512), (e.height = 128);
   let n = e.getContext("2d"),
-    o = xt(5);
+    o = seededRandom(5);
   n.lineCap = "round";
   for (let a = 0; a < 230; a++) {
     let i = o() * 512,
@@ -3531,10 +3519,10 @@ function Ai() {
       n.quadraticCurveTo(i + l * 0.3, 128 - h * 0.6, i + l, 128 - h),
       n.stroke();
   }
-  let r = new H.CanvasTexture(e);
-  return (r.colorSpace = H.SRGBColorSpace), (r.wrapS = H.RepeatWrapping), (r.anisotropy = 4), r;
+  let r = new THREE.CanvasTexture(e);
+  return (r.colorSpace = THREE.SRGBColorSpace), (r.wrapS = THREE.RepeatWrapping), (r.anisotropy = 4), r;
 }
-function Pi() {
+function rippleNormal() {
   let t = document.createElement("canvas");
   (t.width = 64), (t.height = 4);
   let e = t.getContext("2d"),
@@ -3547,14 +3535,14 @@ function Pi() {
     }
   }
   e.putImageData(n, 0, 0);
-  let o = new H.CanvasTexture(t);
-  return (o.wrapS = o.wrapT = H.RepeatWrapping), o;
+  let o = new THREE.CanvasTexture(t);
+  return (o.wrapS = o.wrapT = THREE.RepeatWrapping), o;
 }
-function js() {
+function stoneTexture() {
   let t = document.createElement("canvas");
   t.width = t.height = 256;
   let e = t.getContext("2d"),
-    n = xt(9);
+    n = seededRandom(9);
   (e.fillStyle = "#8a8276"), e.fillRect(0, 0, 256, 256);
   for (let r = 0; r < 2600; r++) {
     let a = 90 + n() * 110,
@@ -3565,19 +3553,19 @@ function js() {
       e.fill();
   }
   for (let r = 0; r < 900; r++) (e.fillStyle = `rgba(30,26,20,${0.2 + n() * 0.3})`), e.fillRect(n() * 256, n() * 256, 1.5, 1.5);
-  let o = new H.CanvasTexture(t);
-  return (o.colorSpace = H.SRGBColorSpace), (o.wrapS = o.wrapT = H.RepeatWrapping), (o.anisotropy = 4), o;
+  let o = new THREE.CanvasTexture(t);
+  return (o.colorSpace = THREE.SRGBColorSpace), (o.wrapS = o.wrapT = THREE.RepeatWrapping), (o.anisotropy = 4), o;
 }
-var Jr = [
+var HILLS = [
     [-4200, 260, 4e3, 0.4],
     [-9e3, 520, 6500, 2.1],
     [-16e3, 900, 9e3, 4],
     [-26e3, 1300, 13e3, 1.2],
     [-4e4, 1800, 17e3, 2.7],
   ],
-  Wn = (s, t) => s[0] + s[1] * Math.sin(t / s[2] + s[3]);
-function Gi(s) {
-  let t = new H.MeshStandardMaterial({ color: 16777215, roughness: 0.06, metalness: 0 });
+  hillHeight = (s, t) => s[0] + s[1] * Math.sin(t / s[2] + s[3]);
+function waterMaterial(s) {
+  let t = new THREE.MeshStandardMaterial({ color: 16777215, roughness: 0.06, metalness: 0 });
   return (
     (t.onBeforeCompile = (e) => {
       (e.uniforms.time = s),
@@ -3654,8 +3642,8 @@ vFW = (modelMatrix * vec4(transformed, 1.)).xyz;`,
     t
   );
 }
-function Di(s) {
-  let t = new H.MeshStandardMaterial({ alphaTest: 0.45, side: H.DoubleSide, roughness: 0.8, ...s });
+function foliageCardMaterial(s) {
+  let t = new THREE.MeshStandardMaterial({ alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, ...s });
   return (
     (t.onBeforeCompile = (e) => {
       (e.vertexShader = e.vertexShader
@@ -3689,27 +3677,27 @@ varying vec3 vLW;`,
     t
   );
 }
-function ta(s) {
-  let t = new H.Group();
+function buildDelta(s) {
+  let t = new THREE.Group();
   t.name = "delta";
-  let e = xt(404),
+  let e = seededRandom(404),
     n = { value: 0 },
-    o = Vi,
-    r = new H.Matrix4(),
-    a = new H.Quaternion(),
-    i = new H.Euler(),
-    h = new H.Vector3(),
-    l = new H.Vector3(),
-    c = js();
+    o = DELTA,
+    r = new THREE.Matrix4(),
+    a = new THREE.Quaternion(),
+    i = new THREE.Euler(),
+    h = new THREE.Vector3(),
+    l = new THREE.Vector3(),
+    c = stoneTexture();
   c.repeat.set(16e4 / 220, 260 / 220);
-  let u = new H.Mesh(new H.PlaneGeometry(16e4, 260, 64, 1), new H.MeshStandardMaterial({ map: c, roughness: 0.95 }));
+  let u = new THREE.Mesh(new THREE.PlaneGeometry(16e4, 260, 64, 1), new THREE.MeshStandardMaterial({ map: c, roughness: 0.95 }));
   (u.rotation.x = -Math.PI / 2), u.position.set(0, 0.6, -2090), (u.receiveShadow = !0), t.add(u);
-  let d = new H.Mesh(new H.PlaneGeometry(16e4, 90, 64, 1), new H.MeshStandardMaterial({ color: 3885602, roughness: 1 }));
+  let d = new THREE.Mesh(new THREE.PlaneGeometry(16e4, 90, 64, 1), new THREE.MeshStandardMaterial({ color: 3885602, roughness: 1 }));
   (d.rotation.x = -Math.PI / 2 + Math.atan2(-o.water, 70)), d.position.set(0, o.water / 2, -2255), t.add(d);
-  let p = new H.Mesh(new H.PlaneGeometry(o.x1 - o.x0, o.edgeZ - o.farZ, 64, 20), Gi(n));
+  let p = new THREE.Mesh(new THREE.PlaneGeometry(o.x1 - o.x0, o.edgeZ - o.farZ, 64, 20), waterMaterial(n));
   (p.rotation.x = -Math.PI / 2), p.position.set((o.x0 + o.x1) / 2, o.water, (o.edgeZ + o.farZ) / 2), t.add(p);
-  let f = Di({ map: Ai(), color: 12109722 }),
-    m = new H.PlaneGeometry(400, 62);
+  let f = foliageCardMaterial({ map: strokeTexture(), color: 12109722 }),
+    m = new THREE.PlaneGeometry(400, 62);
   m.translate(0, 31, 0);
   let b = [];
   for (let v = o.edgeZ - 25; v > o.edgeZ - 1500; v -= 60)
@@ -3720,11 +3708,11 @@ function ta(s) {
         e() < Math.max(0, (o.edgeZ - 1100 - v) / 400) ||
         b.push([E + (e() - 0.5) * 80, v + (e() - 0.5) * 6, 0.8 + e() * 0.35, (e() - 0.5) * 0.06]);
   let S = Math.max(0.5, s.density),
-    M = new H.InstancedMesh(m, f, b.length),
+    M = new THREE.InstancedMesh(m, f, b.length),
     g = 0;
   for (let [v, E, w, k] of b)
     e() > S ||
-      Math.abs(E - Wn(Jr[0], v)) < 90 ||
+      Math.abs(E - hillHeight(HILLS[0], v)) < 90 ||
       (i.set(0, k, 0), a.setFromEuler(i), M.setMatrixAt(g++, r.compose(h.set(v, o.water, E), a, l.set(1, w, 1))));
   (M.count = g), t.add(M);
   {
@@ -3739,12 +3727,12 @@ function ta(s) {
       w = [],
       k = [],
       A = 520;
-    for (let q of Jr) {
+    for (let q of HILLS) {
       let L = E.length / 3;
       for (let z = 0; z <= A; z++) {
         let G = o.x0 + (o.x1 - o.x0) * (z / A),
-          O = Wn(q, G),
-          N = -((Wn(q, G + 10) - O) / 10),
+          O = hillHeight(q, G),
+          N = -((hillHeight(q, G + 10) - O) / 10),
           j = 1,
           P = Math.hypot(N, j);
         for (let [V, Z] of v) {
@@ -3760,36 +3748,36 @@ function ta(s) {
           }
       }
     }
-    let _ = new H.BufferGeometry();
-    _.setAttribute("position", new H.Float32BufferAttribute(E, 3)),
-      _.setAttribute("color", new H.Float32BufferAttribute(k, 3)),
+    let _ = new THREE.BufferGeometry();
+    _.setAttribute("position", new THREE.Float32BufferAttribute(E, 3)),
+      _.setAttribute("color", new THREE.Float32BufferAttribute(k, 3)),
       _.setIndex(w),
       _.computeVertexNormals(),
-      t.add(new H.Mesh(_, new H.MeshStandardMaterial({ vertexColors: !0, roughness: 0.95, side: H.DoubleSide })));
+      t.add(new THREE.Mesh(_, new THREE.MeshStandardMaterial({ vertexColors: !0, roughness: 0.95, side: THREE.DoubleSide })));
   }
   {
-    let v = new H.MeshStandardMaterial({ color: 5062449, roughness: 0.9 }),
-      E = new H.MeshStandardMaterial({ color: 10466472, roughness: 0.3 }),
+    let v = new THREE.MeshStandardMaterial({ color: 5062449, roughness: 0.9 }),
+      E = new THREE.MeshStandardMaterial({ color: 10466472, roughness: 0.3 }),
       w = 3800,
       k = [];
     for (let j = -2600; j > -48e3; j -= 4600) k.push(j + (e() - 0.5) * 300);
-    let A = new H.CylinderGeometry(10, 14, 900, 8);
+    let A = new THREE.CylinderGeometry(10, 14, 900, 8);
     A.translate(0, 450, 0);
-    let _ = new H.BoxGeometry(220, 12, 14);
+    let _ = new THREE.BoxGeometry(220, 12, 14);
     _.translate(0, 840, 0);
-    let q = new H.CylinderGeometry(3, 4, 16, 6),
-      L = new H.InstancedMesh(A, v, k.length),
-      z = new H.InstancedMesh(_, v, k.length),
-      G = new H.InstancedMesh(q, E, k.length * 3);
+    let q = new THREE.CylinderGeometry(3, 4, 16, 6),
+      L = new THREE.InstancedMesh(A, v, k.length),
+      z = new THREE.InstancedMesh(_, v, k.length),
+      G = new THREE.InstancedMesh(q, E, k.length * 3);
     k.forEach((j, P) => {
       i.set((e() - 0.5) * 0.03, 0, (e() - 0.5) * 0.03),
         a.setFromEuler(i),
         L.setMatrixAt(P, r.compose(h.set(w, 0, j), a, l.set(1, 1, 1))),
         z.setMatrixAt(P, r.compose(h.set(w, 0, j), a, l.set(1, 1, 1)));
-      for (let V = 0; V < 3; V++) G.setMatrixAt(P * 3 + V, r.compose(h.set(w - 90 + V * 90, 854, j), new H.Quaternion(), l.set(1, 1, 1)));
+      for (let V = 0; V < 3; V++) G.setMatrixAt(P * 3 + V, r.compose(h.set(w - 90 + V * 90, 854, j), new THREE.Quaternion(), l.set(1, 1, 1)));
     }),
       t.add(L, z, G);
-    let O = new H.LineBasicMaterial({ color: 1381135 });
+    let O = new THREE.LineBasicMaterial({ color: 1381135 });
     for (let j = 0; j < 3; j++) {
       let P = [];
       for (let V = 0; V < k.length - 1; V++) {
@@ -3797,32 +3785,32 @@ function ta(s) {
           st = k[V + 1];
         for (let at = 0; at <= 12; at++) {
           let Tt = at / 12;
-          P.push(new H.Vector3(w - 90 + j * 90, 862 - Math.sin(Tt * Math.PI) * 60, Z + (st - Z) * Tt));
+          P.push(new THREE.Vector3(w - 90 + j * 90, 862 - Math.sin(Tt * Math.PI) * 60, Z + (st - Z) * Tt));
         }
       }
-      t.add(new H.Line(new H.BufferGeometry().setFromPoints(P), O));
+      t.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(P), O));
     }
-    let U = js();
+    let U = stoneTexture();
     U.repeat.set(300 / 220, 46e3 / 220);
-    let N = new H.Mesh(new H.BoxGeometry(300, 60, 46e3), new H.MeshStandardMaterial({ map: U, roughness: 0.95 }));
+    let N = new THREE.Mesh(new THREE.BoxGeometry(300, 60, 46e3), new THREE.MeshStandardMaterial({ map: U, roughness: 0.95 }));
     N.position.set(w - 260, 8, -25240), t.add(N);
   }
-  let T = new H.Group();
+  let T = new THREE.Group();
   {
-    let v = new H.MeshStandardMaterial({ color: 16052972, roughness: 0.6 }),
-      E = new H.MeshStandardMaterial({ color: 1709586, roughness: 0.6 }),
-      w = new H.MeshStandardMaterial({ color: 14264618, roughness: 0.5 }),
+    let v = new THREE.MeshStandardMaterial({ color: 16052972, roughness: 0.6 }),
+      E = new THREE.MeshStandardMaterial({ color: 1709586, roughness: 0.6 }),
+      w = new THREE.MeshStandardMaterial({ color: 14264618, roughness: 0.5 }),
       k = (A) => {
-        let _ = new H.Group(),
-          q = new H.Mesh(new H.SphereGeometry(1, 12, 8), v);
+        let _ = new THREE.Group(),
+          q = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), v);
         q.scale.set(9, 11, 22), q.position.set(0, 62, 0), (q.rotation.x = -0.35), _.add(q);
-        let L = new H.Mesh(
-          new H.TubeGeometry(
-            new H.CatmullRomCurve3([
-              new H.Vector3(0, 66, 14),
-              new H.Vector3(0, 84, 22),
-              new H.Vector3(0, 92, 14),
-              new H.Vector3(0, 104, 22),
+        let L = new THREE.Mesh(
+          new THREE.TubeGeometry(
+            new THREE.CatmullRomCurve3([
+              new THREE.Vector3(0, 66, 14),
+              new THREE.Vector3(0, 84, 22),
+              new THREE.Vector3(0, 92, 14),
+              new THREE.Vector3(0, 104, 22),
             ]),
             12,
             2.6,
@@ -3831,12 +3819,12 @@ function ta(s) {
           v,
         );
         _.add(L);
-        let z = new H.Mesh(new H.SphereGeometry(4, 10, 8), v);
+        let z = new THREE.Mesh(new THREE.SphereGeometry(4, 10, 8), v);
         z.position.set(0, 106, 24), _.add(z);
-        let G = new H.Mesh(new H.ConeGeometry(1.3, 14, 6), w);
+        let G = new THREE.Mesh(new THREE.ConeGeometry(1.3, 14, 6), w);
         (G.rotation.x = Math.PI / 2 + 0.15), G.position.set(0, 105, 34), _.add(G);
         for (let O of [-3, 3]) {
-          let U = new H.Mesh(new H.CylinderGeometry(0.9, 0.9, 60, 5), E);
+          let U = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 60, 5), E);
           U.position.set(O, 30, -2), _.add(U);
         }
         return _.scale.setScalar(A), _;
@@ -3853,9 +3841,9 @@ function ta(s) {
   }
   t.add(T);
   {
-    let v = new H.MeshStandardMaterial({ color: 1845782, roughness: 1, side: H.DoubleSide }),
+    let v = new THREE.MeshStandardMaterial({ color: 1845782, roughness: 1, side: THREE.DoubleSide }),
       E = (k, A, _, q, L) => {
-        let z = xt(L),
+        let z = seededRandom(L),
           G = [];
         for (let Z = 0; Z < k; Z += 450 + z() * 700) G.push([Z, 380 + z() * 700, _ + q * (0.45 + z() * 0.55)]);
         let O = 110,
@@ -3878,8 +3866,8 @@ function ta(s) {
             j.push(ht, ht + 2, ht + 1, ht + 1, ht + 2, ht + 3);
           }
         }
-        let V = new H.BufferGeometry();
-        return V.setAttribute("position", new H.Float32BufferAttribute(N, 3)), V.setIndex(j), V.computeVertexNormals(), new H.Mesh(V, v);
+        let V = new THREE.BufferGeometry();
+        return V.setAttribute("position", new THREE.Float32BufferAttribute(N, 3)), V.setIndex(j), V.computeVertexNormals(), new THREE.Mesh(V, v);
       },
       w = 32e4;
     t.add(E(w, (k) => [k - w / 2, o.farZ - 600], 900, 1300, 61)),
@@ -3887,16 +3875,16 @@ function ta(s) {
       t.add(E(4e4, (k) => [26500, -9e3 - k], 800, 1e3, 63));
   }
   {
-    let v = new H.MeshStandardMaterial({
+    let v = new THREE.MeshStandardMaterial({
       color: 13224388,
       metalness: 0.75,
       roughness: 0.38,
-      normalMap: Pi(),
-      normalScale: new H.Vector2(0.6, 0.6),
+      normalMap: rippleNormal(),
+      normalScale: new THREE.Vector2(0.6, 0.6),
     });
     v.normalMap.repeat.set(24, 1);
-    let E = new H.MeshStandardMaterial({ color: 12105906, metalness: 0.7, roughness: 0.42 }),
-      w = new H.Group();
+    let E = new THREE.MeshStandardMaterial({ color: 12105906, metalness: 0.7, roughness: 0.42 }),
+      w = new THREE.Group();
     for (let [_, q, L, z] of [
       [0, 0, 460, 980],
       [1060, 120, 460, 980],
@@ -3904,14 +3892,14 @@ function ta(s) {
       [520, 1050, 320, 720],
       [1580, 1060, 320, 720],
     ]) {
-      let G = new H.Mesh(new H.CylinderGeometry(L, L, z, 28, 1, !0), v);
+      let G = new THREE.Mesh(new THREE.CylinderGeometry(L, L, z, 28, 1, !0), v);
       G.position.set(_, z / 2, q), w.add(G);
-      let O = new H.Mesh(new H.ConeGeometry(L * 1.02, L * 0.55, 28), E);
+      let O = new THREE.Mesh(new THREE.ConeGeometry(L * 1.02, L * 0.55, 28), E);
       O.position.set(_, z + L * 0.275, q), w.add(O);
     }
-    let k = new H.Mesh(new H.BoxGeometry(160, 3600, 160), E);
+    let k = new THREE.Mesh(new THREE.BoxGeometry(160, 3600, 160), E);
     k.position.set(1060, 1800, 620), w.add(k);
-    let A = new H.Mesh(new H.BoxGeometry(300, 260, 260), E);
+    let A = new THREE.Mesh(new THREE.BoxGeometry(300, 260, 260), E);
     A.position.set(1060, 3650, 620), w.add(A);
     for (let [_, q] of [
       [0, 0],
@@ -3919,44 +3907,44 @@ function ta(s) {
       [520, 1050],
       [1580, 1060],
     ]) {
-      let L = new H.Vector3(1060, 3500, 620),
-        z = new H.Vector3(_, 1150, q),
-        G = new H.Mesh(new H.CylinderGeometry(14, 14, L.distanceTo(z), 6), E);
+      let L = new THREE.Vector3(1060, 3500, 620),
+        z = new THREE.Vector3(_, 1150, q),
+        G = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, L.distanceTo(z), 6), E);
       G.position.copy(L).lerp(z, 0.5), G.lookAt(z), G.rotateX(Math.PI / 2), w.add(G);
     }
     w.position.set(-21e3, 0, -36e3), (w.rotation.y = 0.3), w.scale.setScalar(1.15), t.add(w);
   }
   {
-    let v = new H.MeshStandardMaterial({ color: 12897488, roughness: 0.5, metalness: 0.2 }),
-      E = new H.Group(),
+    let v = new THREE.MeshStandardMaterial({ color: 12897488, roughness: 0.5, metalness: 0.2 }),
+      E = new THREE.Group(),
       w = 4200;
     for (let _ = 0; _ < 4; _++) {
       let q = (_ / 4) * Math.PI * 2 + Math.PI / 4,
-        L = new H.Mesh(new H.CylinderGeometry(22, 30, w, 6), v);
+        L = new THREE.Mesh(new THREE.CylinderGeometry(22, 30, w, 6), v);
       L.position.set(Math.cos(q) * 320, w / 2, Math.sin(q) * 320), L.rotation.set(Math.sin(q) * 0.06, 0, -Math.cos(q) * 0.06), E.add(L);
     }
-    let k = new H.Mesh(new H.SphereGeometry(560, 24, 16), v);
+    let k = new THREE.Mesh(new THREE.SphereGeometry(560, 24, 16), v);
     (k.scale.y = 0.72), (k.position.y = w + 330), E.add(k);
-    let A = new H.Mesh(new H.ConeGeometry(260, 160, 16), v);
+    let A = new THREE.Mesh(new THREE.ConeGeometry(260, 160, 16), v);
     (A.position.y = w + 780), E.add(A), E.position.set(32e3, 0, -82e3), t.add(E);
   }
-  let R = new H.Group();
+  let R = new THREE.Group();
   {
-    let v = new H.MeshStandardMaterial({ color: 15250716, roughness: 0.45, metalness: 0.1 }),
-      E = new H.MeshStandardMaterial({ color: 2236962, roughness: 0.5 }),
-      w = new H.Mesh(new H.CylinderGeometry(55, 30, 900, 10), v);
+    let v = new THREE.MeshStandardMaterial({ color: 15250716, roughness: 0.45, metalness: 0.1 }),
+      E = new THREE.MeshStandardMaterial({ color: 2236962, roughness: 0.5 }),
+      w = new THREE.Mesh(new THREE.CylinderGeometry(55, 30, 900, 10), v);
     (w.rotation.z = Math.PI / 2), R.add(w);
-    let k = new H.Mesh(new H.BoxGeometry(260, 14, 1600), v);
+    let k = new THREE.Mesh(new THREE.BoxGeometry(260, 14, 1600), v);
     k.position.set(120, -20, 0), R.add(k);
-    let A = new H.Mesh(new H.BoxGeometry(140, 10, 520), v);
+    let A = new THREE.Mesh(new THREE.BoxGeometry(140, 10, 520), v);
     A.position.set(-400, 10, 0), R.add(A);
-    let _ = new H.Mesh(new H.BoxGeometry(150, 190, 10), v);
+    let _ = new THREE.Mesh(new THREE.BoxGeometry(150, 190, 10), v);
     _.position.set(-410, 100, 0), R.add(_);
-    let q = new H.Mesh(new H.SphereGeometry(55, 10, 8), E);
+    let q = new THREE.Mesh(new THREE.SphereGeometry(55, 10, 8), E);
     q.scale.set(1.4, 0.9, 0.8), q.position.set(40, 60, 0), R.add(q);
-    let L = new H.Mesh(
-      new H.CircleGeometry(130, 16),
-      new H.MeshBasicMaterial({ color: 3355443, transparent: !0, opacity: 0.25, side: H.DoubleSide, depthWrite: !1 }),
+    let L = new THREE.Mesh(
+      new THREE.CircleGeometry(130, 16),
+      new THREE.MeshBasicMaterial({ color: 3355443, transparent: !0, opacity: 0.25, side: THREE.DoubleSide, depthWrite: !1 }),
     );
     (L.rotation.y = Math.PI / 2), (L.position.x = 460), R.add(L);
   }
@@ -3984,11 +3972,11 @@ function ta(s) {
     },
   };
 }
-function Fi(s, t, e, n, o) {
-  let r = new H.MeshStandardMaterial({ color: 10782570, roughness: 0.5 }),
-    a = new H.MeshStandardMaterial({ color: 2901538, roughness: 0.85 }),
-    i = new H.MeshStandardMaterial({ color: 16777215, roughness: 0.75 }),
-    h = (T, R, v) => new H.Vector3(t + T * n, R * n, e + v * n);
+function buildMyrtle(s, t, e, n, o) {
+  let r = new THREE.MeshStandardMaterial({ color: 10782570, roughness: 0.5 }),
+    a = new THREE.MeshStandardMaterial({ color: 2901538, roughness: 0.85 }),
+    i = new THREE.MeshStandardMaterial({ color: 16777215, roughness: 0.75 }),
+    h = (T, R, v) => new THREE.Vector3(t + T * n, R * n, e + v * n);
   for (let T = 0; T < 8; T++) {
     let R = (T / 8) * Math.PI * 2 + o() * 0.5,
       v = 6 + o() * 8,
@@ -3997,31 +3985,31 @@ function Fi(s, t, e, n, o) {
       k = 95 + o() * 50,
       A = (o() - 0.5) * 0.5,
       _ = (z, G, O = 0) => h(Math.cos(R + O) * z, G, Math.sin(R + O) * z),
-      q = new H.CatmullRomCurve3([_(v, 0), _(E, 110 + o() * 30, A * 0.3), _(w, 230 + o() * 30, A * 0.6)]),
-      L = new H.Mesh(new H.TubeGeometry(q, 10, (4.5 + o() * 2) * n, 7), r);
+      q = new THREE.CatmullRomCurve3([_(v, 0), _(E, 110 + o() * 30, A * 0.3), _(w, 230 + o() * 30, A * 0.6)]),
+      L = new THREE.Mesh(new THREE.TubeGeometry(q, 10, (4.5 + o() * 2) * n, 7), r);
     (L.castShadow = !0), s.add(L);
     for (let z of [-0.35, 0.3]) {
-      let G = new H.CatmullRomCurve3([_(w, 225, A * 0.6), _((w + k) / 2, 300 + o() * 30, A + z * 0.5), _(k, 360 + o() * 50, A + z)]),
-        O = new H.Mesh(new H.TubeGeometry(G, 8, (2.6 + o() * 1.2) * n, 6), r);
+      let G = new THREE.CatmullRomCurve3([_(w, 225, A * 0.6), _((w + k) / 2, 300 + o() * 30, A + z * 0.5), _(k, 360 + o() * 50, A + z)]),
+        O = new THREE.Mesh(new THREE.TubeGeometry(G, 8, (2.6 + o() * 1.2) * n, 6), r);
       (O.castShadow = !0), s.add(O);
     }
   }
-  let l = new H.IcosahedronGeometry(1, 1);
+  let l = new THREE.IcosahedronGeometry(1, 1);
   {
     let T = l.attributes.position,
-      R = new H.Vector3();
+      R = new THREE.Vector3();
     for (let v = 0; v < T.count; v++)
-      R.fromBufferAttribute(T, v), R.multiplyScalar(1 + ao(R.x * 3, R.y * 3, R.z * 3, 3, 8) * 0.35), T.setXYZ(v, R.x, R.y, R.z);
+      R.fromBufferAttribute(T, v), R.multiplyScalar(1 + fbm3(R.x * 3, R.y * 3, R.z * 3, 3, 8) * 0.35), T.setXYZ(v, R.x, R.y, R.z);
     l.computeVertexNormals();
   }
-  let c = new H.Matrix4(),
-    u = new H.Quaternion(),
-    d = new H.Euler(),
-    p = new H.Vector3(),
+  let c = new THREE.Matrix4(),
+    u = new THREE.Quaternion(),
+    d = new THREE.Euler(),
+    p = new THREE.Vector3(),
     f = 64,
     m = 90,
-    b = new H.InstancedMesh(l, a, f),
-    S = new H.InstancedMesh(l, i, m),
+    b = new THREE.InstancedMesh(l, a, f),
+    S = new THREE.InstancedMesh(l, i, m),
     M = { y: 350, rx: 175, ry: 85 };
   for (let T = 0; T < f; T++) {
     p.set(o() - 0.5, o() * 0.9 - 0.25, o() - 0.5).normalize();
@@ -4032,11 +4020,11 @@ function Fi(s, t, e, n, o) {
       c.compose(
         h(p.x * M.rx * R, M.y + p.y * M.ry * R, p.z * M.rx * R),
         u.setFromEuler(d.set(o(), o() * 6, o())),
-        new H.Vector3(v, v * 0.7, v),
+        new THREE.Vector3(v, v * 0.7, v),
       ),
     );
   }
-  let g = new H.Color();
+  let g = new THREE.Color();
   for (let T = 0; T < m; T++) {
     p.set(o() - 0.5, 0.35 + o() * 0.65, o() - 0.5).normalize();
     let R = (11 + o() * 9) * n;
@@ -4045,26 +4033,26 @@ function Fi(s, t, e, n, o) {
       c.compose(
         h(p.x * M.rx * 0.95, M.y + 15 + p.y * M.ry * 1.05, p.z * M.rx * 0.95),
         u.setFromEuler(d.set((o() - 0.5) * 0.4, o() * 6, (o() - 0.5) * 0.4)),
-        new H.Vector3(R, R * 1.7, R),
+        new THREE.Vector3(R, R * 1.7, R),
       ),
     ),
       S.setColorAt(T, g.setRGB(0.78 + o() * 0.12, 0.2 + o() * 0.1, 0.36 + o() * 0.1));
   }
   (b.castShadow = S.castShadow = !0), s.add(b, S);
 }
-function Li(s, t, e, n, o, r) {
-  let a = new H.Group(),
+function buildRocker(s, t, e, n, o, r) {
+  let a = new THREE.Group(),
     i = (h, l, c, u, d, p, f = 0) => {
-      let m = new H.Mesh(new H.BoxGeometry(h, l, c), r);
+      let m = new THREE.Mesh(new THREE.BoxGeometry(h, l, c), r);
       m.position.set(u, d, p), (m.rotation.x = f), (m.castShadow = !0), a.add(m);
     };
   for (let h of [-24, 24]) {
     let l = [];
     for (let u = 0; u <= 12; u++) {
       let d = u / 12 - 0.5;
-      l.push(new H.Vector3(h, 3 + d * d * 34, d * 86));
+      l.push(new THREE.Vector3(h, 3 + d * d * 34, d * 86));
     }
-    let c = new H.Mesh(new H.TubeGeometry(new H.CatmullRomCurve3(l), 12, 2.2, 5), r);
+    let c = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l), 12, 2.2, 5), r);
     (c.castShadow = !0), a.add(c);
     for (let u of [-18, 18]) i(4, 40, 4, h, 22, u);
     i(5, 3, 46, h, 66, 2), i(4, 24, 4, h, 54, 20);
@@ -4073,29 +4061,27 @@ function Li(s, t, e, n, o, r) {
   for (let h = 0; h < 5; h++) i(6, 64, 2.4, -20 + h * 10, 78, -24, -0.2);
   i(54, 6, 4, 0, 110, -30, -0.2), a.position.set(t, o, e), (a.rotation.y = n), s.add(a);
 }
-function Bi(s, t, e) {
-  let n = new H.Mesh(new H.BoxGeometry(10, 110, 10), new H.MeshStandardMaterial({ color: 5916210, roughness: 0.9 }));
+function buildMailbox(s, t, e) {
+  let n = new THREE.Mesh(new THREE.BoxGeometry(10, 110, 10), new THREE.MeshStandardMaterial({ color: 5916210, roughness: 0.9 }));
   n.position.set(t, 55, e), (n.castShadow = !0), s.add(n);
-  let o = new H.Mesh(
-    new H.CylinderGeometry(11, 11, 50, 16, 1, !1, Math.PI / 2, Math.PI),
-    new H.MeshStandardMaterial({ color: 3093046, metalness: 0.6, roughness: 0.45, side: H.DoubleSide }),
+  let o = new THREE.Mesh(
+    new THREE.CylinderGeometry(11, 11, 50, 16, 1, !1, Math.PI / 2, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 3093046, metalness: 0.6, roughness: 0.45, side: THREE.DoubleSide }),
   );
   (o.rotation.x = Math.PI / 2), o.position.set(t, 112, e), (o.castShadow = !0), s.add(o);
-  let r = new H.Mesh(new H.BoxGeometry(22, 4, 50), new H.MeshStandardMaterial({ color: 3093046, metalness: 0.6, roughness: 0.45 }));
+  let r = new THREE.Mesh(new THREE.BoxGeometry(22, 4, 50), new THREE.MeshStandardMaterial({ color: 3093046, metalness: 0.6, roughness: 0.45 }));
   r.position.set(t, 112, e), s.add(r);
-  let a = new H.Mesh(new H.BoxGeometry(1, 12, 6), new H.MeshStandardMaterial({ color: 11739168, roughness: 0.6 }));
+  let a = new THREE.Mesh(new THREE.BoxGeometry(1, 12, 6), new THREE.MeshStandardMaterial({ color: 11739168, roughness: 0.6 }));
   a.position.set(t - 12, 124, e - 10), s.add(a);
 }
-function ea(s, t) {
-  let e = xt(88);
-  for (let [o, r, a] of Yo.myrtles) Fi(s, o, r, a, e);
-  let n = new H.MeshStandardMaterial({ color: 7031342, roughness: 0.7 });
-  for (let [o, r, a] of Yo.rockers) Li(s, o, r, Math.PI + a, t, n);
-  Bi(s, ...Yo.mailbox);
+function buildProps(s, t) {
+  let e = seededRandom(88);
+  for (let [o, r, a] of PROPS.myrtles) buildMyrtle(s, o, r, a, e);
+  let n = new THREE.MeshStandardMaterial({ color: 7031342, roughness: 0.7 });
+  for (let [o, r, a] of PROPS.rockers) buildRocker(s, o, r, Math.PI + a, t, n);
+  buildMailbox(s, ...PROPS.mailbox);
 }
-import "three/addons/utils/BufferGeometryUtils.js";
-import * as St from "three";
-var To = class {
+var DustMotes = class {
   constructor({
     count: t = 400,
     box: e = [10, 4, 10],
@@ -4106,7 +4092,7 @@ var To = class {
     seed: i = 1,
     drift: h = 0.08,
   } = {}) {
-    let l = xt(i),
+    let l = seededRandom(i),
       c = new Float32Array(t * 3),
       u = new Float32Array(t);
     for (let f = 0; f < t; f++)
@@ -4114,25 +4100,25 @@ var To = class {
         (c[f * 3 + 1] = n[1] + (l() - 0.5) * e[1]),
         (c[f * 3 + 2] = n[2] + (l() - 0.5) * e[2]),
         (u[f] = l() * 100);
-    let d = new St.BufferGeometry();
-    d.setAttribute("position", new St.BufferAttribute(c, 3)),
-      d.setAttribute("phase", new St.BufferAttribute(u, 1)),
+    let d = new THREE.BufferGeometry();
+    d.setAttribute("position", new THREE.BufferAttribute(c, 3)),
+      d.setAttribute("phase", new THREE.BufferAttribute(u, 1)),
       (this.uniforms = {
         time: { value: 0 },
-        map: { value: fr() },
-        color: { value: new St.Color(o) },
+        map: { value: dotTexture() },
+        color: { value: new THREE.Color(o) },
         size: { value: r },
         opacity: { value: a },
         drift: { value: h },
-        box: { value: new St.Vector3(...e) },
-        center: { value: new St.Vector3(...n) },
+        box: { value: new THREE.Vector3(...e) },
+        center: { value: new THREE.Vector3(...n) },
         pixelRatio: { value: 1 },
       });
-    let p = new St.ShaderMaterial({
+    let p = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       transparent: !0,
       depthWrite: !1,
-      blending: St.AdditiveBlending,
+      blending: THREE.AdditiveBlending,
       vertexShader: `
         uniform float time, size, drift, pixelRatio; uniform vec3 box, center; attribute float phase; varying float vA;
         void main(){
@@ -4152,26 +4138,25 @@ var To = class {
         uniform sampler2D map; uniform vec3 color; uniform float opacity; varying float vA;
         void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(color * t.rgb, t.a * opacity * vA); }`,
     });
-    (this.points = new St.Points(d, p)), (this.points.frustumCulled = !1);
+    (this.points = new THREE.Points(d, p)), (this.points.frustumCulled = !1);
   }
   update(t, e = 1) {
     (this.uniforms.time.value = t), (this.uniforms.pixelRatio.value = e);
   }
 };
-function oa(s, { seed: t = 2, radius: e = 0.0045, sag: n = 0.25 } = {}) {
-  let o = new St.Group(),
-    r = xt(t),
+function strandWeb(s, { seed: t = 2, radius: e = 0.0045, sag: n = 0.25 } = {}) {
+  let o = new THREE.Group(),
+    r = seededRandom(t),
     a = s.map(([i, h]) => ({
-      pts: Ko(new St.Vector3(...i), new St.Vector3(...h), n * 0.25 * (0.6 + r() * 0.6), 24),
+      pts: sagCurve(new THREE.Vector3(...i), new THREE.Vector3(...h), n * 0.25 * (0.6 + r() * 0.6), 24),
       r: 0.0012,
       v: 0.8 + r() * 0.2,
     }));
-  return a.length && o.add(ys(a, { opacity: 0.85, glint: 1.2 })), o;
+  return a.length && o.add(webStrands(a, { opacity: 0.85, glint: 1.2 })), o;
 }
-import * as Ot from "three";
-function sa({ wall: s, logEndZ: t, slabY: e, x1: n, zFront: o, seed: r = 31 }) {
-  let a = new Ot.Group(),
-    i = xt(r),
+function woodpileWebs({ wall: s, logEndZ: t, slabY: e, x1: n, zFront: o, seed: r = 31 }) {
+  let a = new THREE.Group(),
+    i = seededRandom(r),
     h = () => [s - 0.05, e + 0.5 + Math.pow(i(), 1.4) * 38, t + i() * (o - t) * 0.8],
     l = () => [s - 3 - i() * (s - n), e + 1 + Math.pow(i(), 1.2) * 46, t + 0.15],
     c = () => [s - 0.5 - Math.pow(i(), 1.5) * (s - n) * 0.9, e + 0.04, t + 1 + Math.pow(i(), 1.3) * (o - t)],
@@ -4181,14 +4166,14 @@ function sa({ wall: s, logEndZ: t, slabY: e, x1: n, zFront: o, seed: r = 31 }) {
     let m = Math.floor(i() * 3),
       b = Math.floor(i() * 3);
     b === m && (b = (m + 1 + Math.floor(i() * 2)) % 3);
-    let S = new Ot.Vector3(...u[m]()),
-      M = new Ot.Vector3(...u[b]());
-    S.distanceTo(M) > 28 || d.push({ pts: Ko(S, M, 0.03 + i() * 0.07), r: 7e-4 + i() * 6e-4, v: 0.6 + i() * 0.4 });
+    let S = new THREE.Vector3(...u[m]()),
+      M = new THREE.Vector3(...u[b]());
+    S.distanceTo(M) > 28 || d.push({ pts: sagCurve(S, M, 0.03 + i() * 0.07), r: 7e-4 + i() * 6e-4, v: 0.6 + i() * 0.4 });
   }
   for (let f = 0; f < 8; f++) {
-    let m = new Ot.Vector3(...l()),
-      b = new Ot.Vector3(...c());
-    m.distanceTo(b) > 30 || d.push({ pts: Ko(m, b, 0.01), r: 0.0016, v: 1 });
+    let m = new THREE.Vector3(...l()),
+      b = new THREE.Vector3(...c());
+    m.distanceTo(b) > 30 || d.push({ pts: sagCurve(m, b, 0.01), r: 0.0016, v: 1 });
   }
   return (
     [
@@ -4197,13 +4182,13 @@ function sa({ wall: s, logEndZ: t, slabY: e, x1: n, zFront: o, seed: r = 31 }) {
       { p: [s - 11, e + 14, t + 1.5], s: [18, 14], r: [-0.25, 0.1, 0.3] },
       { p: [s - 5, e + 2.2, t + 11], s: [14, 10], r: [-1.45, 0.4, 0] },
     ].forEach((f, m) => {
-      d.push(...na(f, r + m, 0.9)), a.add(ra(f, 0.45));
+      d.push(...sheetStrandsForPlane(f, r + m, 0.9)), a.add(sheetVeilForPlane(f, 0.45));
     }),
-    a.add(ys(d, { opacity: 1, glint: 1 })),
+    a.add(webStrands(d, { opacity: 1, glint: 1 })),
     a
   );
 }
-function fo({
+function webClusters({
   sets: s,
   count: t = 60,
   maxLen: e = 40,
@@ -4213,8 +4198,8 @@ function fo({
   opacity: a = 0.45,
   sag: i = [0.03, 0.07],
 }) {
-  let h = new Ot.Group(),
-    l = xt(r),
+  let h = new THREE.Group(),
+    l = seededRandom(r),
     c = [],
     u = 0,
     d = 0,
@@ -4223,40 +4208,38 @@ function fo({
     let f = Math.floor(l() * s.length),
       m = Math.floor(l() * s.length);
     m === f && (m = (f + 1) % s.length);
-    let b = new Ot.Vector3(...s[f](l)),
-      S = new Ot.Vector3(...s[m](l)),
+    let b = new THREE.Vector3(...s[f](l)),
+      S = new THREE.Vector3(...s[m](l)),
       M = b.distanceTo(S);
     if (M > e || M < 2) continue;
     let g = l() < 0.12;
-    c.push({ pts: Ko(b, S, (i[0] + l() * i[1]) * (g ? 0.4 : 1)), r: g ? 0.0018 : 6e-4 + l() * 7e-4, v: g ? 1 : 0.55 + l() * 0.45 }), d++;
+    c.push({ pts: sagCurve(b, S, (i[0] + l() * i[1]) * (g ? 0.4 : 1)), r: g ? 0.0018 : 6e-4 + l() * 7e-4, v: g ? 1 : 0.55 + l() * 0.45 }), d++;
   }
   return (
     o.forEach((f, m) => {
-      c.push(...na(f, r * 31 + m, 0.6)), h.add(ra(f, 0.3 + a * 0.2));
+      c.push(...sheetStrandsForPlane(f, r * 31 + m, 0.6)), h.add(sheetVeilForPlane(f, 0.3 + a * 0.2));
     }),
-    c.length && h.add(ys(c, { opacity: 1, glint: 1 })),
+    c.length && h.add(webStrands(c, { opacity: 1, glint: 1 })),
     h
   );
 }
-function na(s, t, e = 1) {
-  let n = new Ot.Quaternion().setFromEuler(new Ot.Euler(...s.r)),
-    o = new Ot.Vector3(s.s[0] / 2, 0, 0).applyQuaternion(n),
-    r = new Ot.Vector3(0, s.s[1] / 2, 0).applyQuaternion(n),
+function sheetStrandsForPlane(s, t, e = 1) {
+  let n = new THREE.Quaternion().setFromEuler(new THREE.Euler(...s.r)),
+    o = new THREE.Vector3(s.s[0] / 2, 0, 0).applyQuaternion(n),
+    r = new THREE.Vector3(0, s.s[1] / 2, 0).applyQuaternion(n),
     a = Math.round(Math.min(320, Math.max(40, s.s[0] * s.s[1] * 0.9)) * e);
-  return $r(new Ot.Vector3(...s.p), o, r, { count: a, seed: t, r: 8e-4 });
+  return webSheetStrands(new THREE.Vector3(...s.p), o, r, { count: a, seed: t, r: 8e-4 });
 }
-function ra(s, t) {
-  let e = new Ot.Quaternion().setFromEuler(new Ot.Euler(...s.r));
-  return jr(
-    new Ot.Vector3(...s.p),
-    new Ot.Vector3(s.s[0] / 2, 0, 0).applyQuaternion(e),
-    new Ot.Vector3(0, s.s[1] / 2, 0).applyQuaternion(e),
+function sheetVeilForPlane(s, t) {
+  let e = new THREE.Quaternion().setFromEuler(new THREE.Euler(...s.r));
+  return webSheet(
+    new THREE.Vector3(...s.p),
+    new THREE.Vector3(s.s[0] / 2, 0, 0).applyQuaternion(e),
+    new THREE.Vector3(0, s.s[1] / 2, 0).applyQuaternion(e),
     { opacity: t },
   );
 }
-import * as ft from "three";
-import { mergeGeometries as Ii } from "three/addons/utils/BufferGeometryUtils.js";
-var Ni = {
+var WEB_SPIDERS = {
   cellar: {
     ceph: [0.2, 0.12, 0.22],
     abd: [0.17, 0.15, 0.48],
@@ -4282,33 +4265,33 @@ var Ni = {
     bands: !0,
   },
 };
-function Ys(s, t) {
+function paintVertices(s, t) {
   let e = s.attributes.position,
     n = new Float32Array(e.count * 3),
-    o = new ft.Color();
+    o = new THREE.Color();
   for (let r = 0; r < e.count; r++) t(o, e.getX(r), e.getY(r), e.getZ(r), r), n.set([o.r, o.g, o.b], r * 3);
-  return s.setAttribute("color", new ft.BufferAttribute(n, 3)), s.deleteAttribute("uv"), s;
+  return s.setAttribute("color", new THREE.BufferAttribute(n, 3)), s.deleteAttribute("uv"), s;
 }
-function On(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = !1 } = {}) {
-  let o = Ni[s],
-    r = xt(t),
+function buildWebSpider(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = !1 } = {}) {
+  let o = WEB_SPIDERS[s],
+    r = seededRandom(t),
     a = [],
     i = [],
     h = [],
     l = (g) => i.push({ g, fn: () => [0, 0, 1, 0] }),
-    c = (g) => new ft.Color(g),
-    u = new ft.SphereGeometry(1, 14, 10);
+    c = (g) => new THREE.Color(g),
+    u = new THREE.SphereGeometry(1, 14, 10);
   u.scale(...o.ceph),
     u.translate(0, o.ceph[1] * 0.6, o.ceph[2] * 0.55),
     a.push(
-      Ys(u, (g, T, R, v) => g.copy(c(o.body)).lerp(c(o.bodyDark), Math.max(0, Math.min(1, 0.6 - R * 2 + (Math.abs(T) < 0.04 ? 0.5 : 0))))),
+      paintVertices(u, (g, T, R, v) => g.copy(c(o.body)).lerp(c(o.bodyDark), Math.max(0, Math.min(1, 0.6 - R * 2 + (Math.abs(T) < 0.04 ? 0.5 : 0))))),
     ),
     l(u);
-  let d = new ft.SphereGeometry(1, 16, 12);
+  let d = new THREE.SphereGeometry(1, 16, 12);
   d.scale(...o.abd),
     d.translate(0, o.abd[1] * 0.85, -o.abd[2] * 0.95),
     a.push(
-      Ys(d, (g, T, R, v) => {
+      paintVertices(d, (g, T, R, v) => {
         let E = Math.abs(Math.sin((v + Math.abs(T) * 1.6) * 14)) > 0.7 && R > o.abd[1] * 0.9 ? 1 : 0;
         g.copy(c(o.body)).lerp(c(o.bodyDark), 0.25 + E * 0.5 + (r() - 0.5) * 0.15);
       }),
@@ -4319,8 +4302,8 @@ function On(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = !1 } = {}) {
     for (let T = 0; T < 4; T++) {
       let R = p[T] + (r() - 0.5) * 0.12,
         v = o.legLen[T] * (0.95 + r() * 0.1),
-        E = new ft.Vector3(g * Math.sin(R), 0, Math.cos(R)),
-        w = new ft.Vector3(g * o.ceph[0] * 0.8 * Math.sin(R), o.ceph[1] * 0.5, o.ceph[2] * 0.55 + o.ceph[2] * 0.7 * Math.cos(R)),
+        E = new THREE.Vector3(g * Math.sin(R), 0, Math.cos(R)),
+        w = new THREE.Vector3(g * o.ceph[0] * 0.8 * Math.sin(R), o.ceph[1] * 0.5, o.ceph[2] * 0.55 + o.ceph[2] * 0.7 * Math.cos(R)),
         k = v * 0.3,
         A = v * 0.32,
         _ = v * 0.3,
@@ -4328,18 +4311,18 @@ function On(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = !1 } = {}) {
         L = w
           .clone()
           .addScaledVector(E, k * 0.55)
-          .add(new ft.Vector3(0, k * o.knee, 0)),
+          .add(new THREE.Vector3(0, k * o.knee, 0)),
         z = L.clone()
           .addScaledVector(E, A * 0.85)
-          .add(new ft.Vector3(0, -A * 0.35, 0)),
+          .add(new THREE.Vector3(0, -A * 0.35, 0)),
         G = z.clone().addScaledVector(E, _ * 0.9);
       G.y = 0.02;
       let O = G.clone().addScaledVector(E, q);
       O.y = 0;
-      let U = new ft.CatmullRomCurve3([w, L, z, G, O], !1, "catmullrom", 0.2),
+      let U = new THREE.CatmullRomCurve3([w, L, z, G, O], !1, "catmullrom", 0.2),
         N = 20,
         j = 4,
-        P = new ft.TubeGeometry(U, N, o.legR * (T === 0 || T === 3 ? 1 : 0.92), j, !1),
+        P = new THREE.TubeGeometry(U, N, o.legR * (T === 0 || T === 3 ? 1 : 0.92), j, !1),
         V = P.attributes.position,
         Z = j + 1;
       for (let ht = 0; ht <= N; ht++) {
@@ -4348,11 +4331,11 @@ function On(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = !1 } = {}) {
           Ge = 1 - At * 0.55;
         for (let we = 0; we < Z; we++) {
           let De = ht * Z + we,
-            ge = new ft.Vector3().fromBufferAttribute(V, De).sub(Yt).multiplyScalar(Ge).add(Yt);
+            ge = new THREE.Vector3().fromBufferAttribute(V, De).sub(Yt).multiplyScalar(Ge).add(Yt);
           V.setXYZ(De, ge.x, ge.y, ge.z);
         }
       }
-      Ys(P, (ht, At, Yt, Ge, we) => {
+      paintVertices(P, (ht, At, Yt, Ge, we) => {
         let De = Math.floor(we / Z) / N,
           ge = o.bands && (Math.abs(De - 0.3) < 0.05 || Math.abs(De - 0.62) < 0.05 || Math.abs(De - 0.88) < 0.04);
         ht.copy(c(ge ? o.band : o.leg)).lerp(c(o.bodyDark), De > 0.93 ? 0.6 : 0);
@@ -4360,7 +4343,7 @@ function On(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = !1 } = {}) {
         a.push(P);
       let st = 0,
         at = 1 / 0,
-        Tt = new ft.Vector3();
+        Tt = new THREE.Vector3();
       for (let ht = 0; ht <= 100; ht++) {
         U.getPointAt(ht / 100, Tt);
         let At = Tt.distanceToSquared(L);
@@ -4379,10 +4362,10 @@ function On(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = !1 } = {}) {
         });
     }
   for (let g of [-1, 1]) {
-    let T = new ft.CapsuleGeometry(o.legR * 0.9, o.ceph[2] * 0.5, 3, 5);
+    let T = new THREE.CapsuleGeometry(o.legR * 0.9, o.ceph[2] * 0.5, 3, 5);
     T.rotateX(Math.PI / 2 - 0.4),
       T.translate(g * o.ceph[0] * 0.35, o.ceph[1] * 0.4, o.ceph[2] * 1.3),
-      a.push(Ys(T, (R) => R.copy(c(o.bodyDark)))),
+      a.push(paintVertices(T, (R) => R.copy(c(o.bodyDark)))),
       l(T);
   }
   if (n)
@@ -4394,40 +4377,40 @@ function On(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = !1 } = {}) {
         let [k, A, _, q] = T(w);
         (v[w * 4] = k), (v[w * 4 + 1] = A), (E[w * 4] = _), (E[w * 4 + 1] = q);
       }
-      g.setAttribute("skinIndex", new ft.Uint16BufferAttribute(v, 4)), g.setAttribute("skinWeight", new ft.Float32BufferAttribute(E, 4));
+      g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(v, 4)), g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(E, 4));
     }
-  let f = Ii(a);
+  let f = mergeGeometries(a);
   f.computeVertexNormals(), f.scale(e, e, e);
-  let m = new ft.MeshStandardMaterial({ vertexColors: !0, roughness: 0.55, metalness: 0 });
+  let m = new THREE.MeshStandardMaterial({ vertexColors: !0, roughness: 0.55, metalness: 0 });
   if (!n) {
-    let g = new ft.Mesh(f, m);
+    let g = new THREE.Mesh(f, m);
     return (g.userData.noOcclude = !0), g;
   }
-  let b = new ft.Bone(),
+  let b = new THREE.Bone(),
     S = [b];
   for (let g of h) {
-    let T = new ft.Bone(),
-      R = new ft.Bone();
+    let T = new THREE.Bone(),
+      R = new THREE.Bone();
     T.position.copy(g.hip).multiplyScalar(e),
       R.position.copy(g.knee).sub(g.hip).multiplyScalar(e),
       b.add(T),
       T.add(R),
       S.push(T, R),
-      (g.lift = new ft.Vector3().crossVectors(g.dir, new ft.Vector3(0, 1, 0)).normalize());
+      (g.lift = new THREE.Vector3().crossVectors(g.dir, new THREE.Vector3(0, 1, 0)).normalize());
   }
-  let M = new ft.SkinnedMesh(f, m);
-  return M.add(b), M.bind(new ft.Skeleton(S)), (M.userData.noOcclude = !0), (M.userData.dynamic = !0), (M.userData.legs = h), M;
+  let M = new THREE.SkinnedMesh(f, m);
+  return M.add(b), M.bind(new THREE.Skeleton(S)), (M.userData.noOcclude = !0), (M.userData.dynamic = !0), (M.userData.legs = h), M;
 }
-var aa = new ft.Vector3(0, 1, 0),
-  ia = new ft.Quaternion(),
-  ca = new ft.Quaternion(),
-  Xs = Math.PI / 180;
-function la(s, t) {
+var UP_A = new THREE.Vector3(0, 1, 0),
+  tmpQuatA = new THREE.Quaternion(),
+  tmpQuatB = new THREE.Quaternion(),
+  DEG = Math.PI / 180;
+function animateCellarSpider(s, t) {
   let e = s.userData.legs;
   if (!e) return;
   let n = s.userData.idle;
   if (!n) {
-    let h = xt(911 + e.length);
+    let h = seededRandom(911 + e.length);
     n = s.userData.idle = {
       rnd: h,
       last: t,
@@ -4476,7 +4459,7 @@ function la(s, t) {
     (n.body = n.bodyFrom + (n.bodyTo - n.bodyFrom) * a(h)), h >= 1 && (n.bodyDur = 0);
   }
   let i = s.skeleton.bones;
-  i[0].quaternion.setFromAxisAngle(aa, n.body * Xs);
+  i[0].quaternion.setFromAxisAngle(UP_A, n.body * DEG);
   for (let h = 0; h < e.length; h++) {
     let l = n.leg[h];
     if (l.t0 >= 0 && t >= l.t0) {
@@ -4485,25 +4468,25 @@ function la(s, t) {
         (l.swing = l.from + (l.to - l.from) * a(Math.min(1, c * 1.15))),
         c >= 1 && ((l.t0 = -1), (l.lift = 0), (l.swing = l.to));
     }
-    ia.setFromAxisAngle(aa, l.swing * Xs),
-      ca.setFromAxisAngle(e[h].lift, l.lift * Xs),
-      i[1 + 2 * h].quaternion.multiplyQuaternions(ia, ca),
-      i[2 + 2 * h].quaternion.setFromAxisAngle(e[h].lift, -0.55 * l.lift * Xs);
+    tmpQuatA.setFromAxisAngle(UP_A, l.swing * DEG),
+      tmpQuatB.setFromAxisAngle(e[h].lift, l.lift * DEG),
+      i[1 + 2 * h].quaternion.multiplyQuaternions(tmpQuatA, tmpQuatB),
+      i[2 + 2 * h].quaternion.setFromAxisAngle(e[h].lift, -0.55 * l.lift * DEG);
   }
 }
-function $n(s, t, e, n) {
-  let o = new ft.Vector3(...e).normalize(),
-    r = new ft.Vector3(...n);
+function orientTo(s, t, e, n) {
+  let o = new THREE.Vector3(...e).normalize(),
+    r = new THREE.Vector3(...n);
   r.addScaledVector(o, -r.dot(o)).normalize();
-  let a = new ft.Vector3().crossVectors(o, r);
+  let a = new THREE.Vector3().crossVectors(o, r);
   return (
     (s.matrixAutoUpdate = !1),
-    s.matrix.makeBasis(a, o, r).setPosition(new ft.Vector3(...t).addScaledVector(o, 0.15)),
+    s.matrix.makeBasis(a, o, r).setPosition(new THREE.Vector3(...t).addScaledVector(o, 0.15)),
     (s.matrixWorldNeedsUpdate = !0),
     s
   );
 }
-function Jo(s, t, e) {
+function repeatTextures2(s, t, e) {
   let n = {};
   for (let [o, r] of Object.entries(s)) {
     let a = r.clone();
@@ -4511,25 +4494,25 @@ function Jo(s, t, e) {
   }
   return n;
 }
-function Qs(s, t, e, n, o, r) {
-  let a = new x.Mesh(new x.BoxGeometry(t - s, o + 2, n - e), r);
+function slabBox(s, t, e, n, o, r) {
+  let a = new THREE.Mesh(new THREE.BoxGeometry(t - s, o + 2, n - e), r);
   return a.position.set((s + t) / 2, (o - 2) / 2, (e + n) / 2), (a.receiveShadow = !0), a;
 }
-var bo = [Ce[0][0] - 2.5, 0, Ce[0][2] - 7];
-function ha(s, t, hw = 1.8) {
-  for (let e = 0; e < Ce.length - 1; e++) {
-    let [n, , o] = Ce[e],
-      [r, , a] = Ce[e + 1],
+var ANTHILL_POS = [ANT_TRAIL[0][0] - 2.5, 0, ANT_TRAIL[0][2] - 7];
+function nearAntTrail(s, t, hw = 1.8) {
+  for (let e = 0; e < ANT_TRAIL.length - 1; e++) {
+    let [n, , o] = ANT_TRAIL[e],
+      [r, , a] = ANT_TRAIL[e + 1],
       i = r - n,
       h = a - o,
       l = Math.max(0, Math.min(1, ((s - n) * i + (t - o) * h) / (i * i + h * h)));
     if (Math.hypot(s - n - i * l, t - o - h * l) < hw) return !0;
   }
-  return Math.hypot(s - bo[0], t - bo[2]) < 12;
+  return Math.hypot(s - ANTHILL_POS[0], t - ANTHILL_POS[2]) < 12;
 }
-function jn({ cx: s, cz: t, w: e, d: n, count: o, seed: r = 3, height: a = [4, 10], avoid: i = null, segs: sg = 4 }) {
-  let h = xt(r),
-    l = new x.PlaneGeometry(1, 1, 1, sg);
+function grassPatch({ cx: s, cz: t, w: e, d: n, count: o, seed: r = 3, height: a = [4, 10], avoid: i = null, segs: sg = 4 }) {
+  let h = seededRandom(r),
+    l = new THREE.PlaneGeometry(1, 1, 1, sg);
   l.translate(0, 0.5, 0);
   let c = l.attributes.position;
   for (let v = 0; v < c.count; v++) {
@@ -4537,7 +4520,7 @@ function jn({ cx: s, cz: t, w: e, d: n, count: o, seed: r = 3, height: a = [4, 1
     c.setX(v, c.getX(v) * (1 - E * 0.9)), c.setZ(v, E * E * 0.3);
   }
   l.computeVertexNormals();
-  let u = new x.MeshStandardMaterial({ color: 16777215, roughness: 0.56, side: x.DoubleSide }),
+  let u = new THREE.MeshStandardMaterial({ color: 16777215, roughness: 0.56, side: THREE.DoubleSide }),
     d = { time: { value: 0 } };
   (u.onBeforeCompile = (v) => {
     (v.uniforms.time = d.time),
@@ -4604,13 +4587,13 @@ varying float vBH;`,
       );
   }),
     (u.customProgramCacheKey = () => "grass4");
-  let p = new x.InstancedMesh(l, u, o),
-    f = new x.Matrix4(),
-    m = new x.Quaternion(),
-    b = new x.Euler(),
-    S = new x.Vector3(),
-    M = new x.Vector3(),
-    g = new x.Color(),
+  let p = new THREE.InstancedMesh(l, u, o),
+    f = new THREE.Matrix4(),
+    m = new THREE.Quaternion(),
+    b = new THREE.Euler(),
+    S = new THREE.Vector3(),
+    M = new THREE.Vector3(),
+    g = new THREE.Color(),
     T = [];
   for (let v = 0; v < o / 40; v++) T.push([s + (h() - 0.5) * e, t + (h() - 0.5) * n]);
   let R = 0;
@@ -4625,11 +4608,11 @@ varying float vBH;`,
     let E = Math.min(1 - Math.abs(M.x - s) / (e / 2), 1 - Math.abs(M.z - t) / (n / 2));
     if (E < 0.4 && h() > Math.pow(E / 0.4, 1.5)) continue;
     b.set((h() - 0.5) * 0.35, h() * Math.PI * 2, (h() - 0.5) * 0.35), m.setFromEuler(b);
-    let w = ao(M.x / 140, 0.5, M.z / 140, 3, 21),
+    let w = fbm3(M.x / 140, 0.5, M.z / 140, 3, 21),
       k = (a[0] + h() * (a[1] - a[0])) * (0.55 + 0.45 * Math.min(1, E / 0.4)) * (1 + w * 0.25);
     S.set(0.35 + h() * 0.3, k, 1), p.setMatrixAt(R, f.compose(M, m, S));
     let A = h() < 0.08 + Math.max(0, -w) * 0.2 ? 1 : 0,
-      _ = Math.max(0, ao(M.x / 60 + 9, 1.5, M.z / 60, 2, 5)) * 0.6;
+      _ = Math.max(0, fbm3(M.x / 60 + 9, 1.5, M.z / 60, 2, 5)) * 0.6;
     g.setRGB(
       0.06 + h() * 0.035 + A * 0.07 + _ * 0.035,
       0.11 + h() * 0.06 + A * 0.035 + w * 0.025 + _ * 0.02,
@@ -4640,10 +4623,10 @@ varying float vBH;`,
   }
   return (p.count = R), (p.receiveShadow = !0), (p.userData.noOcclude = !0), p.computeBoundingSphere(), { mesh: p, uniforms: d };
 }
-function da({ cellR: s = 0.3, radius: t = 5.3, seed: e = 7 } = {}) {
-  let n = xt(e),
-    o = new x.Group(),
-    r = ur(),
+function buildNest({ cellR: s = 0.3, radius: t = 5.3, seed: e = 7 } = {}) {
+  let n = seededRandom(e),
+    o = new THREE.Group(),
+    r = paperMaps(),
     a = [],
     i = Math.sqrt(3) * s,
     h = Math.ceil(t / i) + 1;
@@ -4654,20 +4637,20 @@ function da({ cellR: s = 0.3, radius: t = 5.3, seed: e = 7 } = {}) {
         q = Math.hypot(A * 0.9, _ * 1.1);
       q > t * (0.9 + n() * 0.12) || a.push({ x: A, z: _, d: q });
     }
-  let l = new x.CylinderGeometry(s * 0.97, s * 0.97, 1, 6, 1, !0);
+  let l = new THREE.CylinderGeometry(s * 0.97, s * 0.97, 1, 6, 1, !0);
   l.translate(0, -0.5, 0), l.rotateY(Math.PI / 6);
-  let c = new x.MeshStandardMaterial({ color: 10524810, map: r.map, normalMap: r.normalMap, side: x.DoubleSide, roughness: 0.95 }),
-    u = new x.InstancedMesh(l, c, a.length),
-    d = new x.Matrix4(),
-    p = new x.Color(),
-    f = new x.Quaternion(),
+  let c = new THREE.MeshStandardMaterial({ color: 10524810, map: r.map, normalMap: r.normalMap, side: THREE.DoubleSide, roughness: 0.95 }),
+    u = new THREE.InstancedMesh(l, c, a.length),
+    d = new THREE.Matrix4(),
+    p = new THREE.Color(),
+    f = new THREE.Quaternion(),
     m = [],
     b = [];
   a.forEach((w, k) => {
     let A = 1.1 + (1 - w.d / t) * 1 + n() * 0.15;
     (w.depth = A),
-      f.setFromEuler(new x.Euler((n() - 0.5) * 0.06, 0, (n() - 0.5) * 0.06)),
-      u.setMatrixAt(k, d.compose(new x.Vector3(w.x, 0, w.z), f, new x.Vector3(1, A, 1))),
+      f.setFromEuler(new THREE.Euler((n() - 0.5) * 0.06, 0, (n() - 0.5) * 0.06)),
+      u.setMatrixAt(k, d.compose(new THREE.Vector3(w.x, 0, w.z), f, new THREE.Vector3(1, A, 1))),
       p.setScalar(0.7 + n() * 0.45),
       u.setColorAt(k, p);
     let _ = n();
@@ -4676,141 +4659,141 @@ function da({ cellR: s = 0.3, radius: t = 5.3, seed: e = 7 } = {}) {
     (u.castShadow = !0),
     (u.receiveShadow = !0),
     o.add(u);
-  let S = new x.RingGeometry(s * 0.7, s * 1.02, 6, 1);
+  let S = new THREE.RingGeometry(s * 0.7, s * 1.02, 6, 1);
   S.rotateX(Math.PI / 2);
-  let M = new x.InstancedMesh(S, new x.MeshStandardMaterial({ color: 12432806, map: r.map, roughness: 0.9, side: x.DoubleSide }), a.length);
+  let M = new THREE.InstancedMesh(S, new THREE.MeshStandardMaterial({ color: 12432806, map: r.map, roughness: 0.9, side: THREE.DoubleSide }), a.length);
   a.forEach((w, k) => {
     p.setScalar(0.8 + n() * 0.35),
       M.setColorAt(k, p),
-      M.setMatrixAt(k, d.compose(new x.Vector3(w.x, -w.depth - 0.01, w.z), new x.Quaternion(), new x.Vector3(1, 1, 1)));
+      M.setMatrixAt(k, d.compose(new THREE.Vector3(w.x, -w.depth - 0.01, w.z), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)));
   }),
     o.add(M);
-  let g = new x.SphereGeometry(s * 0.86, 20, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-    T = new x.InstancedMesh(g, new x.MeshStandardMaterial({ color: 12169113, roughness: 0.88 }), m.length);
-  m.forEach((w, k) => T.setMatrixAt(k, d.compose(new x.Vector3(w.x, -w.depth, w.z), new x.Quaternion(), new x.Vector3(1, 0.5, 1)))),
+  let g = new THREE.SphereGeometry(s * 0.86, 20, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+    T = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 12169113, roughness: 0.88 }), m.length);
+  m.forEach((w, k) => T.setMatrixAt(k, d.compose(new THREE.Vector3(w.x, -w.depth, w.z), new THREE.Quaternion(), new THREE.Vector3(1, 0.5, 1)))),
     o.add(T);
-  let R = new x.InstancedMesh(
-    new x.SphereGeometry(s * 0.48, 18, 12),
-    new x.MeshPhysicalMaterial({ color: 13221542, roughness: 0.4, clearcoat: 0.5 }),
+  let R = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(s * 0.48, 18, 12),
+    new THREE.MeshPhysicalMaterial({ color: 13221542, roughness: 0.4, clearcoat: 0.5 }),
     b.length,
   );
-  b.forEach((w, k) => R.setMatrixAt(k, d.compose(new x.Vector3(w.x, -w.depth + 0.45, w.z), new x.Quaternion(), new x.Vector3(1, 0.8, 1)))),
+  b.forEach((w, k) => R.setMatrixAt(k, d.compose(new THREE.Vector3(w.x, -w.depth + 0.45, w.z), new THREE.Quaternion(), new THREE.Vector3(1, 0.8, 1)))),
     o.add(R);
-  let v = new x.Mesh(new x.CylinderGeometry(t * 1.03, t * 0.95, 0.18, 32), c);
+  let v = new THREE.Mesh(new THREE.CylinderGeometry(t * 1.03, t * 0.95, 0.18, 32), c);
   (v.position.y = 0.06), (v.castShadow = !0), o.add(v);
-  let E = new x.Mesh(new x.CylinderGeometry(0.12, 0.22, 1.6, 10), c);
+  let E = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 1.6, 10), c);
   return E.position.set(-0.3, 0.9, 0.2), (E.castShadow = !0), o.add(E), o;
 }
-function ua(s) {
+function buildGrounds(s) {
   let t = null,
-    e = new x.Group();
+    e = new THREE.Group();
   e.name = "grounds";
   let n = s.texSize,
-    o = xt(21),
+    o = seededRandom(21),
     r = -1962,
     a = 6e4 - r,
     i = 16e4,
-    h = mr(512, 31),
-    l = Ze("lawn"),
+    h = lawnMaps(512, 31),
+    l = getSurface("lawn"),
     c = l
-      ? Lw(
-          new x.MeshStandardMaterial({
-            ...Re(l, { w: i, h: a }),
+      ? lawnMaterial(
+          new THREE.MeshStandardMaterial({
+            ...surfaceMaps(l, { w: i, h: a }),
             color: 11454153,
             envMapIntensity: 0.35,
-            normalScale: new x.Vector2(0.6, 0.6),
+            normalScale: new THREE.Vector2(0.6, 0.6),
           }),
           { period: 7, amount: 0.3 },
         )
-      : new x.MeshStandardMaterial({
-          ...Jo(h, i / 300, a / 300),
+      : new THREE.MeshStandardMaterial({
+          ...repeatTextures2(h, i / 300, a / 300),
           roughness: 0.97,
           envMapIntensity: 0.35,
-          normalScale: new x.Vector2(0.4, 0.4),
+          normalScale: new THREE.Vector2(0.4, 0.4),
         }),
-    u = new x.Mesh(new x.PlaneGeometry(i, a, 64, 24), c);
+    u = new THREE.Mesh(new THREE.PlaneGeometry(i, a, 64, 24), c);
   (u.rotation.x = -Math.PI / 2), (u.position.z = r + a / 2), (u.receiveShadow = !0), e.add(u);
-  let d = Es(n, 7, [0.52, 0.5, 0.47]),
-    p = Ze("concrete"),
+  let d = concreteMaps(n, 7, [0.52, 0.5, 0.47]),
+    p = getSurface("concrete"),
     f = (D, F) =>
       p
-        ? ws(new x.MeshStandardMaterial({ ...Re(p, { w: D, h: F }), color: 15526112 }), { period: 3, amount: 0.12 })
-        : new x.MeshStandardMaterial({ ...Jo(d, D / 70, F / 70), roughness: 0.94, normalScale: new x.Vector2(0.6, 0.6) }),
-    m = jt.slab,
+        ? addMacroVariation(new THREE.MeshStandardMaterial({ ...surfaceMaps(p, { w: D, h: F }), color: 15526112 }), { period: 3, amount: 0.12 })
+        : new THREE.MeshStandardMaterial({ ...repeatTextures2(d, D / 70, F / 70), roughness: 0.94, normalScale: new THREE.Vector2(0.6, 0.6) }),
+    m = SPIDER_SITE.slab,
     b = (D, F) =>
       p
-        ? Fd(
-            Ns(
-              new x.MeshStandardMaterial({
-                ...Re({ ...p, size: [90, 90] }, { w: D, h: F }),
+        ? addFineDetail(
+            addDetailNormal(
+              new THREE.MeshStandardMaterial({
+                ...surfaceMaps({ ...p, size: [90, 90] }, { w: D, h: F }),
                 color: 15526112,
-                normalScale: new x.Vector2(0.9, 0.9),
+                normalScale: new THREE.Vector2(0.9, 0.9),
               }),
               d.normalMap,
               { scale: 5.5, strength: 0.3 },
             ),
             { mean: [0.1469, 0.1271, 0.0992] },
           )
-        : new x.MeshStandardMaterial({ ...Jo(d, D / 36, F / 36), roughness: 0.94, normalScale: new x.Vector2(0.8, 0.8) });
-  e.add(Qs(m.x0, m.x1, m.z0, m.z1, m.top, b(m.x1 - m.x0, m.z1 - m.z0))),
-    e.add(Qs(Gt.x0, Gt.x1, Gt.z0, Gt.z1, Gt.top, b(Gt.x1 - Gt.x0, Gt.z1 - Gt.z0))),
-    e.add(Qs(Me.x - 60, Me.x + 60, X.z1 + 150, X.z1 + 900, 3, f(120, 750)));
+        : new THREE.MeshStandardMaterial({ ...repeatTextures2(d, D / 36, F / 36), roughness: 0.94, normalScale: new THREE.Vector2(0.8, 0.8) });
+  e.add(slabBox(m.x0, m.x1, m.z0, m.z1, m.top, b(m.x1 - m.x0, m.z1 - m.z0))),
+    e.add(slabBox(PATIO.x0, PATIO.x1, PATIO.z0, PATIO.z1, PATIO.top, b(PATIO.x1 - PATIO.x0, PATIO.z1 - PATIO.z0))),
+    e.add(slabBox(FRONT_DOOR.x - 60, FRONT_DOOR.x + 60, HOUSE.z1 + 150, HOUSE.z1 + 900, 3, f(120, 750)));
   {
-    let D = js();
+    let D = stoneTexture();
     D.repeat.set(550 / 180, 2e3 / 180),
-      e.add(Qs(700, 1250, X.z1 - 300, X.z1 + 1700, 1.2, new x.MeshStandardMaterial({ map: D, roughness: 0.95, color: 14209736 })));
+      e.add(slabBox(700, 1250, HOUSE.z1 - 300, HOUSE.z1 + 1700, 1.2, new THREE.MeshStandardMaterial({ map: D, roughness: 0.95, color: 14209736 })));
   }
-  let S = new x.MeshStandardMaterial({ color: 1907481, roughness: 1 });
-  for (let D = Gt.x0 + 150; D < Gt.x1; D += 150) {
-    let F = new x.Mesh(new x.BoxGeometry(0.5, 0.2, Gt.z1 - Gt.z0), S);
-    F.position.set(D, Gt.top + 0.01, (Gt.z0 + Gt.z1) / 2), e.add(F);
+  let S = new THREE.MeshStandardMaterial({ color: 1907481, roughness: 1 });
+  for (let D = PATIO.x0 + 150; D < PATIO.x1; D += 150) {
+    let F = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, PATIO.z1 - PATIO.z0), S);
+    F.position.set(D, PATIO.top + 0.01, (PATIO.z0 + PATIO.z1) / 2), e.add(F);
   }
-  let M = wr(512, 41),
-    g = Ze("mulch"),
+  let M = mulchMaps(512, 41),
+    g = getSurface("mulch"),
     T = (D, F) =>
       g
-        ? new x.MeshStandardMaterial({ ...Re(g, { w: D, h: F }) })
-        : new x.MeshStandardMaterial({ ...Jo(M, D / 60, F / 60), roughness: 0.95 }),
+        ? new THREE.MeshStandardMaterial({ ...surfaceMaps(g, { w: D, h: F }) })
+        : new THREE.MeshStandardMaterial({ ...repeatTextures2(M, D / 60, F / 60), roughness: 0.95 }),
     R = [
-      [X.x0, Me.x - 110, X.z1, X.z1 + 110],
-      [Me.x + 110, X.x1, X.z1, X.z1 + 110],
-      [X.x0 + 80, Gt.x0 - 10, X.z0 - 100, X.z0],
+      [HOUSE.x0, FRONT_DOOR.x - 110, HOUSE.z1, HOUSE.z1 + 110],
+      [FRONT_DOOR.x + 110, HOUSE.x1, HOUSE.z1, HOUSE.z1 + 110],
+      [HOUSE.x0 + 80, PATIO.x0 - 10, HOUSE.z0 - 100, HOUSE.z0],
     ];
   for (let [D, F, B, I] of R) {
-    let ot = new x.Mesh(new x.BoxGeometry(F - D, 3, I - B), T(F - D, I - B));
+    let ot = new THREE.Mesh(new THREE.BoxGeometry(F - D, 3, I - B), T(F - D, I - B));
     ot.position.set((D + F) / 2, 1.5, (B + I) / 2), (ot.receiveShadow = !0), e.add(ot);
-    let pt = new x.Mesh(new x.BoxGeometry(F - D, 6, 3), new x.MeshStandardMaterial({ color: 2828326, roughness: 0.8 }));
+    let pt = new THREE.Mesh(new THREE.BoxGeometry(F - D, 6, 3), new THREE.MeshStandardMaterial({ color: 2828326, roughness: 0.8 }));
     pt.position.set((D + F) / 2, 3, I > 0 ? I : B), e.add(pt);
   }
-  let v = new x.IcosahedronGeometry(1, 3);
+  let v = new THREE.IcosahedronGeometry(1, 3);
   {
     let D = v.attributes.position,
-      F = new x.Vector3();
+      F = new THREE.Vector3();
     for (let B = 0; B < D.count; B++)
-      F.fromBufferAttribute(D, B), F.multiplyScalar(1 + ao(F.x * 3, F.y * 3, F.z * 3, 3, 5) * 0.35), D.setXYZ(B, F.x, F.y, F.z);
+      F.fromBufferAttribute(D, B), F.multiplyScalar(1 + fbm3(F.x * 3, F.y * 3, F.z * 3, 3, 5) * 0.35), D.setXYZ(B, F.x, F.y, F.z);
     v.computeVertexNormals();
   }
-  let E = new x.MeshStandardMaterial({ color: 2044704, roughness: 0.85, flatShading: !0 }),
+  let E = new THREE.MeshStandardMaterial({ color: 2044704, roughness: 0.85, flatShading: !0 }),
     w = [
-      [-520, X.z1 + 55],
-      [-310, X.z1 + 55],
-      [-60, X.z1 + 60],
-      [330, X.z1 + 58],
-      [520, X.z1 + 55],
-      [-420, X.z0 - 50],
-      [-260, X.z0 - 52],
+      [-520, HOUSE.z1 + 55],
+      [-310, HOUSE.z1 + 55],
+      [-60, HOUSE.z1 + 60],
+      [330, HOUSE.z1 + 58],
+      [520, HOUSE.z1 + 55],
+      [-420, HOUSE.z0 - 50],
+      [-260, HOUSE.z0 - 52],
     ],
-    k = new x.InstancedMesh(v, E, w.length * 3),
+    k = new THREE.InstancedMesh(v, E, w.length * 3),
     A = 0,
-    _ = new x.Matrix4(),
-    q = new x.Quaternion();
+    _ = new THREE.Matrix4(),
+    q = new THREE.Quaternion();
   for (let [D, F] of w)
     for (let B = 0; B < 3; B++) {
       let I = 34 + o() * 16;
       _.compose(
-        new x.Vector3(D + (o() - 0.5) * 40, I * 0.7, F + (o() - 0.5) * 20),
-        q.setFromEuler(new x.Euler(0, o() * 6, 0)),
-        new x.Vector3(I, I * 0.85, I),
+        new THREE.Vector3(D + (o() - 0.5) * 40, I * 0.7, F + (o() - 0.5) * 20),
+        q.setFromEuler(new THREE.Euler(0, o() * 6, 0)),
+        new THREE.Vector3(I, I * 0.85, I),
       ),
         k.setMatrixAt(A++, _);
     }
@@ -4818,22 +4801,22 @@ function ua(s) {
   {
     /* Shrubs with leaves: each rounded mass becomes a dark core, and sprays of leaves stand off
        its surface, facing outward and turned at random, so the outline is foliage, not facets. */
-    let lv = Mr()?.leaves;
+    let lv = getTextures()?.leaves;
     if (lv) {
       (E.flatShading = !1), E.color.set(1188628), (E.roughness = 0.95), (E.needsUpdate = !0);
-      let rs = xt(211),
+      let rs = seededRandom(211),
         per = 96,
-        lm = new x.MeshStandardMaterial({ map: lv, alphaTest: 0.5, side: x.DoubleSide, roughness: 0.72, color: 9479282 }),
-        cards = new x.InstancedMesh(new x.PlaneGeometry(1, 1), lm, k.count * per),
-        m4 = new x.Matrix4(),
-        bm = new x.Matrix4(),
-        pv = new x.Vector3(),
-        nv = new x.Vector3(),
-        qv = new x.Quaternion(),
-        q2 = new x.Quaternion(),
-        sv = new x.Vector3(),
-        cv = new x.Color(),
-        zA = new x.Vector3(0, 0, 1),
+        lm = new THREE.MeshStandardMaterial({ map: lv, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.72, color: 9479282 }),
+        cards = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), lm, k.count * per),
+        m4 = new THREE.Matrix4(),
+        bm = new THREE.Matrix4(),
+        pv = new THREE.Vector3(),
+        nv = new THREE.Vector3(),
+        qv = new THREE.Quaternion(),
+        q2 = new THREE.Quaternion(),
+        sv = new THREE.Vector3(),
+        cv = new THREE.Color(),
+        zA = new THREE.Vector3(0, 0, 1),
         n = 0;
       for (let B = 0; B < k.count; B++) {
         k.getMatrixAt(B, bm);
@@ -4842,7 +4825,7 @@ function ua(s) {
             ph = rs() * Math.PI * 2,
             sr = Math.sqrt(Math.max(0, 1 - cy * cy));
           nv.set(sr * Math.cos(ph), cy, sr * Math.sin(ph));
-          let rad = 1 + ao(nv.x * 3, nv.y * 3, nv.z * 3, 3, 5) * 0.35;
+          let rad = 1 + fbm3(nv.x * 3, nv.y * 3, nv.z * 3, 3, 5) * 0.35;
           pv
             .copy(nv)
             .multiplyScalar(rad * (0.9 + rs() * 0.14))
@@ -4863,14 +4846,14 @@ function ua(s) {
       (k.instanceMatrix.needsUpdate = !0), (cards.castShadow = !0), (cards.receiveShadow = !0), e.add(cards);
     }
   }
-  let L = ut.fenceZ,
-    z = hr(512, 15, [0.3, 0.22, 0.16]),
-    G = Ze("fence"),
-    O = G ? new x.MeshStandardMaterial({ ...Re(G, { w: 14, h: 182 }) }) : new x.MeshStandardMaterial({ ...Jo(z, 1, 2), roughness: 0.9 }),
-    U = new x.Matrix4(),
-    N = new x.MeshBasicMaterial({ color: new x.Color(1, 0.66, 0.36).multiplyScalar(6), fog: !1 }),
-    j = new x.SphereGeometry(3.2, 10, 8),
-    P = new x.LineBasicMaterial({ color: 328965 }),
+  let L = YARD.fenceZ,
+    z = woodMaps(512, 15, [0.3, 0.22, 0.16]),
+    G = getSurface("fence"),
+    O = G ? new THREE.MeshStandardMaterial({ ...surfaceMaps(G, { w: 14, h: 182 }) }) : new THREE.MeshStandardMaterial({ ...repeatTextures2(z, 1, 2), roughness: 0.9 }),
+    U = new THREE.Matrix4(),
+    N = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.66, 0.36).multiplyScalar(6), fog: !1 }),
+    j = new THREE.SphereGeometry(3.2, 10, 8),
+    P = new THREE.LineBasicMaterial({ color: 328965 }),
     V = [
       [-900, L + 30],
       [-250, L + 60],
@@ -4878,47 +4861,47 @@ function ua(s) {
     ],
     Z = [];
   for (let [D, F] of V) {
-    let B = new x.Mesh(new x.BoxGeometry(10, 300, 10), O);
+    let B = new THREE.Mesh(new THREE.BoxGeometry(10, 300, 10), O);
     B.position.set(D, 150, F), (B.castShadow = !0), e.add(B);
   }
   for (let D = 0; D < V.length - 1; D++) {
-    let F = new x.Vector3(V[D][0], 290, V[D][1]),
-      B = new x.Vector3(V[D + 1][0], 290, V[D + 1][1]),
+    let F = new THREE.Vector3(V[D][0], 290, V[D][1]),
+      B = new THREE.Vector3(V[D + 1][0], 290, V[D + 1][1]),
       I = [];
     for (let ot = 0; ot <= 22; ot++) {
       let pt = ot / 22,
         bt = F.clone().lerp(B, pt);
       (bt.y -= Math.sin(pt * Math.PI) * 45), I.push(bt), ot % 2 === 0 && ot > 0 && ot < 22 && Z.push(bt.clone().setY(bt.y - 6));
     }
-    e.add(new x.Line(new x.BufferGeometry().setFromPoints(I), P));
+    e.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(I), P));
   }
-  let st = new x.InstancedMesh(j, N, Z.length);
+  let st = new THREE.InstancedMesh(j, N, Z.length);
   Z.forEach((D, F) => {
     U.makeTranslation(D.x, D.y, D.z), st.setMatrixAt(F, U);
   }),
     e.add(st);
-  let at = Er(512, 37),
-    Tt = Ze("bark"),
+  let at = barkMaps(512, 37),
+    Tt = getSurface("bark"),
     Ct = Tt
-      ? new x.MeshStandardMaterial({ ...Re(Tt, { w: 170, h: 730 }), color: 9340536 })
-      : new x.MeshStandardMaterial({ ...Jo(at, 2, 4), roughness: 1 }),
-    ht = Tt ? new x.MeshStandardMaterial({ ...Re(Tt, { w: 45, h: 66 }), color: 8747628 }) : Ct.clone();
+      ? new THREE.MeshStandardMaterial({ ...surfaceMaps(Tt, { w: 170, h: 730 }), color: 9340536 })
+      : new THREE.MeshStandardMaterial({ ...repeatTextures2(at, 2, 4), roughness: 1 }),
+    ht = Tt ? new THREE.MeshStandardMaterial({ ...surfaceMaps(Tt, { w: 45, h: 66 }), color: 8747628 }) : Ct.clone();
   Ct.userData.distant = !0;
-  let At = new x.IcosahedronGeometry(1, 2);
+  let At = new THREE.IcosahedronGeometry(1, 2);
   {
     let D = At.attributes.position,
-      F = new x.Vector3();
+      F = new THREE.Vector3();
     for (let B = 0; B < D.count; B++)
-      F.fromBufferAttribute(D, B), F.multiplyScalar(1 + ao(F.x * 2.5, F.y * 2.5, F.z * 2.5, 3, 9) * 0.45), D.setXYZ(B, F.x, F.y, F.z);
+      F.fromBufferAttribute(D, B), F.multiplyScalar(1 + fbm3(F.x * 2.5, F.y * 2.5, F.z * 2.5, 3, 9) * 0.45), D.setXYZ(B, F.x, F.y, F.z);
     At.computeVertexNormals();
   }
-  let Yt = new x.MeshStandardMaterial({ color: 1384730, roughness: 0.9 });
+  let Yt = new THREE.MeshStandardMaterial({ color: 1384730, roughness: 0.9 });
   Yt.userData.distant = !0;
   let Ge = (() => {
       let F = document.createElement("canvas");
       F.width = F.height = 256;
       let B = F.getContext("2d"),
-        I = xt(77);
+        I = seededRandom(77);
       (B.strokeStyle = "rgba(40,32,22,0.9)"), (B.lineWidth = 2);
       for (let pt = 0; pt < 6; pt++)
         B.beginPath(),
@@ -4940,19 +4923,19 @@ function ua(s) {
           B.fill(),
           B.restore();
       }
-      let ot = new x.CanvasTexture(F);
-      return (ot.colorSpace = x.SRGBColorSpace), (ot.anisotropy = 4), ot;
+      let ot = new THREE.CanvasTexture(F);
+      return (ot.colorSpace = THREE.SRGBColorSpace), (ot.anisotropy = 4), ot;
     })(),
-    we = Mr()?.leaves,
-    De = new x.MeshStandardMaterial({ map: we || Ge, alphaTest: 0.45, side: x.DoubleSide, roughness: 0.8, color: we ? 8227438 : 16777215 });
-  let ge = Tr,
+    we = getTextures()?.leaves,
+    De = new THREE.MeshStandardMaterial({ map: we || Ge, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, color: we ? 8227438 : 16777215 });
+  let ge = TREES,
     wo = 34,
     Tn = ge.length * wo,
-    Uo = new x.InstancedMesh(At, Yt, Tn),
+    Uo = new THREE.InstancedMesh(At, Yt, Tn),
     bn = 0;
   for (let [D, F, B] of ge) {
     let I = 520 * B,
-      ot = new x.Mesh(new x.CylinderGeometry(14 * B, 24 * B, I, 10), Ct);
+      ot = new THREE.Mesh(new THREE.CylinderGeometry(14 * B, 24 * B, I, 10), Ct);
     ot.position.set(D, I / 2, F), (ot.castShadow = !0), e.add(ot);
     for (let pt = 0; pt < wo; pt++) {
       let bt = o() * Math.PI * 2,
@@ -4963,9 +4946,9 @@ function ua(s) {
         xe = Math.sin(Mt) * Math.sin(bt) * Lt,
         lt = (55 + o() * 45) * B * (1.15 - Lt * 0.45) * 0.6;
       _.compose(
-        new x.Vector3(D + Bt * 230 * B, I + 60 * B + de * 200 * B, F + xe * 230 * B),
-        q.setFromEuler(new x.Euler(o(), o() * 6, o())),
-        new x.Vector3(lt, lt * 0.75, lt),
+        new THREE.Vector3(D + Bt * 230 * B, I + 60 * B + de * 200 * B, F + xe * 230 * B),
+        q.setFromEuler(new THREE.Euler(o(), o() * 6, o())),
+        new THREE.Vector3(lt, lt * 0.75, lt),
       ),
         Uo.setMatrixAt(bn++, _);
     }
@@ -4973,7 +4956,7 @@ function ua(s) {
   (Uo.castShadow = !0), e.add(Uo);
   let ps = 140,
     psx = 130,
-    qo = new x.InstancedMesh(new x.PlaneGeometry(1, 1), De, ge.length * (ps + psx)),
+    qo = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), De, ge.length * (ps + psx)),
     Je = 0;
   for (let [D, F, B] of ge) {
     let I = 520 * B;
@@ -4986,9 +4969,9 @@ function ua(s) {
         de = Math.sin(bt) * Math.sin(pt) * Mt,
         xe = (75 + o() * 40) * B * 0.88;
       _.compose(
-        new x.Vector3(D + Lt * 225 * B, I + 60 * B + Bt * 205 * B, F + de * 225 * B),
-        q.setFromEuler(new x.Euler(o() * 6, o() * 6, o() * 6)),
-        new x.Vector3(xe, xe, xe),
+        new THREE.Vector3(D + Lt * 225 * B, I + 60 * B + Bt * 205 * B, F + de * 225 * B),
+        q.setFromEuler(new THREE.Euler(o() * 6, o() * 6, o() * 6)),
+        new THREE.Vector3(xe, xe, xe),
       ),
         qo.setMatrixAt(Je++, _);
     }
@@ -4996,8 +4979,8 @@ function ua(s) {
   {
     /* More, smaller sprays out at the edge of each crown, so the outline is leaves rather than
        the rounded masses inside; and every spray its own shade of green. */
-    let rs = xt(301),
-      cv = new x.Color();
+    let rs = seededRandom(301),
+      cv = new THREE.Color();
     for (let [D, F, B] of ge) {
       let I = 520 * B;
       for (let ot = 0; ot < psx; ot++) {
@@ -5006,13 +4989,13 @@ function ua(s) {
           Mt = 0.82 + rs() * 0.3,
           xe = (48 + rs() * 34) * B;
         _.compose(
-          new x.Vector3(
+          new THREE.Vector3(
             D + Math.sin(bt) * Math.cos(pt) * Mt * 235 * B,
             I + 60 * B + Math.cos(bt) * Mt * 210 * B,
             F + Math.sin(bt) * Math.sin(pt) * Mt * 235 * B,
           ),
-          q.setFromEuler(new x.Euler(rs() * 6, rs() * 6, rs() * 6)),
-          new x.Vector3(xe, xe, xe),
+          q.setFromEuler(new THREE.Euler(rs() * 6, rs() * 6, rs() * 6)),
+          new THREE.Vector3(xe, xe, xe),
         ),
           qo.setMatrixAt(Je++, _);
       }
@@ -5024,32 +5007,32 @@ function ua(s) {
     qo.count = Je;
   }
   (qo.castShadow = !0), e.add(qo);
-  let Wo = new x.MeshStandardMaterial({ color: 1381914, roughness: 0.9 }),
-    zo = new x.MeshBasicMaterial({ color: new x.Color(1, 0.6, 0.32).multiplyScalar(1.4) });
+  let Wo = new THREE.MeshStandardMaterial({ color: 1381914, roughness: 0.9 }),
+    zo = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.6, 0.32).multiplyScalar(1.4) });
   Wo.userData.distant = zo.userData.distant = !0;
   for (let [D, F, B] of [
     [-3600, -1200, 0.3],
     [3500, -1500, -0.2],
     [4200, 2200, -0.6],
   ]) {
-    let I = new x.Group(),
-      ot = new x.Mesh(new x.BoxGeometry(1300, 300, 900), Wo);
+    let I = new THREE.Group(),
+      ot = new THREE.Mesh(new THREE.BoxGeometry(1300, 300, 900), Wo);
     (ot.position.y = 150), I.add(ot);
-    let pt = new x.Mesh(new x.ConeGeometry(800, 220, 4), Wo);
+    let pt = new THREE.Mesh(new THREE.ConeGeometry(800, 220, 4), Wo);
     (pt.position.y = 410), (pt.rotation.y = Math.PI / 4), (pt.scale.z = 0.7), I.add(pt);
     for (let bt of [-350, 150]) {
-      let Mt = new x.Mesh(new x.PlaneGeometry(110, 120), zo);
+      let Mt = new THREE.Mesh(new THREE.PlaneGeometry(110, 120), zo);
       Mt.position.set(bt, 170, 451), I.add(Mt);
     }
     I.position.set(D, 0, F), (I.rotation.y = B), e.add(I);
   }
-  ea(e, Gt.top);
-  let Ps = new x.CylinderGeometry(1, 1, 1, 22, 1),
+  buildProps(e, PATIO.top);
+  let Ps = new THREE.CylinderGeometry(1, 1, 1, 22, 1),
     Gs = (() => {
       let F = document.createElement("canvas");
       F.width = F.height = 256;
       let B = F.getContext("2d"),
-        I = xt(51),
+        I = seededRandom(51),
         ot = B.createRadialGradient(256 / 2 + 6, 256 / 2 - 4, 4, 256 / 2, 256 / 2, 256 / 2);
       ot.addColorStop(0, "#96724a"),
         ot.addColorStop(0.55, "#a88258"),
@@ -5077,69 +5060,69 @@ function ua(s) {
           B.stroke();
       }
       (B.fillStyle = "rgba(120,115,105,0.18)"), B.fillRect(0, 0, 256, 256);
-      let pt = new x.CanvasTexture(F);
-      return (pt.colorSpace = x.SRGBColorSpace), (pt.anisotropy = 4), pt;
+      let pt = new THREE.CanvasTexture(F);
+      return (pt.colorSpace = THREE.SRGBColorSpace), (pt.anisotropy = 4), pt;
     })(),
-    Oo = new x.MeshStandardMaterial({ map: Gs, roughness: 0.95 }),
-    We = new x.InstancedMesh(Ps, ht, 26),
+    Oo = new THREE.MeshStandardMaterial({ map: Gs, roughness: 0.95 }),
+    We = new THREE.InstancedMesh(Ps, ht, 26),
     go = 0,
-    W = X.x0 - 4,
-    Y = X.z0 + 4;
+    W = HOUSE.x0 - 4,
+    Y = HOUSE.z0 + 4;
   for (let D = 0; D < 4; D++)
     for (let F = 0; F < 7 - D && !(go >= 26); F++) {
       let B = 6 + o() * 2.5,
         I = W - 9 - F * 15 - D * 7.5 + (o() - 0.5) * 2,
-        ot = jt.slab.top + B + D * 13;
+        ot = SPIDER_SITE.slab.top + B + D * 13;
       _.compose(
-        new x.Vector3(I, ot, Y + 33),
-        q.setFromEuler(new x.Euler(Math.PI / 2 + (o() - 0.5) * 0.08, 0, (o() - 0.5) * 0.1)),
-        new x.Vector3(B, 64 + o() * 6, B),
+        new THREE.Vector3(I, ot, Y + 33),
+        q.setFromEuler(new THREE.Euler(Math.PI / 2 + (o() - 0.5) * 0.08, 0, (o() - 0.5) * 0.1)),
+        new THREE.Vector3(B, 64 + o() * 6, B),
       ),
         We.setMatrixAt(go, _);
-      let pt = new x.Color().setHSL(0.07 + (o() - 0.5) * 0.03, 0.06 + o() * 0.14, 0.45 + o() * 0.2);
+      let pt = new THREE.Color().setHSL(0.07 + (o() - 0.5) * 0.03, 0.06 + o() * 0.14, 0.45 + o() * 0.2);
       We.setColorAt(go++, pt.multiplyScalar(1.7));
     }
   (We.count = go), (We.castShadow = !0), (We.receiveShadow = !0), e.add(We);
-  let J = new x.InstancedMesh(new x.CircleGeometry(1, 28), Oo, go),
-    dt = new x.Quaternion().setFromEuler(new x.Euler(-Math.PI / 2, 0, 0));
+  let J = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 28), Oo, go),
+    dt = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
   for (let D = 0; D < go; D++) {
     We.getMatrixAt(D, _);
-    let F = new x.Vector3(),
-      B = new x.Quaternion(),
-      I = new x.Vector3();
+    let F = new THREE.Vector3(),
+      B = new THREE.Quaternion(),
+      I = new THREE.Vector3();
     _.decompose(F, B, I);
-    let ot = new x.Vector3(0, 1, 0).applyQuaternion(B),
-      pt = new x.Quaternion().setFromAxisAngle(new x.Vector3(0, 0, 1), o() * Math.PI * 2);
+    let ot = new THREE.Vector3(0, 1, 0).applyQuaternion(B),
+      pt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), o() * Math.PI * 2);
     J.setMatrixAt(
       D,
-      new x.Matrix4().compose(
+      new THREE.Matrix4().compose(
         F.addScaledVector(ot, I.y / 2 + 0.15),
         B.clone().multiply(dt).multiply(pt),
-        new x.Vector3(I.x * 1.002, I.x * 1.002, 1),
+        new THREE.Vector3(I.x * 1.002, I.x * 1.002, 1),
       ),
     ),
-      J.setColorAt(D, new x.Color().setHSL(0.08 + (o() - 0.5) * 0.03, 0.08 + o() * 0.16, 0.6 + o() * 0.3).multiplyScalar(1.3));
+      J.setColorAt(D, new THREE.Color().setHSL(0.08 + (o() - 0.5) * 0.03, 0.08 + o() * 0.16, 0.6 + o() * 0.3).multiplyScalar(1.3));
   }
   e.add(J);
-  let ct = jt.anchor,
+  let ct = SPIDER_SITE.anchor,
     tt = [];
   for (let D = 0; D < 16; D++) {
-    let F = [X.x0 - 3 - o() * 22, jt.slab.top + 3 + o() * 30, Y + 66 + o() * 3],
-      B = [X.x0 - 2 - o() * 14, jt.slab.top + 0.05, Y + 70 + o() * 12];
+    let F = [HOUSE.x0 - 3 - o() * 22, SPIDER_SITE.slab.top + 3 + o() * 30, Y + 66 + o() * 3],
+      B = [HOUSE.x0 - 2 - o() * 14, SPIDER_SITE.slab.top + 0.05, Y + 70 + o() * 12];
     tt.push([F, B]);
   }
   for (let D = 0; D < 10; D++)
     tt.push([
-      [X.x0 - 2.3, jt.slab.top + 2 + o() * 24, Y + 70 + o() * 14],
-      [X.x0 - 6 - o() * 10, jt.slab.top + 0.05, Y + 66 + o() * 18],
+      [HOUSE.x0 - 2.3, SPIDER_SITE.slab.top + 2 + o() * 24, Y + 70 + o() * 14],
+      [HOUSE.x0 - 6 - o() * 10, SPIDER_SITE.slab.top + 0.05, Y + 66 + o() * 18],
     ]);
-  e.add(oa(tt.slice(0, 8), { seed: 3, sag: 0.05, radius: 0.0035 })),
-    e.add(sa({ wall: X.x0 - 2.2, logEndZ: Y + 65.2, slabY: jt.slab.top, x1: X.x0 - 34, zFront: Y + 92 }));
+  e.add(strandWeb(tt.slice(0, 8), { seed: 3, sag: 0.05, radius: 0.0035 })),
+    e.add(woodpileWebs({ wall: HOUSE.x0 - 2.2, logEndZ: Y + 65.2, slabY: SPIDER_SITE.slab.top, x1: HOUSE.x0 - 34, zFront: Y + 92 }));
   {
-    let D = X.x0 - 2.35,
-      F = X.z0;
+    let D = HOUSE.x0 - 2.35,
+      F = HOUSE.z0;
     e.add(
-      fo({
+      webClusters({
         seed: 12,
         count: 45,
         maxLen: 30,
@@ -5155,9 +5138,9 @@ function ua(s) {
         ],
       }),
     );
-    let B = (I) => X.ridge - Math.abs(I) * X.pitch;
+    let B = (I) => HOUSE.ridge - Math.abs(I) * HOUSE.pitch;
     e.add(
-      fo({
+      webClusters({
         seed: 19,
         count: 60,
         maxLen: 45,
@@ -5172,7 +5155,7 @@ function ua(s) {
             let ot = F - 1 + I() * 55;
             return [D - 2 - I() * 30, B(ot) - 0.4, ot];
           },
-          (I) => [D - 2 - I() * 30, X.soffit - 0.3, F - 2 - I() * 46],
+          (I) => [D - 2 - I() * 30, HOUSE.soffit - 0.3, F - 2 - I() * 46],
         ],
         sheets: [
           { p: [D - 10, 300, F + 14], s: [44, 34], r: [0.3, Math.PI / 2 + 0.7, 0.4] },
@@ -5183,13 +5166,13 @@ function ua(s) {
     );
   }
   {
-    let D = X.x0 - 2.3,
+    let D = HOUSE.x0 - 2.3,
       F = (B) => {
         let I = B();
         return [-607 - I * 30, 21 + I * 37 + B() * 2, -362 + B() * 30];
       };
     e.add(
-      fo({
+      webClusters({
         seed: 71,
         count: 70,
         maxLen: 26,
@@ -5203,19 +5186,19 @@ function ua(s) {
         ],
       }),
     ),
-      (t = $n(On("cellar", { seed: 7, scale: 1.6, rig: !0 }), [-611, 40.5, -338], [-0.4, 0.45, 0.8], [0.15, -1, 0.1])),
+      (t = orientTo(buildWebSpider("cellar", { seed: 7, scale: 1.6, rig: !0 }), [-611, 40.5, -338], [-0.4, 0.45, 0.8], [0.15, -1, 0.1])),
       e.add(t);
   }
   {
-    let D = X.x0 + 6,
-      F = X.z0 - 2.2,
-      B = X.z0 - X.overhang - 7.5,
-      I = X.soffit,
-      ot = X.x0 + 2.5,
-      pt = X.z0 - 9.5,
+    let D = HOUSE.x0 + 6,
+      F = HOUSE.z0 - 2.2,
+      B = HOUSE.z0 - HOUSE.overhang - 7.5,
+      I = HOUSE.soffit,
+      ot = HOUSE.x0 + 2.5,
+      pt = HOUSE.z0 - 9.5,
       bt = (lt, ye) => (ne) => lt + Math.pow(ne(), 1.1) * (ye - lt),
       Mt = (lt, ye, ne, oo, so = []) =>
-        fo({
+        webClusters({
           seed: lt,
           count: Math.round(oo * 1.6),
           maxLen: 16,
@@ -5230,7 +5213,7 @@ function ua(s) {
           sheets: so,
         }),
       Lt = (lt, ye, ne = 8) => ({ p: [ot + 3, lt, (F + pt) / 2], s: [ne, ye], r: [0, 2.36, -0.1] }),
-      Bt = new x.Group();
+      Bt = new THREE.Group();
     Bt.add(Mt(41, 62, 100, 50, [Lt(76, 16), Lt(92, 9, 6)])),
       Bt.add(Mt(43, 118, 140, 22, [Lt(128, 8, 6)])),
       Bt.add(Mt(44, 160, 184, 26, [Lt(170, 12)])),
@@ -5238,7 +5221,7 @@ function ua(s) {
       Bt.add(Mt(51, 236, 262, 26, [Lt(248, 12)]));
     let de = (lt) => [ot + 1 + lt() * 14, 262 + lt() * 20, F - 1 - lt() * 14];
     Bt.add(
-      fo({
+      webClusters({
         seed: 48,
         count: 46,
         maxLen: 30,
@@ -5257,7 +5240,7 @@ function ua(s) {
       }),
     ),
       Bt.add(
-        fo({
+        webClusters({
           seed: 49,
           count: 9,
           maxLen: 70,
@@ -5266,9 +5249,9 @@ function ua(s) {
           sets: [de, (lt) => [D - 40 + lt() * 80, I - 0.2, F - 2 - lt() * 44], (lt) => [D - 30 + lt() * 60, 225 + lt() * 50, F - 0.05]],
         }),
       );
-    let xe = -(X.x1 + 36);
+    let xe = -(HOUSE.x1 + 36);
     Bt.add(
-      fo({
+      webClusters({
         seed: 50,
         count: 40,
         maxLen: 34,
@@ -5276,11 +5259,11 @@ function ua(s) {
         opacity: 0.42,
         sets: [
           (lt) => [xe + lt() * 26, 289.5, B + (lt() - 0.5) * 8],
-          (lt) => [X.x0 - 2.3 - lt() * 30, I - 0.2, F - 2 - lt() * 40],
-          (lt) => [X.x0 - 2.3, 250 + lt() * 30, X.z0 + lt() * 28],
-          (lt) => [X.x0 + lt() * 12, 250 + lt() * 30, F - 0.05],
+          (lt) => [HOUSE.x0 - 2.3 - lt() * 30, I - 0.2, F - 2 - lt() * 40],
+          (lt) => [HOUSE.x0 - 2.3, 250 + lt() * 30, HOUSE.z0 + lt() * 28],
+          (lt) => [HOUSE.x0 + lt() * 12, 250 + lt() * 30, F - 0.05],
         ],
-        sheets: [{ p: [X.x0 - 8, 274, F - 9], s: [22, 16], r: [0.4, -2.36, 0.2] }],
+        sheets: [{ p: [HOUSE.x0 - 8, 274, F - 9], s: [22, 16], r: [0.4, -2.36, 0.2] }],
       }),
     ),
       Bt.traverse((lt) => {
@@ -5288,12 +5271,12 @@ function ua(s) {
       }),
       e.add(Bt);
     {
-      let lt = X.x0 - 9,
-        ye = X.x0 - 2.2,
-        ne = X.z0 + 2,
+      let lt = HOUSE.x0 - 9,
+        ye = HOUSE.x0 - 2.2,
+        ne = HOUSE.z0 + 2,
         oo = (Se, _t) => (Ft) => Se + Math.pow(Ft(), 1.15) * (_t - Se),
         so = (Se, _t, Ft, $e, jo = []) =>
-          fo({
+          webClusters({
             seed: Se,
             count: $e,
             maxLen: 18,
@@ -5308,7 +5291,7 @@ function ua(s) {
             sheets: jo,
           }),
         Qt = (Se, _t, Ft = 10) => ({ p: [(lt + ye) / 2 - 0.4, Se, ne + 3.6], s: [Ft, _t], r: [0.05, -0.79, 0.06] }),
-        Oe = new x.Group();
+        Oe = new THREE.Group();
       Oe.add(so(61, 62, 100, 70, [Qt(72, 18), Qt(90, 12, 8)])),
         Oe.add(so(62, 100, 135, 40, [Qt(118, 10, 8)])),
         Oe.add(so(63, 134, 172, 64, [Qt(152, 24), Qt(140, 10, 7)])),
@@ -5319,47 +5302,47 @@ function ua(s) {
         }),
         e.add(Oe);
     }
-    e.add($n(On("funnel", { seed: 9, scale: 1.9 }), [D + 5, 268.5, -414.3], [-0.64, -0.12, -0.76], [0.3, 1, -0.2]));
+    e.add(orientTo(buildWebSpider("funnel", { seed: 9, scale: 1.9 }), [D + 5, 268.5, -414.3], [-0.64, -0.12, -0.76], [0.3, 1, -0.2]));
   }
-  let wt = new x.InstancedMesh(
-    new x.DodecahedronGeometry(1, 0),
-    new x.MeshStandardMaterial({ color: 4867392, roughness: 0.9, flatShading: !0 }),
+  let wt = new THREE.InstancedMesh(
+    new THREE.DodecahedronGeometry(1, 0),
+    new THREE.MeshStandardMaterial({ color: 4867392, roughness: 0.9, flatShading: !0 }),
     260,
   );
   for (let D = 0; D < 260; D++) {
     let F = 0.08 + Math.pow(o(), 3) * 0.5;
     _.compose(
-      new x.Vector3(ct[0] + (o() - 0.5) * 70, jt.slab.top + F * 0.4, ct[2] + (o() - 0.5) * 90),
-      q.setFromEuler(new x.Euler(o() * 6, o() * 6, o() * 6)),
-      new x.Vector3(F, F * 0.6, F),
+      new THREE.Vector3(ct[0] + (o() - 0.5) * 70, SPIDER_SITE.slab.top + F * 0.4, ct[2] + (o() - 0.5) * 90),
+      q.setFromEuler(new THREE.Euler(o() * 6, o() * 6, o() * 6)),
+      new THREE.Vector3(F, F * 0.6, F),
     ),
       wt.setMatrixAt(D, _);
   }
   (wt.castShadow = !0), (wt.receiveShadow = !0), (wt.userData.noOcclude = !0), e.add(wt);
-  let vt = new x.Shape();
+  let vt = new THREE.Shape();
   vt.moveTo(0, 0), vt.bezierCurveTo(1.2, 1.2, 1.4, 3, 0, 4.4), vt.bezierCurveTo(-1.4, 3, -1.2, 1.2, 0, 0);
-  let Pt = new x.InstancedMesh(
-    new x.ShapeGeometry(vt, 6),
-    new x.MeshStandardMaterial({ color: 3876887, roughness: 0.85, side: x.DoubleSide }),
+  let Pt = new THREE.InstancedMesh(
+    new THREE.ShapeGeometry(vt, 6),
+    new THREE.MeshStandardMaterial({ color: 3876887, roughness: 0.85, side: THREE.DoubleSide }),
     14,
   );
   for (let D = 0; D < 14; D++) {
     let F = o() * 6.28,
       B = 14 + o() * 40;
     _.compose(
-      new x.Vector3(ct[0] - 10 + Math.cos(F) * B, jt.slab.top + 0.15, ct[2] + Math.sin(F) * B),
-      q.setFromEuler(new x.Euler(-Math.PI / 2 + (o() - 0.5) * 0.3, 0, o() * 6)),
-      new x.Vector3(0.6 + o() * 0.5, 0.6 + o() * 0.5, 1),
+      new THREE.Vector3(ct[0] - 10 + Math.cos(F) * B, SPIDER_SITE.slab.top + 0.15, ct[2] + Math.sin(F) * B),
+      q.setFromEuler(new THREE.Euler(-Math.PI / 2 + (o() - 0.5) * 0.3, 0, o() * 6)),
+      new THREE.Vector3(0.6 + o() * 0.5, 0.6 + o() * 0.5, 1),
     ),
       Pt.setMatrixAt(D, _);
   }
   (Pt.receiveShadow = !0), (Pt.userData.noOcclude = !0), e.add(Pt);
-  let [Dt, , qt] = ut.bucket,
+  let [Dt, , qt] = YARD.bucket,
     te = (() => {
       let B = document.createElement("canvas");
       (B.width = 512), (B.height = 256);
       let I = B.getContext("2d"),
-        ot = xt(88);
+        ot = seededRandom(88);
       (I.fillStyle = "#fff"), I.fillRect(0, 0, 512, 256);
       let pt = I.createLinearGradient(0, 256, 0, 256 * 0.55);
       pt.addColorStop(0, "rgba(78,64,44,0.75)"),
@@ -5395,31 +5378,31 @@ function ua(s) {
           I.stroke();
       }
       (I.fillStyle = "rgba(60,50,38,0.35)"), I.fillRect(0, 0, 512, 3);
-      let bt = new x.CanvasTexture(B);
-      return (bt.colorSpace = x.SRGBColorSpace), (bt.wrapS = x.RepeatWrapping), (bt.anisotropy = 4), bt;
+      let bt = new THREE.CanvasTexture(B);
+      return (bt.colorSpace = THREE.SRGBColorSpace), (bt.wrapS = THREE.RepeatWrapping), (bt.anisotropy = 4), bt;
     })(),
-    se = new x.MeshPhysicalMaterial({ color: 12367528, map: te, roughness: 0.66, clearcoat: 0.12, side: x.DoubleSide }),
-    oe = new x.MeshPhysicalMaterial({ color: 11117461, roughness: 0.6, clearcoat: 0.15 }),
-    Xt = new x.Mesh(new x.CylinderGeometry(ut.bucketR, ut.bucketR - 2.5, ut.bucketH, 96, 1, !0), se);
-  Xt.position.set(Dt, ut.bucketH / 2, qt), (Xt.castShadow = !0), (Xt.receiveShadow = !0), e.add(Xt);
-  let ae = (D) => ut.bucketR - 2.5 + 2.5 * (D / ut.bucketH);
+    se = new THREE.MeshPhysicalMaterial({ color: 12367528, map: te, roughness: 0.66, clearcoat: 0.12, side: THREE.DoubleSide }),
+    oe = new THREE.MeshPhysicalMaterial({ color: 11117461, roughness: 0.6, clearcoat: 0.15 }),
+    Xt = new THREE.Mesh(new THREE.CylinderGeometry(YARD.bucketR, YARD.bucketR - 2.5, YARD.bucketH, 96, 1, !0), se);
+  Xt.position.set(Dt, YARD.bucketH / 2, qt), (Xt.castShadow = !0), (Xt.receiveShadow = !0), e.add(Xt);
+  let ae = (D) => YARD.bucketR - 2.5 + 2.5 * (D / YARD.bucketH);
   for (let [D, F, B] of [
-    [ut.bucketH - 0.5, 0.6, 0.6],
-    [ut.bucketH - 3.4, 0.32, 1.05],
-    [ut.bucketH - 4.8, 0.32, 1.05],
+    [YARD.bucketH - 0.5, 0.6, 0.6],
+    [YARD.bucketH - 3.4, 0.32, 1.05],
+    [YARD.bucketH - 4.8, 0.32, 1.05],
   ]) {
-    let I = new x.Mesh(new x.TorusGeometry(ae(D) + F * B, F, 8, 96), oe);
+    let I = new THREE.Mesh(new THREE.TorusGeometry(ae(D) + F * B, F, 8, 96), oe);
     (I.rotation.x = Math.PI / 2), I.position.set(Dt, D, qt), e.add(I);
   }
-  let He = new x.MeshStandardMaterial({ color: 7039074, roughness: 0.45, metalness: 0.8 });
+  let He = new THREE.MeshStandardMaterial({ color: 7039074, roughness: 0.45, metalness: 0.8 });
   for (let D of [-1, 1]) {
-    let F = new x.Mesh(new x.BoxGeometry(1.2, 3.2, 2.4), oe);
-    F.position.set(Dt + D * (ae(ut.bucketH - 3) + 0.6), ut.bucketH - 3, qt), e.add(F);
+    let F = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.2, 2.4), oe);
+    F.position.set(Dt + D * (ae(YARD.bucketH - 3) + 0.6), YARD.bucketH - 3, qt), e.add(F);
   }
-  let to = new x.Mesh(new x.TorusGeometry(ae(ut.bucketH - 3) + 1.3, 0.18, 6, 48, Math.PI), He);
-  to.position.set(Dt, ut.bucketH - 3, qt), to.rotation.set(Math.PI / 2 + 1.25, 0, 0), e.add(to);
+  let to = new THREE.Mesh(new THREE.TorusGeometry(ae(YARD.bucketH - 3) + 1.3, 0.18, 6, 48, Math.PI), He);
+  to.position.set(Dt, YARD.bucketH - 3, qt), to.rotation.set(Math.PI / 2 + 1.25, 0, 0), e.add(to);
   let fs = {
-      material: new x.MeshPhysicalMaterial({
+      material: new THREE.MeshPhysicalMaterial({
         color: 461066,
         roughness: 0.03,
         metalness: 0,
@@ -5428,15 +5411,15 @@ function ua(s) {
         envMapIntensity: 2.2,
       }),
     },
-    $o = new x.Mesh(
-      new x.CylinderGeometry(18, 15, 4, 32, 1, !0),
-      new x.MeshStandardMaterial({ color: 9062958, roughness: 0.85, side: x.DoubleSide }),
+    $o = new THREE.Mesh(
+      new THREE.CylinderGeometry(18, 15, 4, 32, 1, !0),
+      new THREE.MeshStandardMaterial({ color: 9062958, roughness: 0.85, side: THREE.DoubleSide }),
     );
   $o.position.set(Dt + 70, 2, qt + 36), e.add($o);
-  let eo = new x.Mesh(new x.CircleGeometry(17, 32), fs.material);
+  let eo = new THREE.Mesh(new THREE.CircleGeometry(17, 32), fs.material);
   (eo.rotation.x = -Math.PI / 2), eo.position.set(Dt + 70, 2.6, qt + 36), e.add(eo);
-  let Ds = ut.grass,
-    rr = jn({
+  let Ds = YARD.grass,
+    rr = grassPatch({
       cx: Ds.cx,
       cz: Ds.cz,
       w: Ds.w,
@@ -5444,15 +5427,15 @@ function ua(s) {
       count: Math.floor(62e3 * s.density),
       height: [4, 11],
       avoid: (D, F) =>
-        Math.hypot(D - Dt, F - qt) < ut.bucketR + 1 ||
+        Math.hypot(D - Dt, F - qt) < YARD.bucketR + 1 ||
         Math.hypot(D - Dt - 70, F - qt - 36) < 18 ||
-        Math.hypot(D - Qe.pos[0] + 2, F - Qe.pos[2] - 3) < 10.5 ||
+        Math.hypot(D - TICK.pos[0] + 2, F - TICK.pos[2] - 3) < 10.5 ||
         Math.hypot(D + 213, F + 944.5) < 5 ||
-        ha(D, F),
+        nearAntTrail(D, F),
     });
   e.add(rr.mesh);
   {
-    let D = xt(61),
+    let D = seededRandom(61),
       F = [];
     /* A fire ant mound: a low dome of loose, granular soil pushed up out of the turf, darker and
        damp where it was dug last, with crumbs spilled round the foot of it and the entrance on top. */
@@ -5461,32 +5444,32 @@ function ua(s) {
     for (let _t = 0; _t <= 22; _t++) {
       let Ft = _t / 22,
         $e = mR * (1 - Ft) + 1.1 * Ft;
-      F.push(new x.Vector2($e, mH * Math.pow(Math.sin((Ft * Math.PI) / 2), 1.25) * (1 - 0.2 * Ft * Ft)));
+      F.push(new THREE.Vector2($e, mH * Math.pow(Math.sin((Ft * Math.PI) / 2), 1.25) * (1 - 0.2 * Ft * Ft)));
     }
-    let B = new x.LatheGeometry(F, 64),
+    let B = new THREE.LatheGeometry(F, 64),
       I = B.attributes.position,
       mc = new Float32Array(I.count * 3);
     for (let _t = 0; _t < I.count; _t++) {
       let Ft = I.getX(_t),
         $e = I.getY(_t),
         jo = I.getZ(_t),
-        ke = ao(Ft * 0.5, $e * 0.5, jo * 0.5, 3, 7) * 0.9 + ao(Ft * 1.7, $e * 1.7, jo * 1.7, 2, 11) * 0.35,
+        ke = fbm3(Ft * 0.5, $e * 0.5, jo * 0.5, 3, 7) * 0.9 + fbm3(Ft * 1.7, $e * 1.7, jo * 1.7, 2, 11) * 0.35,
         Co = Math.min(1, $e / 1.2 + 0.25),
         ve = 1 + ke * 0.1 * Co,
         sh = 0.8 + ke * 0.3 + ($e / mH) * 0.12;
       I.setXYZ(_t, Ft * ve, $e + ke * 0.5 * Co, jo * ve), (mc[_t * 3] = 0.3 * sh), (mc[_t * 3 + 1] = 0.2 * sh), (mc[_t * 3 + 2] = 0.11 * sh);
     }
-    B.setAttribute("color", new x.BufferAttribute(mc, 3)), B.computeVertexNormals();
-    let ot = Cu(new x.MeshStandardMaterial({ vertexColors: !0, roughness: 1 }), { scale: 2.6, bump: 0.16, tone: 0.55, key: "mound" }),
-      pt = new x.Mesh(B, ot);
-    pt.position.set(bo[0], -0.3, bo[2]), (pt.receiveShadow = pt.castShadow = !0), e.add(pt);
-    let bt = new x.Mesh(new x.CircleGeometry(1.05, 20), new x.MeshBasicMaterial({ color: 525314 }));
-    (bt.rotation.x = -Math.PI / 2), bt.position.set(bo[0], mH * 0.8 - 0.3 + 0.1, bo[2]), e.add(bt);
+    B.setAttribute("color", new THREE.BufferAttribute(mc, 3)), B.computeVertexNormals();
+    let ot = addCuticle(new THREE.MeshStandardMaterial({ vertexColors: !0, roughness: 1 }), { scale: 2.6, bump: 0.16, tone: 0.55, key: "mound" }),
+      pt = new THREE.Mesh(B, ot);
+    pt.position.set(ANTHILL_POS[0], -0.3, ANTHILL_POS[2]), (pt.receiveShadow = pt.castShadow = !0), e.add(pt);
+    let bt = new THREE.Mesh(new THREE.CircleGeometry(1.05, 20), new THREE.MeshBasicMaterial({ color: 525314 }));
+    (bt.rotation.x = -Math.PI / 2), bt.position.set(ANTHILL_POS[0], mH * 0.8 - 0.3 + 0.1, ANTHILL_POS[2]), e.add(bt);
     {
-      let cr = new x.InstancedMesh(new x.IcosahedronGeometry(1, 0), new x.MeshStandardMaterial({ color: 6441776, roughness: 1, flatShading: !0 }), 260),
-        cm = new x.Matrix4(),
-        cq = new x.Quaternion(),
-        ce2 = new x.Euler();
+      let cr = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 6441776, roughness: 1, flatShading: !0 }), 260),
+        cm = new THREE.Matrix4(),
+        cq = new THREE.Quaternion(),
+        ce2 = new THREE.Euler();
       for (let _t = 0; _t < 260; _t++) {
         let Ft = D() * Math.PI * 2,
           $e = mR * (0.25 + Math.pow(D(), 0.6) * 1.05),
@@ -5494,16 +5477,16 @@ function ua(s) {
           ke = 0.1 + D() * D() * 0.26;
         ce2.set(D() * 6, D() * 6, D() * 6),
           cm.compose(
-            new x.Vector3(bo[0] + Math.cos(Ft) * $e, -0.3 + mH * Math.pow(Math.sin((jo * Math.PI) / 2), 1.25) * (1 - 0.2 * jo * jo) + ke * 0.5, bo[2] + Math.sin(Ft) * $e),
+            new THREE.Vector3(ANTHILL_POS[0] + Math.cos(Ft) * $e, -0.3 + mH * Math.pow(Math.sin((jo * Math.PI) / 2), 1.25) * (1 - 0.2 * jo * jo) + ke * 0.5, ANTHILL_POS[2] + Math.sin(Ft) * $e),
             cq.setFromEuler(ce2),
-            new x.Vector3(ke, ke * 0.7, ke),
+            new THREE.Vector3(ke, ke * 0.7, ke),
           ),
           cr.setMatrixAt(_t, cm);
       }
       (cr.receiveShadow = !0), e.add(cr);
     }
-    let Mt = [new x.Vector3(bo[0], 0.12, bo[2]), ...Ce.map(([_t, , Ft]) => new x.Vector3(_t, 0.12, Ft))],
-      Lt = new x.CatmullRomCurve3(Mt),
+    let Mt = [new THREE.Vector3(ANTHILL_POS[0], 0.12, ANTHILL_POS[2]), ...ANT_TRAIL.map(([_t, , Ft]) => new THREE.Vector3(_t, 0.12, Ft))],
+      Lt = new THREE.CatmullRomCurve3(Mt),
       Bt = 80,
       de = 1.5,
       xe = [],
@@ -5513,7 +5496,7 @@ function ua(s) {
       let Ft = _t / Bt,
         $e = Lt.getPointAt(Ft),
         jo = Lt.getTangentAt(Ft),
-        ke = new x.Vector3(-jo.z, 0, jo.x).normalize(),
+        ke = new THREE.Vector3(-jo.z, 0, jo.x).normalize(),
         Co = de * (0.8 + 0.4 * Math.sin(Ft * 17.3) * Math.sin(Ft * 5.1));
       for (let ve of [-1, 1]) xe.push($e.x + ke.x * Co * ve, $e.y, $e.z + ke.z * Co * ve), lt.push((ve + 1) / 2, Ft * 12);
       if (_t < Bt) {
@@ -5521,9 +5504,9 @@ function ua(s) {
         ye.push(ve, ve + 1, ve + 2, ve + 1, ve + 3, ve + 2);
       }
     }
-    let ne = new x.BufferGeometry();
-    ne.setAttribute("position", new x.Float32BufferAttribute(xe, 3)),
-      ne.setAttribute("uv", new x.Float32BufferAttribute(lt, 2)),
+    let ne = new THREE.BufferGeometry();
+    ne.setAttribute("position", new THREE.Float32BufferAttribute(xe, 3)),
+      ne.setAttribute("uv", new THREE.Float32BufferAttribute(lt, 2)),
       ne.setIndex(ye),
       ne.computeVertexNormals();
     let oo = document.createElement("canvas");
@@ -5540,11 +5523,11 @@ function ua(s) {
         (Qt.data[Co] = 255 * ve), (Qt.data[Co + 1] = 235 * ve), (Qt.data[Co + 2] = 205 * ve), (Qt.data[Co + 3] = 255 * ke);
       }
     so.putImageData(Qt, 0, 0);
-    let Oe = new x.CanvasTexture(oo);
-    (Oe.wrapT = x.RepeatWrapping), (Oe.colorSpace = x.SRGBColorSpace);
-    let Se = new x.Mesh(
+    let Oe = new THREE.CanvasTexture(oo);
+    (Oe.wrapT = THREE.RepeatWrapping), (Oe.colorSpace = THREE.SRGBColorSpace);
+    let Se = new THREE.Mesh(
       ne,
-      new x.MeshStandardMaterial({
+      new THREE.MeshStandardMaterial({
         color: 7693388,
         map: Oe,
         transparent: !0,
@@ -5556,25 +5539,25 @@ function ua(s) {
     );
     (Se.receiveShadow = !0), (Se.renderOrder = 1), e.add(Se);
   }
-  let ar = jn({ cx: 150, cz: -720, w: 700, d: 120, count: Math.floor(26e3 * s.density), height: [3, 8], seed: 9, avoid: ha });
+  let ar = grassPatch({ cx: 150, cz: -720, w: 700, d: 120, count: Math.floor(26e3 * s.density), height: [3, 8], seed: 9, avoid: nearAntTrail });
   e.add(ar.mesh);
-  let ir = jn({ cx: jt.slab.x0 - 60, cz: -100, w: 120, d: 700, count: Math.floor(14e3 * s.density), height: [3, 8], seed: 13 });
+  let ir = grassPatch({ cx: SPIDER_SITE.slab.x0 - 60, cz: -100, w: 120, d: 700, count: Math.floor(14e3 * s.density), height: [3, 8], seed: 13 });
   e.add(ir.mesh);
   /* Thick grass where the lens gets down into it: behind the tick, along the ant trail, and round
      the bucket. Lighter blades (half the triangles) because there are so many. */
   let gDense = [
-    jn({
-      cx: Qe.pos[0] + 16,
-      cz: Qe.pos[2] - 22,
+    grassPatch({
+      cx: TICK.pos[0] + 16,
+      cz: TICK.pos[2] - 22,
       w: 100,
       d: 100,
       count: Math.floor(9500 * s.density),
       height: [4, 11],
       seed: 31,
       segs: 3,
-      avoid: (D, F) => Math.hypot(D - Qe.pos[0] + 2, F - Qe.pos[2] - 3) < 10.5,
+      avoid: (D, F) => Math.hypot(D - TICK.pos[0] + 2, F - TICK.pos[2] - 3) < 10.5,
     }),
-    jn({
+    grassPatch({
       cx: 80,
       cz: -735,
       w: 130,
@@ -5583,9 +5566,9 @@ function ua(s) {
       height: [3, 9],
       seed: 37,
       segs: 3,
-      avoid: (D, F) => ha(D, F, 3.1),
+      avoid: (D, F) => nearAntTrail(D, F, 3.1),
     }),
-    jn({
+    grassPatch({
       cx: Dt,
       cz: qt,
       w: 170,
@@ -5594,19 +5577,17 @@ function ua(s) {
       height: [4, 11],
       seed: 43,
       segs: 3,
-      avoid: (D, F) => Math.hypot(D - Dt, F - qt) < ut.bucketR + 1 || Math.hypot(D - Dt - 70, F - qt - 36) < 18,
+      avoid: (D, F) => Math.hypot(D - Dt, F - qt) < YARD.bucketR + 1 || Math.hypot(D - Dt - 70, F - qt - 36) < 18,
     }),
   ];
   for (let D of gDense) e.add(D.mesh);
   return { group: e, grass: [rr, ar, ir, ...gDense], bulbs: Z, bulbMat: N, nbWin: zo, cellar: t };
 }
-import * as nt from "three";
-import { mergeGeometries as Ui } from "three/addons/utils/BufferGeometryUtils.js";
-var Zs = ut.bucketR - 2.5,
-  qi = ut.bucketR,
-  Be = ut.bucketH - 6,
-  ts = (s) => Zs + (qi - Zs) * (s / ut.bucketH);
-function Wi(s) {
+var BUCKET_R_BOTTOM = YARD.bucketR - 2.5,
+  BUCKET_R_TOP = YARD.bucketR,
+  WATER_LEVEL = YARD.bucketH - 6,
+  bucketRadiusAt = (s) => BUCKET_R_BOTTOM + (BUCKET_R_TOP - BUCKET_R_BOTTOM) * (s / YARD.bucketH);
+function seededRandom2(s) {
   let t = s >>> 0;
   return () => {
     (t |= 0), (t = (t + 1831565813) | 0);
@@ -5614,64 +5595,64 @@ function Wi(s) {
     return (e = (e + Math.imul(e ^ (e >>> 7), 61 | e)) ^ e), ((e ^ (e >>> 14)) >>> 0) / 4294967296;
   };
 }
-function Oi() {
+function larvaGeometry() {
   let s = [],
-    t = new nt.SphereGeometry(0.075, 10, 8);
+    t = new THREE.SphereGeometry(0.075, 10, 8);
   t.scale(1, 0.9, 0.85), t.translate(0, -0.7, 0), s.push(t);
-  let e = new nt.SphereGeometry(0.12, 12, 10);
+  let e = new THREE.SphereGeometry(0.12, 12, 10);
   e.scale(1, 0.85, 0.9), e.translate(0, -0.56, 0), s.push(e);
   for (let a = 0; a < 8; a++) {
     let i = 0.075 - a * 0.004,
-      h = new nt.SphereGeometry(i, 8, 6);
+      h = new THREE.SphereGeometry(i, 8, 6);
     h.scale(1, 1.25, 1), h.translate(0, -0.43 + a * 0.052, 0), s.push(h);
   }
-  let n = new nt.CylinderGeometry(0.018, 0.028, 0.14, 6);
+  let n = new THREE.CylinderGeometry(0.018, 0.028, 0.14, 6);
   n.translate(0.02, -0.03, 0), n.rotateZ(-0.35), s.push(n);
-  let o = new nt.ConeGeometry(0.02, 0.09, 5);
+  let o = new THREE.ConeGeometry(0.02, 0.09, 5);
   o.rotateZ(2.4), o.translate(-0.05, -0.04, 0), s.push(o);
-  let r = Ui(s.map((a) => (a.index ? a.toNonIndexed() : a)));
+  let r = mergeGeometries(s.map((a) => (a.index ? a.toNonIndexed() : a)));
   return r.computeVertexNormals(), r;
 }
-function pa(s, t) {
-  let e = new nt.Group(),
-    [n, , o] = ut.bucket,
-    r = Wi(23),
-    a = new nt.Mesh(new nt.CircleGeometry(Zs + 0.1, 40), new nt.MeshStandardMaterial({ color: 4866352, roughness: 0.95 }));
+function buildBucket(s, t) {
+  let e = new THREE.Group(),
+    [n, , o] = YARD.bucket,
+    r = seededRandom2(23),
+    a = new THREE.Mesh(new THREE.CircleGeometry(BUCKET_R_BOTTOM + 0.1, 40), new THREE.MeshStandardMaterial({ color: 4866352, roughness: 0.95 }));
   (a.rotation.x = -Math.PI / 2), a.position.set(n, 0.6, o), e.add(a);
-  let i = Be + 0.35 - 0.6,
-    h = new nt.Mesh(
-      new nt.CylinderGeometry(ts(Be + 0.35) - 0.05, Zs - 0.05, i, 96, 1, !0),
-      new nt.MeshStandardMaterial({ color: 8156254, roughness: 0.8, side: nt.BackSide }),
+  let i = WATER_LEVEL + 0.35 - 0.6,
+    h = new THREE.Mesh(
+      new THREE.CylinderGeometry(bucketRadiusAt(WATER_LEVEL + 0.35) - 0.05, BUCKET_R_BOTTOM - 0.05, i, 96, 1, !0),
+      new THREE.MeshStandardMaterial({ color: 8156254, roughness: 0.8, side: THREE.BackSide }),
     );
   h.position.set(n, 0.6 + i / 2, o), e.add(h);
-  let l = new nt.Mesh(
-    new nt.CylinderGeometry(ts(Be + 0.4) - 0.06, ts(Be + 0.05) - 0.06, 0.35, 96, 1, !0),
-    new nt.MeshStandardMaterial({ color: 3879718, roughness: 0.6, side: nt.BackSide }),
+  let l = new THREE.Mesh(
+    new THREE.CylinderGeometry(bucketRadiusAt(WATER_LEVEL + 0.4) - 0.06, bucketRadiusAt(WATER_LEVEL + 0.05) - 0.06, 0.35, 96, 1, !0),
+    new THREE.MeshStandardMaterial({ color: 3879718, roughness: 0.6, side: THREE.BackSide }),
   );
-  l.position.set(n, Be + 0.22, o), e.add(l);
-  let c = new nt.SphereGeometry(1, 8, 6),
-    u = new nt.MeshPhysicalMaterial({ color: 328965, roughness: 0.35, clearcoat: 0.7, clearcoatRoughness: 0.2 }),
+  l.position.set(n, WATER_LEVEL + 0.22, o), e.add(l);
+  let c = new THREE.SphereGeometry(1, 8, 6),
+    u = new THREE.MeshPhysicalMaterial({ color: 328965, roughness: 0.35, clearcoat: 0.7, clearcoatRoughness: 0.2 }),
     d = 240,
-    p = new nt.InstancedMesh(c, u, d),
-    f = new nt.Matrix4(),
-    m = new nt.Quaternion(),
-    b = new nt.Euler(),
-    S = new nt.Vector3(),
-    M = new nt.Vector3();
+    p = new THREE.InstancedMesh(c, u, d),
+    f = new THREE.Matrix4(),
+    m = new THREE.Quaternion(),
+    b = new THREE.Euler(),
+    S = new THREE.Vector3(),
+    M = new THREE.Vector3();
   for (let V = 0; V < d; V++) {
     let Z = (r() - 0.5) * (r() < 0.75 ? 1.6 : 4.5),
-      st = Be + 0.2 + Math.pow(r(), 1.6) * 2.3,
-      at = ts(st) * Math.cos(Math.PI / 96) - 0.012;
+      st = WATER_LEVEL + 0.2 + Math.pow(r(), 1.6) * 2.3,
+      at = bucketRadiusAt(st) * Math.cos(Math.PI / 96) - 0.012;
     M.set(n - Math.sin(Z) * at, st, o + Math.cos(Z) * at), b.set(0, Math.PI - Z, 0, "YXZ"), m.setFromEuler(b);
-    let Tt = new nt.Quaternion().setFromAxisAngle(new nt.Vector3(0, 0, 1), (r() - 0.5) * 1.6);
+    let Tt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (r() - 0.5) * 1.6);
     m.multiply(Tt);
     let Ct = 0.042 + r() * 0.014;
     S.set(Ct, 0.02, 0.016), p.setMatrixAt(V, f.compose(M, m, S));
   }
   e.add(p);
-  let g = new nt.MeshStandardMaterial({ color: 2827806, roughness: 0.45, metalness: 0 }),
+  let g = new THREE.MeshStandardMaterial({ color: 2827806, roughness: 0.45, metalness: 0 }),
     T = s.low ? 8 : 13,
-    R = new nt.InstancedMesh(Oi(), g, T);
+    R = new THREE.InstancedMesh(larvaGeometry(), g, T);
   R.frustumCulled = !1;
   let v = [];
   for (let V = 0; V < T; V++) {
@@ -5688,9 +5669,9 @@ function pa(s, t) {
     });
   }
   e.add(R);
-  let E = t.map(() => new nt.Vector3()),
+  let E = t.map(() => new THREE.Vector3()),
     w = { time: { value: 0 }, bulbsV: { value: E } },
-    k = new nt.MeshPhysicalMaterial({
+    k = new THREE.MeshPhysicalMaterial({
       color: 3813922,
       roughness: 0.03,
       clearcoat: 1,
@@ -5727,16 +5708,16 @@ uniform float time; uniform vec3 bulbsV[${A}];`,
         ));
   }),
     (k.customProgramCacheKey = () => "bucket-water");
-  let _ = new nt.Mesh(new nt.CircleGeometry(ts(Be) - 0.05, 64), k);
-  (_.rotation.x = -Math.PI / 2), _.position.set(n, Be, o), (_.renderOrder = 3), e.add(_);
-  let q = new nt.Matrix4(),
-    L = new nt.Quaternion(),
-    z = new nt.Quaternion(),
-    G = new nt.Vector3(),
-    O = new nt.Vector3(),
-    U = new nt.Vector3(0, 1, 0),
-    N = new nt.Vector3(0, 0, 1),
-    j = new nt.Vector3(1, 0, 0);
+  let _ = new THREE.Mesh(new THREE.CircleGeometry(bucketRadiusAt(WATER_LEVEL) - 0.05, 64), k);
+  (_.rotation.x = -Math.PI / 2), _.position.set(n, WATER_LEVEL, o), (_.renderOrder = 3), e.add(_);
+  let q = new THREE.Matrix4(),
+    L = new THREE.Quaternion(),
+    z = new THREE.Quaternion(),
+    G = new THREE.Vector3(),
+    O = new THREE.Vector3(),
+    U = new THREE.Vector3(0, 1, 0),
+    N = new THREE.Vector3(0, 0, 1),
+    j = new THREE.Vector3(1, 0, 0);
   function P(V, Z) {
     w.time.value = V;
     for (let st = 0; st < A; st++) E[st].copy(t[st]).applyMatrix4(Z.matrixWorldInverse);
@@ -5746,7 +5727,7 @@ uniform float time; uniform vec3 bulbsV[${A}];`,
         Ct = Tt < 0.08 ? Math.sin(((Tt / 0.08) * Math.PI) / 2) : Tt < 0.45 ? 1 - (Tt - 0.08) / 0.37 : 0,
         ht = Ct * (1.5 + (at.seed % 1.5)),
         At = Tt < 0.12 ? Math.sin(V * 28 + at.seed) * 0.9 * (1 - Tt / 0.12) : Math.sin(V * 1.3 + at.seed) * 0.06;
-      O.set(at.x + Math.sin(V * 0.21 + at.seed) * 0.25, Be - 0.01 - ht, at.z + Math.cos(V * 0.17 + at.seed) * 0.25),
+      O.set(at.x + Math.sin(V * 0.21 + at.seed) * 0.25, WATER_LEVEL - 0.01 - ht, at.z + Math.cos(V * 0.17 + at.seed) * 0.25),
         L.setFromAxisAngle(U, at.yaw + V * 0.03),
         z.setFromAxisAngle(N, at.lean * (1 - Ct * 0.6) + At),
         L.multiply(z),
@@ -5757,22 +5738,18 @@ uniform float time; uniform vec3 bulbsV[${A}];`,
     }
     R.instanceMatrix.needsUpdate = !0;
   }
-  return P(0, new nt.PerspectiveCamera()), { group: e, update: P, water: _, eggs: p, larvae: R };
+  return P(0, new THREE.PerspectiveCamera()), { group: e, update: P, water: _, eggs: p, larvae: R };
 }
-function fa() {
-  let [s, , t] = ut.bucket,
+function mosquitoLanding() {
+  let [s, , t] = YARD.bucket,
     e = -0.12,
-    n = Be + 2.1,
-    o = ts(n),
-    r = new nt.Vector3(Math.sin(e), 0, -Math.cos(e)),
-    a = new nt.Vector3(s - Math.sin(e) * o, n, t + Math.cos(e) * o);
+    n = WATER_LEVEL + 2.1,
+    o = bucketRadiusAt(n),
+    r = new THREE.Vector3(Math.sin(e), 0, -Math.cos(e)),
+    a = new THREE.Vector3(s - Math.sin(e) * o, n, t + Math.cos(e) * o);
   return { wall: a, n: r, pos: a.clone().addScaledVector(r, 0.2) };
 }
-import * as Ae from "three";
-import * as $ from "three";
-import * as et from "three";
-import * as zt from "three";
-var $i = `
+var reliefNoiseChunk = `
 float rlH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float rlN(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -5790,10 +5767,10 @@ vec3 rlPerturb(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float fd) {
   return dot(n, n) > 1e-20 ? normalize(n) : surf_norm;
 }
 `;
-function os(s, { mode: t = "grain", scale: e = 40, strength: n = 0.6, dir: o = [0, 0, -1] } = {}) {
+function addRelief(s, { mode: t = "grain", scale: e = 40, strength: n = 0.6, dir: o = [0, 0, -1] } = {}) {
   let r = s.onBeforeCompile,
     a = s.customProgramCacheKey?.() ?? "",
-    i = new zt.Vector3(...o).normalize();
+    i = new THREE.Vector3(...o).normalize();
   return (
     (s.onBeforeCompile = (h, l) => {
       r?.call(s, h, l),
@@ -5830,7 +5807,7 @@ vRelP = position; vRelUV = uv;`,
             `#include <common>
 varying vec3 vRelP;
 varying vec2 vRelUV;
-${$i}`,
+${reliefNoiseChunk}`,
           )
           .replace(
             "#include <normal_fragment_maps>",
@@ -5849,19 +5826,19 @@ ${$i}`,
     s
   );
 }
-var Kt = new zt.Vector3(),
-  Ve = new zt.Vector3(),
-  es = new zt.Vector3(),
-  ma = new zt.Vector3(),
-  ji = new zt.Vector3(),
-  Yi = new zt.Vector3(),
-  mo = new zt.Color();
-function Ts(s, t, e, n) {
+var tmpV1 = new THREE.Vector3(),
+  tmpV2 = new THREE.Vector3(),
+  tmpV3 = new THREE.Vector3(),
+  tmpV4 = new THREE.Vector3(),
+  tmpV5 = new THREE.Vector3(),
+  tmpV6 = new THREE.Vector3(),
+  tmpColor = new THREE.Color();
+function catmullPoint(s, t, e, n) {
   let o = s.length,
     r = s[t],
     a = s[Math.min(o - 1, t + 1)],
-    i = t > 0 ? s[t - 1] : ji.copy(r).multiplyScalar(2).sub(a),
-    h = t + 2 < o ? s[t + 2] : Yi.copy(a).multiplyScalar(2).sub(r),
+    i = t > 0 ? s[t - 1] : tmpV5.copy(r).multiplyScalar(2).sub(a),
+    h = t + 2 < o ? s[t + 2] : tmpV6.copy(a).multiplyScalar(2).sub(r),
     l = Math.sqrt(Math.max(1e-8, i.distanceTo(r))),
     c = Math.sqrt(Math.max(1e-8, r.distanceTo(a))),
     u = Math.sqrt(Math.max(1e-8, a.distanceTo(h)));
@@ -5876,7 +5853,7 @@ function Ts(s, t, e, n) {
   }
   return n;
 }
-var Mo = class {
+var LimbTubes = class {
   constructor(t, e, { radial: n = 10, uvScale: o = 1 } = {}) {
     (this.radial = n),
       (this.uvScale = o),
@@ -5884,15 +5861,15 @@ var Mo = class {
     let r = 0,
       a = 0;
     for (let c of this.layout) (c.v0 = r), (r += c.rings * (n + 1) + 1), (a += (c.rings - 1) * n * 2 + n);
-    let i = new zt.BufferGeometry();
+    let i = new THREE.BufferGeometry();
     (this.pos = new Float32Array(r * 3)),
       (this.nrm = new Float32Array(r * 3)),
       (this.uv = new Float32Array(r * 2)),
       (this.col = new Float32Array(r * 3).fill(1)),
-      i.setAttribute("position", new zt.BufferAttribute(this.pos, 3).setUsage(zt.DynamicDrawUsage)),
-      i.setAttribute("normal", new zt.BufferAttribute(this.nrm, 3).setUsage(zt.DynamicDrawUsage)),
-      i.setAttribute("uv", new zt.BufferAttribute(this.uv, 2).setUsage(zt.DynamicDrawUsage)),
-      i.setAttribute("color", new zt.BufferAttribute(this.col, 3).setUsage(zt.DynamicDrawUsage));
+      i.setAttribute("position", new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)),
+      i.setAttribute("normal", new THREE.BufferAttribute(this.nrm, 3).setUsage(THREE.DynamicDrawUsage)),
+      i.setAttribute("uv", new THREE.BufferAttribute(this.uv, 2).setUsage(THREE.DynamicDrawUsage)),
+      i.setAttribute("color", new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
     let h = new (r > 65535 ? Uint32Array : Uint16Array)(a * 3),
       l = 0;
     for (let c of this.layout) {
@@ -5909,16 +5886,16 @@ var Mo = class {
         p = c.v0 + (c.rings - 1) * u;
       for (let f = 0; f < n; f++) (h[l++] = p + f), (h[l++] = p + f + 1), (h[l++] = d);
     }
-    i.setIndex(new zt.BufferAttribute(h, 1)),
-      (i.boundingSphere = new zt.Sphere(new zt.Vector3(), 1e5)),
+    i.setIndex(new THREE.BufferAttribute(h, 1)),
+      (i.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5)),
       (this.geometry = i),
-      (this.mesh = new zt.Mesh(i, e)),
+      (this.mesh = new THREE.Mesh(i, e)),
       (this.mesh.frustumCulled = !1),
       (this._li = 0),
-      (this._prevN = new zt.Vector3()),
-      (this._c = new zt.Vector3()),
-      (this._d = new zt.Vector3()),
-      (this._tmp = new zt.Vector3());
+      (this._prevN = new THREE.Vector3()),
+      (this._c = new THREE.Vector3()),
+      (this._d = new THREE.Vector3()),
+      (this._tmp = new THREE.Vector3());
   }
   begin() {
     this._li = 0;
@@ -5932,29 +5909,29 @@ var Mo = class {
       f = this._c,
       m = this._tmp,
       b = t.length - 1;
-    Ts(t, 0, 0, f),
-      Ts(t, 0, 0.02, Kt).sub(f).normalize(),
-      Ve.copy(i || zt.Object3D.DEFAULT_UP).addScaledVector(Kt, -(i || zt.Object3D.DEFAULT_UP).dot(Kt)),
-      Ve.lengthSq() < 1e-6 && Ve.set(1, 0, 0).addScaledVector(Kt, -Kt.x),
-      Ve.normalize(),
+    catmullPoint(t, 0, 0, f),
+      catmullPoint(t, 0, 0.02, tmpV1).sub(f).normalize(),
+      tmpV2.copy(i || THREE.Object3D.DEFAULT_UP).addScaledVector(tmpV1, -(i || THREE.Object3D.DEFAULT_UP).dot(tmpV1)),
+      tmpV2.lengthSq() < 1e-6 && tmpV2.set(1, 0, 0).addScaledVector(tmpV1, -tmpV1.x),
+      tmpV2.normalize(),
       m.copy(f);
     let S = e[0];
     for (let T = 0; T < b; T++) {
       let R = l.spans[T];
       for (let v = T === 0 ? 0 : 1; v <= R; v++) {
         let E = v / R;
-        Ts(t, T, E, f);
+        catmullPoint(t, T, E, f);
         let w = Math.min(1, E + 0.02),
           k = Math.max(0, E - 0.02);
-        Ts(t, T, w, ma),
-          Ts(t, T, k, es),
-          Kt.subVectors(ma, es),
-          Kt.lengthSq() < 1e-12 && Kt.subVectors(f, m),
-          Kt.normalize(),
-          Ve.addScaledVector(Kt, -Ve.dot(Kt)),
-          Ve.lengthSq() < 1e-8 && Ve.set(0, 1, 0).addScaledVector(Kt, -Kt.y),
-          Ve.normalize(),
-          es.crossVectors(Kt, Ve);
+        catmullPoint(t, T, w, tmpV4),
+          catmullPoint(t, T, k, tmpV3),
+          tmpV1.subVectors(tmpV4, tmpV3),
+          tmpV1.lengthSq() < 1e-12 && tmpV1.subVectors(f, m),
+          tmpV1.normalize(),
+          tmpV2.addScaledVector(tmpV1, -tmpV2.dot(tmpV1)),
+          tmpV2.lengthSq() < 1e-8 && tmpV2.set(0, 1, 0).addScaledVector(tmpV1, -tmpV1.y),
+          tmpV2.normalize(),
+          tmpV3.crossVectors(tmpV1, tmpV2);
         let A = f.distanceTo(m);
         (p += A), m.copy(f);
         let _ = e[T] + (e[T + 1] - e[T]) * E,
@@ -5962,27 +5939,27 @@ var Mo = class {
           L = (T > 0 && E < 0.5 ? Math.exp(-((E / 0.07) ** 2)) : 0) + (T + 1 < b && E > 0.5 ? Math.exp(-(((1 - E) / 0.07) ** 2)) : 0),
           z = _ * q * (1 - o * L),
           G = A > 1e-6 ? Math.max(-2, Math.min(2, -(z - S) / A)) : 0;
-        (S = z), a ? a(T, E, mo) : r ? mo.copy(r[T]).lerp(r[T + 1], E) : mo.setRGB(1, 1, 1);
+        (S = z), a ? a(T, E, tmpColor) : r ? tmpColor.copy(r[T]).lerp(r[T + 1], E) : tmpColor.setRGB(1, 1, 1);
         let O = 1 - 0.35 * L;
         for (let U = 0; U <= this.radial; U++) {
           let N = (U / this.radial) * Math.PI * 2,
             j = Math.cos(N),
             P = Math.sin(N),
-            V = Ve.x * j + es.x * P,
-            Z = Ve.y * j + es.y * P,
-            st = Ve.z * j + es.z * P,
+            V = tmpV2.x * j + tmpV3.x * P,
+            Z = tmpV2.y * j + tmpV3.y * P,
+            st = tmpV2.z * j + tmpV3.z * P,
             at = (u + U) * 3;
           (this.pos[at] = f.x + V * z), (this.pos[at + 1] = f.y + Z * z), (this.pos[at + 2] = f.z + st * z);
-          let Tt = V + Kt.x * G,
-            Ct = Z + Kt.y * G,
-            ht = st + Kt.z * G,
+          let Tt = V + tmpV1.x * G,
+            Ct = Z + tmpV1.y * G,
+            ht = st + tmpV1.z * G,
             At = Math.hypot(Tt, Ct, ht) || 1;
           (this.nrm[at] = Tt / At),
             (this.nrm[at + 1] = Ct / At),
             (this.nrm[at + 2] = ht / At),
-            (this.col[at] = mo.r * O),
-            (this.col[at + 1] = mo.g * O),
-            (this.col[at + 2] = mo.b * O);
+            (this.col[at] = tmpColor.r * O),
+            (this.col[at + 1] = tmpColor.g * O),
+            (this.col[at + 2] = tmpColor.b * O);
           let Yt = (u + U) * 2;
           (this.uv[Yt] = p * this.uvScale), (this.uv[Yt + 1] = U / this.radial);
         }
@@ -5990,16 +5967,16 @@ var Mo = class {
       }
     }
     let M = u * 3,
-      g = this._d.copy(f).addScaledVector(Kt, h || S * 1.5);
+      g = this._d.copy(f).addScaledVector(tmpV1, h || S * 1.5);
     (this.pos[M] = g.x),
       (this.pos[M + 1] = g.y),
       (this.pos[M + 2] = g.z),
-      (this.nrm[M] = Kt.x),
-      (this.nrm[M + 1] = Kt.y),
-      (this.nrm[M + 2] = Kt.z),
-      (this.col[M] = mo.r * 0.6),
-      (this.col[M + 1] = mo.g * 0.6),
-      (this.col[M + 2] = mo.b * 0.6),
+      (this.nrm[M] = tmpV1.x),
+      (this.nrm[M + 1] = tmpV1.y),
+      (this.nrm[M + 2] = tmpV1.z),
+      (this.col[M] = tmpColor.r * 0.6),
+      (this.col[M + 1] = tmpColor.g * 0.6),
+      (this.col[M + 2] = tmpColor.b * 0.6),
       (this.uv[u * 2] = (p + S) * this.uvScale),
       (this.uv[u * 2 + 1] = 0);
   }
@@ -6008,11 +5985,11 @@ var Mo = class {
     t.position.needsUpdate = t.normal.needsUpdate = t.uv.needsUpdate = t.color.needsUpdate = !0;
   }
 };
-var Ea = new et.Vector3(0, 1, 0),
-  ss = new et.Vector3(),
-  bs = new et.Vector3();
-function wa(s, t, e = 10, n = 6, o = 0) {
-  let r = new et.CylinderGeometry(t, s, 1, e, Math.max(n, o ? 10 : n), !0);
+var UP_B = new THREE.Vector3(0, 1, 0),
+  ikTmpA = new THREE.Vector3(),
+  ikTmpB = new THREE.Vector3();
+function taperedCylinder(s, t, e = 10, n = 6, o = 0) {
+  let r = new THREE.CylinderGeometry(t, s, 1, e, Math.max(n, o ? 10 : n), !0);
   r.translate(0, 0.5, 0);
   let a = r.attributes.position;
   for (let h = 0; h < a.count; h++) {
@@ -6027,35 +6004,35 @@ function wa(s, t, e = 10, n = 6, o = 0) {
       c = 1 - 0.45 * Math.max(0, (l - 0.82) / 0.18) - 0.15 * Math.max(0, (0.08 - l) / 0.08);
     i[h * 3] = i[h * 3 + 1] = i[h * 3 + 2] = Math.pow(c, 2.2);
   }
-  return r.setAttribute("color", new et.BufferAttribute(i, 3)), r;
+  return r.setAttribute("color", new THREE.BufferAttribute(i, 3)), r;
 }
-function Yn(s, t, e, n, o, r) {
-  ss.subVectors(e, t);
-  let a = ss.length(),
+function solveKnee(s, t, e, n, o, r) {
+  ikTmpA.subVectors(e, t);
+  let a = ikTmpA.length(),
     i = (n + o) * 0.999,
     h = Math.abs(n - o) * 1.001 + 1e-4;
-  (a = Math.min(i, Math.max(h, a))), ss.normalize();
+  (a = Math.min(i, Math.max(h, a))), ikTmpA.normalize();
   let l = (n * n - o * o + a * a) / (2 * a),
     c = Math.sqrt(Math.max(0, n * n - l * l));
   return (
-    bs.copy(r).addScaledVector(ss, -r.dot(ss)),
-    bs.lengthSq() < 1e-8 && bs.set(0, 1, 0),
-    bs.normalize(),
-    s.copy(t).addScaledVector(ss, l).addScaledVector(bs, c)
+    ikTmpB.copy(r).addScaledVector(ikTmpA, -r.dot(ikTmpA)),
+    ikTmpB.lengthSq() < 1e-8 && ikTmpB.set(0, 1, 0),
+    ikTmpB.normalize(),
+    s.copy(t).addScaledVector(ikTmpA, l).addScaledVector(ikTmpB, c)
   );
 }
-function Jt({ rx: s, ry: t, rz: e, w: n = 48, h: o = 32, noiseAmp: r = 0.04, noiseFreq: a = 2.2, seed: i = 1, deform: h }) {
-  let l = new et.SphereGeometry(1, n, o),
+function blob({ rx: s, ry: t, rz: e, w: n = 48, h: o = 32, noiseAmp: r = 0.04, noiseFreq: a = 2.2, seed: i = 1, deform: h }) {
+  let l = new THREE.SphereGeometry(1, n, o),
     c = l.attributes.position,
-    u = new et.Vector3();
+    u = new THREE.Vector3();
   for (let d = 0; d < c.count; d++) {
     u.fromBufferAttribute(c, d);
-    let f = 1 + ao(u.x * a + i, u.y * a, u.z * a, 3, i) * r;
+    let f = 1 + fbm3(u.x * a + i, u.y * a, u.z * a, 3, i) * r;
     u.set(u.x * s * f, u.y * t * f, u.z * e * f), h && h(u), c.setXYZ(d, u.x, u.y, u.z);
   }
-  return l.computeVertexNormals(), Go(l, [0, 1, 0]), l;
+  return l.computeVertexNormals(), fixNormals(l, [0, 1, 0]), l;
 }
-function ee({
+function insectMaterial({
   color: s = 7031347,
   roughness: t = 0.45,
   clearcoat: e = 0.35,
@@ -6067,7 +6044,7 @@ function ee({
   uvHair: h = !1,
   clearcoatRoughness: l = 0.35,
 } = {}) {
-  let c = new et.MeshPhysicalMaterial({
+  let c = new THREE.MeshPhysicalMaterial({
     color: s,
     roughness: t,
     metalness: 0,
@@ -6075,16 +6052,16 @@ function ee({
     clearcoatRoughness: l,
     sheen: n,
     sheenRoughness: 0.45,
-    sheenColor: new et.Color(o),
+    sheenColor: new THREE.Color(o),
     vertexColors: r,
   });
-  return h && ((c.normalMap = pr().normalMap), (c.normalScale = new et.Vector2(a, a))), ga(c), i && os(c, i), c;
+  return h && ((c.normalMap = hairMaps().normalMap), (c.normalScale = new THREE.Vector2(a, a))), addRimLight(c), i && addRelief(c, i), c;
 }
 /* Cuticle. Up close an insect is not a smooth painted shell: the surface is finely wrinkled and
    pitted, and it catches the light unevenly. This adds that relief (as a bump worked out from a
    3-D pattern, so it needs no texture coordinates), with the gloss broken up to match, and fades
    it out once it would be finer than a pixel. */
-function Cu(s, { scale: t = 60, bump: e = 0.004, tone: n = 0.3, key: o = "" } = {}) {
+function addCuticle(s, { scale: t = 60, bump: e = 0.004, tone: n = 0.3, key: o = "" } = {}) {
   let r = s.onBeforeCompile,
     a = s.customProgramCacheKey?.() || "";
   return (
@@ -6137,16 +6114,16 @@ if (cuFd > 0.001) {
     s
   );
 }
-function Js(s = 328965) {
-  return ga(new et.MeshPhysicalMaterial({ color: s, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, metalness: 0.1 }));
+function eyeMaterial(s = 328965) {
+  return addRimLight(new THREE.MeshPhysicalMaterial({ color: s, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, metalness: 0.1 }));
 }
-var ns = { color: { value: new et.Color(0.75, 0.03, 0.05) }, strength: { value: 1 }, power: { value: 3 } };
-function ga(s) {
+var RIM_LIGHT = { color: { value: new THREE.Color(0.75, 0.03, 0.05) }, strength: { value: 1 }, power: { value: 3 } };
+function addRimLight(s) {
   return (
     (s.onBeforeCompile = (t) => {
-      (t.uniforms.rimColor = ns.color),
-        (t.uniforms.rimStrength = ns.strength),
-        (t.uniforms.rimPower = ns.power),
+      (t.uniforms.rimColor = RIM_LIGHT.color),
+        (t.uniforms.rimStrength = RIM_LIGHT.strength),
+        (t.uniforms.rimPower = RIM_LIGHT.power),
         (t.fragmentShader = t.fragmentShader
           .replace(
             "#include <common>",
@@ -6163,37 +6140,37 @@ uniform vec3 rimColor; uniform float rimStrength; uniform float rimPower;`,
     s
   );
 }
-function he(s, t) {
+function paintVertices2(s, t) {
   let e = s.attributes.position,
     n = new Float32Array(e.count * 3),
-    o = new et.Vector3(),
-    r = new et.Color();
+    o = new THREE.Vector3(),
+    r = new THREE.Color();
   for (let a = 0; a < e.count; a++)
     o.fromBufferAttribute(e, a), t(o, r), r.convertSRGBToLinear(), (n[a * 3] = r.r), (n[a * 3 + 1] = r.g), (n[a * 3 + 2] = r.b);
-  return s.setAttribute("color", new et.BufferAttribute(n, 3)), s;
+  return s.setAttribute("color", new THREE.BufferAttribute(n, 3)), s;
 }
-function rs(s, t, e, n = 24, o = 6) {
-  let r = new et.CatmullRomCurve3(s),
-    a = new et.TubeGeometry(r, n, 1, o, !1),
+function tubeAlong(s, t, e, n = 24, o = 6) {
+  let r = new THREE.CatmullRomCurve3(s),
+    a = new THREE.TubeGeometry(r, n, 1, o, !1),
     i = a.attributes.position,
-    l = new et.Vector3(),
-    c = new et.Vector3();
+    l = new THREE.Vector3(),
+    c = new THREE.Vector3();
   for (let u = 0; u < i.count; u++) {
     let p = Math.floor(u / (o + 1)) / n;
     r.getPointAt(p, c), l.fromBufferAttribute(i, u).sub(c);
     let f = t + (e - t) * p;
     l.normalize().multiplyScalar(f), i.setXYZ(u, c.x + l.x, c.y + l.y, c.z + l.z);
   }
-  return a.computeVertexNormals(), Go(a, [0, 1, 0]), a;
+  return a.computeVertexNormals(), fixNormals(a, [0, 1, 0]), a;
 }
-var Ks = class {
+var Setae = class {
   constructor(t, e, { length: n = 0.12, thickness: o = 0.006, color: r = 2759956, seed: a = 1, tilt: i = [0.35, 0.8], material: h } = {}) {
-    let l = new et.CylinderGeometry(0, o, 1, 3, 1, !0);
+    let l = new THREE.CylinderGeometry(0, o, 1, 3, 1, !0);
     l.translate(0, 0.5, 0);
-    let c = h || new et.MeshStandardMaterial({ color: r, roughness: 0.6 });
-    (this.mesh = new et.InstancedMesh(l, c, t * e)),
+    let c = h || new THREE.MeshStandardMaterial({ color: r, roughness: 0.6 });
+    (this.mesh = new THREE.InstancedMesh(l, c, t * e)),
       (this.mesh.frustumCulled = !1),
-      this.mesh.instanceMatrix.setUsage(et.DynamicDrawUsage),
+      this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage),
       (this.perSeg = e);
     let u = (() => {
       let d = a * 9301;
@@ -6205,17 +6182,17 @@ var Ks = class {
         let f = 0.06 + u() * 0.9,
           m = u() * Math.PI * 2,
           b = i[0] + u() * (i[1] - i[0]),
-          S = new et.Vector3(Math.cos(m) * Math.sin(b), Math.cos(b), Math.sin(m) * Math.sin(b));
-        this.hairs.push({ t: f, th: m, q: new et.Quaternion().setFromUnitVectors(new et.Vector3(0, 1, 0), S), len: n * (0.5 + u() * 0.8) });
+          S = new THREE.Vector3(Math.cos(m) * Math.sin(b), Math.cos(b), Math.sin(m) * Math.sin(b));
+        this.hairs.push({ t: f, th: m, q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), S), len: n * (0.5 + u() * 0.8) });
       }
     (this._i = 0),
       (this._seg = 0),
-      (this._m = new et.Matrix4()),
-      (this._q = new et.Quaternion()),
-      (this._p = new et.Vector3()),
-      (this._s = new et.Vector3()),
-      (this._d = new et.Vector3()),
-      (this._b = new et.Vector3());
+      (this._m = new THREE.Matrix4()),
+      (this._q = new THREE.Quaternion()),
+      (this._p = new THREE.Vector3()),
+      (this._s = new THREE.Vector3()),
+      (this._d = new THREE.Vector3()),
+      (this._b = new THREE.Vector3());
   }
   begin() {
     this._seg = 0;
@@ -6224,9 +6201,9 @@ var Ks = class {
     let a = this._d.subVectors(e, t),
       i = a.length() || 1e-4;
     a.multiplyScalar(1 / i);
-    let h = this._q.setFromUnitVectors(Ea, a),
+    let h = this._q.setFromUnitVectors(UP_B, a),
       l = this._seg * this.perSeg,
-      c = new et.Quaternion();
+      c = new THREE.Quaternion();
     for (let u = 0; u < this.perSeg; u++) {
       let d = this.hairs[l + u],
         p = (n + (o - n) * d.t) * r * 0.95;
@@ -6244,7 +6221,7 @@ var Ks = class {
     this.mesh.instanceMatrix.needsUpdate = !0;
   }
 };
-function xa(
+function furOver(
   s,
   t,
   {
@@ -6252,24 +6229,24 @@ function xa(
     thickness: n = 0.008,
     color: o = 3811870,
     seed: r = 3,
-    combDir: a = new et.Vector3(0, 0, -1),
+    combDir: a = new THREE.Vector3(0, 0, -1),
     comb: i = 0.6,
     material: h,
   } = {},
 ) {
   let l = s.attributes.position,
     c = s.attributes.normal,
-    u = new et.CylinderGeometry(0, n, 1, 3, 1, !0);
+    u = new THREE.CylinderGeometry(0, n, 1, 3, 1, !0);
   u.translate(0, 0.5, 0);
-  let d = h || new et.MeshStandardMaterial({ color: o, roughness: 0.7 }),
-    p = new et.InstancedMesh(u, d, t),
+  let d = h || new THREE.MeshStandardMaterial({ color: o, roughness: 0.7 }),
+    p = new THREE.InstancedMesh(u, d, t),
     f = r * 7919,
     m = () => ((f = (f * 16807) % 2147483647), f / 2147483647),
-    b = new et.Matrix4(),
-    S = new et.Quaternion(),
-    M = new et.Vector3(),
-    g = new et.Vector3(),
-    T = new et.Vector3();
+    b = new THREE.Matrix4(),
+    S = new THREE.Quaternion(),
+    M = new THREE.Vector3(),
+    g = new THREE.Vector3(),
+    T = new THREE.Vector3();
   for (let R = 0; R < t; R++) {
     let v = Math.floor(m() * l.count);
     M.fromBufferAttribute(l, v), g.fromBufferAttribute(c, v);
@@ -6277,13 +6254,13 @@ function xa(
       .clone()
       .multiplyScalar(1 - i)
       .addScaledVector(a, i)
-      .add(new et.Vector3(m() - 0.5, m() - 0.5, m() - 0.5).multiplyScalar(0.3))
+      .add(new THREE.Vector3(m() - 0.5, m() - 0.5, m() - 0.5).multiplyScalar(0.3))
       .normalize();
-    S.setFromUnitVectors(Ea, E), T.set(1, e * (0.5 + m()), 1), p.setMatrixAt(R, b.compose(M, S, T));
+    S.setFromUnitVectors(UP_B, E), T.set(1, e * (0.5 + m()), 1), p.setMatrixAt(R, b.compose(M, S, T));
   }
   return p;
 }
-function Go(s, t = [0, 0, 1]) {
+function fixNormals(s, t = [0, 0, 1]) {
   let e = s.attributes.normal;
   for (let n = 0; n < e.count; n++) {
     let o = e.getX(n),
@@ -6293,31 +6270,30 @@ function Go(s, t = [0, 0, 1]) {
   }
   return (e.needsUpdate = !0), s;
 }
-import { mergeGeometries as ya } from "three/addons/utils/BufferGeometryUtils.js";
-function va(s, t) {
-  let e = new $.Shape();
+function wingShape(s, t) {
+  let e = new THREE.Shape();
   e.moveTo(0, 0),
     e.bezierCurveTo(s * 0.25, t * 0.55, s * 0.7, t * 0.6, s, t * 0.12),
     e.bezierCurveTo(s * 1.02, -t * 0.12, s * 0.75, -t * 0.42, s * 0.45, -t * 0.38),
     e.bezierCurveTo(s * 0.2, -t * 0.32, s * 0.05, -t * 0.12, 0, 0);
-  let n = new $.ShapeGeometry(e, 24),
+  let n = new THREE.ShapeGeometry(e, 24),
     o = n.attributes.position,
     r = n.attributes.uv;
   for (let a = 0; a < o.count; a++) r.setXY(a, o.getX(a) / s, 0.5 + o.getY(a) / t);
   for (let a = 0; a < o.count; a++) o.setZ(a, Math.sin((o.getX(a) / s) * Math.PI) * t * 0.04);
-  return n.computeVertexNormals(), Go(n), n;
+  return n.computeVertexNormals(), fixNormals(n), n;
 }
-var as = class {
+var Wasp = class {
   constructor({ scale: t = 1, shadows: e = !0 } = {}) {
-    (this.group = new $.Group()),
-      (this.body = new $.Group()),
+    (this.group = new THREE.Group()),
+      (this.body = new THREE.Group()),
       this.group.add(this.body),
       this.group.scale.setScalar(t),
       (this.scale = t),
-      (this.vel = new $.Vector3()),
-      (this.acc = new $.Vector3()),
-      (this.target = new $.Vector3()),
-      (this.home = new $.Vector3()),
+      (this.vel = new THREE.Vector3()),
+      (this.acc = new THREE.Vector3()),
+      (this.target = new THREE.Vector3()),
+      (this.home = new THREE.Vector3()),
       (this.face = null),
       (this.wander = 1.6),
       (this.yaw = 0),
@@ -6326,11 +6302,11 @@ var as = class {
       this._build(e);
   }
   _build(t) {
-    let e = new $.Color(0.36, 0.17, 0.09),
-      n = new $.Color(0.13, 0.05, 0.03),
-      o = new $.Color(0.86, 0.66, 0.24),
+    let e = new THREE.Color(0.36, 0.17, 0.09),
+      n = new THREE.Color(0.13, 0.05, 0.03),
+      o = new THREE.Color(0.86, 0.66, 0.24),
       r = (P) =>
-        ee({
+        insectMaterial({
           color: 16777215,
           vertexColors: !0,
           roughness: 0.5,
@@ -6341,7 +6317,7 @@ var as = class {
           relief: { mode: "grain", scale: 55, strength: 0.45 },
           ...P,
         }),
-      a = Jt({
+      a = blob({
         rx: 0.28,
         ry: 0.3,
         rz: 0.19,
@@ -6353,19 +6329,19 @@ var as = class {
           P.y < 0 && (P.x *= 1 + (P.y / 0.3) * 0.38), P.z > 0 && (P.z *= 0.82);
         },
       });
-    he(a, (P, V) => {
+    paintVertices2(a, (P, V) => {
       V.copy(e),
         P.y > 0.12 && V.lerp(n, 0.45),
-        P.z > 0.06 && P.y < -0.04 && V.lerp(o, 0.7 * Rt(-0.04, -0.12, P.y)),
+        P.z > 0.06 && P.y < -0.04 && V.lerp(o, 0.7 * smoothstep(-0.04, -0.12, P.y)),
         P.z > 0.1 && Math.abs(P.y) < 0.05 && V.lerp(n, 0.25);
     });
-    let i = new $.Mesh(a, r());
+    let i = new THREE.Mesh(a, r());
     i.position.set(0, 0.06, 1.07), (i.rotation.x = 0.35), this.body.add(i), (this.head = i);
-    let h = Js(2035464);
-    os(h, { mode: "grain", scale: 260, strength: 0.35 });
+    let h = eyeMaterial(2035464);
+    addRelief(h, { mode: "grain", scale: 260, strength: 0.35 });
     let l = [];
     for (let P of [-1, 1]) {
-      let V = Jt({
+      let V = blob({
         rx: 0.085,
         ry: 0.22,
         rz: 0.12,
@@ -6377,10 +6353,10 @@ var as = class {
         },
       });
       V.applyMatrix4(
-        new $.Matrix4().compose(
-          new $.Vector3(0.205 * P, 0.03, 0),
-          new $.Quaternion().setFromEuler(new $.Euler(0, 0.25 * P, -0.12 * P)),
-          new $.Vector3(P, 1, 1),
+        new THREE.Matrix4().compose(
+          new THREE.Vector3(0.205 * P, 0.03, 0),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.25 * P, -0.12 * P)),
+          new THREE.Vector3(P, 1, 1),
         ),
       ),
         l.push(V);
@@ -6390,28 +6366,28 @@ var as = class {
       [0.06, -0.02],
       [-0.06, -0.02],
     ]) {
-      let Z = new $.SphereGeometry(0.024, 10, 8);
+      let Z = new THREE.SphereGeometry(0.024, 10, 8);
       Z.translate(P, 0.285, V), l.push(Z);
     }
-    i.add(new $.Mesh(ya(l.map((P) => (P.index ? P.toNonIndexed() : P)).map(Ta)), h));
+    i.add(new THREE.Mesh(mergeGeometries(l.map((P) => (P.index ? P.toNonIndexed() : P)).map(keepBasicAttributes)), h));
     let c = r({ roughness: 0.3, relief: null }),
       u = [-1, 1].map((P) => {
-        let V = Jt({ rx: 0.065, ry: 0.045, rz: 0.11, w: 14, h: 10, noiseAmp: 0 });
+        let V = blob({ rx: 0.065, ry: 0.045, rz: 0.11, w: 14, h: 10, noiseAmp: 0 });
         return (
           V.applyMatrix4(
-            new $.Matrix4().compose(
-              new $.Vector3(0.065 * P, -0.27, 0.08),
-              new $.Quaternion().setFromEuler(new $.Euler(0.2, 0.55 * P, 0)),
-              new $.Vector3(1, 1, 1),
+            new THREE.Matrix4().compose(
+              new THREE.Vector3(0.065 * P, -0.27, 0.08),
+              new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, 0.55 * P, 0)),
+              new THREE.Vector3(1, 1, 1),
             ),
           ),
           V
         );
       }),
-      d = ya(u.map((P) => (P.index ? P.toNonIndexed() : P)).map(Ta));
-    he(d, (P, V) => V.copy(o).lerp(n, Rt(0.1, 0.2, P.z))), i.add(new $.Mesh(d, c));
-    let p = ee({ color: 3806730, roughness: 0.45, clearcoat: 0.3 }),
-      f = ee({
+      d = mergeGeometries(u.map((P) => (P.index ? P.toNonIndexed() : P)).map(keepBasicAttributes));
+    paintVertices2(d, (P, V) => V.copy(o).lerp(n, smoothstep(0.1, 0.2, P.z))), i.add(new THREE.Mesh(d, c));
+    let p = insectMaterial({ color: 3806730, roughness: 0.45, clearcoat: 0.3 }),
+      f = insectMaterial({
         color: 16777215,
         vertexColors: !0,
         roughness: 0.5,
@@ -6421,25 +6397,25 @@ var as = class {
       });
     this.antennae = [];
     for (let P of [-1, 1]) {
-      let V = rs(
+      let V = tubeAlong(
         [
-          new $.Vector3(0, 0, 0),
-          new $.Vector3(0.04 * P, 0.2, 0.08),
-          new $.Vector3(0.12 * P, 0.31, 0.36),
-          new $.Vector3(0.28 * P, 0.29, 0.72),
-          new $.Vector3(0.41 * P, 0.12, 0.97),
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0.04 * P, 0.2, 0.08),
+          new THREE.Vector3(0.12 * P, 0.31, 0.36),
+          new THREE.Vector3(0.28 * P, 0.29, 0.72),
+          new THREE.Vector3(0.41 * P, 0.12, 0.97),
         ],
         0.024,
         0.02,
         40,
         7,
       );
-      he(V, (at, Tt) => Tt.setRGB(0.22, 0.09, 0.04).lerp(new $.Color(0.85, 0.45, 0.12), Rt(0.55, 0.92, at.z)));
-      let Z = new $.Mesh(V, f),
-        st = new $.Group();
+      paintVertices2(V, (at, Tt) => Tt.setRGB(0.22, 0.09, 0.04).lerp(new THREE.Color(0.85, 0.45, 0.12), smoothstep(0.55, 0.92, at.z)));
+      let Z = new THREE.Mesh(V, f),
+        st = new THREE.Group();
       st.position.set(0.065 * P, 0.11, 0.16), st.add(Z), i.add(st), this.antennae.push(st);
     }
-    let m = Jt({
+    let m = blob({
       rx: 0.31,
       ry: 0.31,
       rz: 0.47,
@@ -6448,26 +6424,26 @@ var as = class {
       noiseAmp: 0.012,
       seed: 5,
       deform: (P) => {
-        if ((P.y > 0 && (P.y *= 0.92 - 0.1 * Rt(0.1, -0.4, P.z)), P.z > 0.36)) {
+        if ((P.y > 0 && (P.y *= 0.92 - 0.1 * smoothstep(0.1, -0.4, P.z)), P.z > 0.36)) {
           let V = 1 - (P.z - 0.36) * 0.9;
           (P.x *= V), (P.y *= V);
         }
-        P.y -= 0.025 * Math.exp(-(((P.z + 0.14) / 0.025) ** 2)) * Rt(0.05, 0.2, P.y);
+        P.y -= 0.025 * Math.exp(-(((P.z + 0.14) / 0.025) ** 2)) * smoothstep(0.05, 0.2, P.y);
       },
     });
-    he(m, (P, V) => {
+    paintVertices2(m, (P, V) => {
       V.copy(e),
-        P.z > 0.3 && V.lerp(n, 0.35 * Rt(0.3, 0.42, P.z)),
+        P.z > 0.3 && V.lerp(n, 0.35 * smoothstep(0.3, 0.42, P.z)),
         P.y > 0.1 && Math.abs(P.x) < 0.035 && P.z > -0.12 && V.lerp(n, 0.5),
         Math.abs(P.z + 0.14) < 0.025 && P.y > 0.05 && V.lerp(n, 0.7),
         P.y > 0.08 && P.z < -0.17 && P.z > -0.3 && V.lerp(o, 0.18),
         P.z < -0.3 && V.lerp(n, 0.3);
     });
-    let b = new $.Mesh(m, r());
+    let b = new THREE.Mesh(m, r());
     b.position.set(0, 0.04, 0.5), this.body.add(b);
-    let S = new $.Mesh(Jt({ rx: 0.06, ry: 0.058, rz: 0.17, w: 16, h: 12, noiseAmp: 0 }), r({ relief: null }));
-    he(S.geometry, (P, V) => V.copy(e).lerp(n, 0.3)), S.position.set(0, -0.03, 0), this.body.add(S);
-    let M = [new $.Vector2(0.001, 0.012)],
+    let S = new THREE.Mesh(blob({ rx: 0.06, ry: 0.058, rz: 0.17, w: 16, h: 12, noiseAmp: 0 }), r({ relief: null }));
+    paintVertices2(S.geometry, (P, V) => V.copy(e).lerp(n, 0.3)), S.position.set(0, -0.03, 0), this.body.add(S);
+    let M = [new THREE.Vector2(0.001, 0.012)],
       g = 1.76,
       T = 72,
       R = 0.26;
@@ -6480,30 +6456,30 @@ var as = class {
         st = V < R ? -1 : (V - R) / 0.145;
       V >= R && st < 5 && (Z *= 1 + 0.035 * ((st % 1) - 0.5)),
         V > R - 0.05 && V < R + 0.02 && (Z *= 1 + 0.03 * Math.sin(((V - R + 0.05) / 0.07) * Math.PI)),
-        M.push(new $.Vector2(Math.max(0.004, Z), -V * g));
+        M.push(new THREE.Vector2(Math.max(0.004, Z), -V * g));
     }
-    let v = new $.LatheGeometry(M, 40);
+    let v = new THREE.LatheGeometry(M, 40);
     v.rotateX(Math.PI / 2),
       v.translate(0, 0, 0.88),
       v.scale(1, 0.9, 1),
       v.computeVertexNormals(),
-      Go(v, [0, 0, -1]),
-      he(v, (P, V) => {
+      fixNormals(v, [0, 0, -1]),
+      paintVertices2(v, (P, V) => {
         let Z = (0.88 - P.z) / g;
-        V.copy(e).lerp(n, 0.15 + 0.25 * Rt(0.4, 1, Z)),
-          Z > R - 0.06 && Z < R && V.lerp(o, Rt(R - 0.06, R - 0.045, Z) * (1 - Rt(R - 0.015, R, Z)) * 0.8);
+        V.copy(e).lerp(n, 0.15 + 0.25 * smoothstep(0.4, 1, Z)),
+          Z > R - 0.06 && Z < R && V.lerp(o, smoothstep(R - 0.06, R - 0.045, Z) * (1 - smoothstep(R - 0.015, R, Z)) * 0.8);
         let st = (Z - R) / 0.145;
-        Z > R && st < 5 && V.lerp(n, 0.55 * Rt(0.86, 0.98, st % 1)), P.y < -0.05 && V.multiplyScalar(0.85);
+        Z > R && st < 5 && V.lerp(n, 0.55 * smoothstep(0.86, 0.98, st % 1)), P.y < -0.05 && V.multiplyScalar(0.85);
       });
-    let E = new $.Mesh(v, r({ hair: 0.4, relief: { mode: "fur", scale: 60, strength: 0.35, dir: [0, 0, -1] } }));
+    let E = new THREE.Mesh(v, r({ hair: 0.4, relief: { mode: "fur", scale: 60, strength: 0.35, dir: [0, 0, -1] } }));
     E.position.set(0, -0.04, -0.98), (E.rotation.x = 0.16), this.body.add(E), (this.gaster = E);
-    let w = new $.Mesh(new $.ConeGeometry(0.014, 0.12, 6), p);
+    let w = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.12, 6), p);
     (w.rotation.x = -Math.PI / 2), w.position.set(0, 0, -0.9), E.add(w);
-    let k = Ls({ tint: "rgba(150,92,52,0.62)", vein: "rgba(52,26,14,0.95)", seed: 23 }),
-      A = new $.MeshStandardMaterial({
+    let k = wingTexture({ tint: "rgba(150,92,52,0.62)", vein: "rgba(52,26,14,0.95)", seed: 23 }),
+      A = new THREE.MeshStandardMaterial({
         map: k,
         transparent: !0,
-        side: $.DoubleSide,
+        side: THREE.DoubleSide,
         depthWrite: !1,
         roughness: 0.22,
         metalness: 0.1,
@@ -6511,26 +6487,26 @@ var as = class {
       }),
       _ = A.clone();
     _.opacity = 0.24;
-    let q = va(1.75, 0.42),
-      L = va(1.15, 0.3);
+    let q = wingShape(1.75, 0.42),
+      L = wingShape(1.15, 0.3);
     this.wings = [];
     for (let P of [-1, 1])
       for (let [V, Z, st] of [
         [q, 0.62, 0],
         [L, 0.38, 0.35],
       ]) {
-        let at = new $.Group();
+        let at = new THREE.Group();
         at.position.set(0.24 * P, 0.24, Z);
-        let Tt = [new $.Mesh(V, A)];
-        for (let ht = 0; ht < 2; ht++) Tt.push(new $.Mesh(V, _));
+        let Tt = [new THREE.Mesh(V, A)];
+        for (let ht = 0; ht < 2; ht++) Tt.push(new THREE.Mesh(V, _));
         for (let ht of Tt) (ht.scale.x = P), (ht.rotation.x = Math.PI / 2), (ht.renderOrder = 2);
         let Ct = Tt.map((ht) => {
-          let At = new $.Group();
+          let At = new THREE.Group();
           return At.add(ht), at.add(At), At;
         });
         this.body.add(at), this.wings.push({ sx: P, holders: Ct, phase: st });
       }
-    let z = ee({
+    let z = insectMaterial({
       color: 16777215,
       vertexColors: !0,
       roughness: 0.45,
@@ -6540,14 +6516,14 @@ var as = class {
       sheenColor: 14725232,
       relief: { mode: "hair", scale: 40, strength: 0.3 },
     });
-    (this.legTubes = new Mo(Array(6).fill({ spans: [2, 4, 5, 3, 3] }), z, { radial: 8 })),
+    (this.legTubes = new LimbTubes(Array(6).fill({ spans: [2, 4, 5, 3, 3] }), z, { radial: 8 })),
       (this.legTubes.mesh.castShadow = t),
       this.body.add(this.legTubes.mesh);
     let G = e.clone().multiplyScalar(0.85),
-      O = new $.Color(0.66, 0.38, 0.13),
-      U = new $.Color(0.74, 0.52, 0.2);
-    (this.legColors = [G, G, G, O, U, new $.Color(0.35, 0.2, 0.08)]),
-      (this.legPts = Array.from({ length: 6 }, () => Array.from({ length: 6 }, () => new $.Vector3()))),
+      O = new THREE.Color(0.66, 0.38, 0.13),
+      U = new THREE.Color(0.74, 0.52, 0.2);
+    (this.legColors = [G, G, G, O, U, new THREE.Color(0.35, 0.2, 0.08)]),
+      (this.legPts = Array.from({ length: 6 }, () => Array.from({ length: 6 }, () => new THREE.Vector3()))),
       (this.legs = []);
     let N = [
         { z: 0.75, out: 0.55, down: 0.55, back: -0.1, len: [0.42, 0.42, 0.35], walk: [0.95, 0.7] },
@@ -6557,7 +6533,7 @@ var as = class {
       j = 0;
     for (let P of [-1, 1])
       N.forEach((V, Z) =>
-        this.legs.push({ sx: P, d: V, i: j++, group: (Z + (P > 0 ? 1 : 0)) % 2, hip: new $.Vector3(0.18 * P, -0.18, V.z) }),
+        this.legs.push({ sx: P, d: V, i: j++, group: (Z + (P > 0 ? 1 : 0)) % 2, hip: new THREE.Vector3(0.18 * P, -0.18, V.z) }),
       );
     (this.blend = 0),
       this.body.traverse((P) => {
@@ -6573,11 +6549,11 @@ var as = class {
   update(t, e, n = null, o = 1, r = null, a = 0) {
     (t = Math.min(t, 1 / 20)), (this.blend = r ? a : 0);
     let i = this.scale,
-      h = this.local || (this.local = new $.Vector3()),
-      l = this.localVel || (this.localVel = new $.Vector3()),
+      h = this.local || (this.local = new THREE.Vector3()),
+      l = this.localVel || (this.localVel = new THREE.Vector3()),
       c = this.prevHome || (this.prevHome = this.home.clone()),
-      u = this.homeVel || (this.homeVel = new $.Vector3()),
-      d = this.homeAcc || (this.homeAcc = new $.Vector3()),
+      u = this.homeVel || (this.homeVel = new THREE.Vector3()),
+      d = this.homeAcc || (this.homeAcc = new THREE.Vector3()),
       p = this._tmp();
     if (t > 0) {
       p.subVectors(this.home, c).divideScalar(t), p.length() > 400 * i && p.setScalar(0);
@@ -6588,21 +6564,21 @@ var as = class {
     let f = this.wander * i;
     if (
       (this.target.set(
-        Ht(e * 0.13, 1) * f * 1.4 + Math.sin(e * 0.21) * f * 0.6,
-        Ht(e * 0.17, 2) * f * 0.45 - 0.4 * i,
-        Ht(e * 0.11, 3) * f + Math.cos(e * 0.17) * f * 0.5,
+        noise1d(e * 0.13, 1) * f * 1.4 + Math.sin(e * 0.21) * f * 0.6,
+        noise1d(e * 0.17, 2) * f * 0.45 - 0.4 * i,
+        noise1d(e * 0.11, 3) * f + Math.cos(e * 0.17) * f * 0.5,
       ),
       n)
     ) {
       p.subVectors(this.group.position, n);
       let z = p.length(),
-        G = Rt(4 * i, 1 * i, z);
+        G = smoothstep(4 * i, 1 * i, z);
       G > 0 && this.target.addScaledVector(p.normalize(), G * 2 * i);
     }
     this.acc.subVectors(this.target, h).multiplyScalar(2.2).addScaledVector(l, -2.6),
-      (this.acc.x += Ht(e * 2.3, 7) * 1.2 * i),
-      (this.acc.y += Ht(e * 2.9, 8) * 0.9 * i),
-      (this.acc.z += Ht(e * 2.1, 9) * 1.2 * i),
+      (this.acc.x += noise1d(e * 2.3, 7) * 1.2 * i),
+      (this.acc.y += noise1d(e * 2.9, 8) * 0.9 * i),
+      (this.acc.z += noise1d(e * 2.1, 9) * 1.2 * i),
       l.addScaledVector(this.acc, t * o),
       h.addScaledVector(l, t * o),
       h.clampLength(0, f * 3),
@@ -6616,13 +6592,13 @@ var as = class {
         : this.face
           ? Math.atan2(this.face.x - this.group.position.x, this.face.z - this.group.position.z)
           : Math.atan2(this.home.x - this.group.position.x, this.home.z - this.group.position.z),
-      T = Rt(0.3 * i, 1.8 * i, S),
+      T = smoothstep(0.3 * i, 1.8 * i, S),
       R = g + Math.atan2(Math.sin(M - g), Math.cos(M - g)) * T - this.yaw;
     (R = Math.atan2(Math.sin(R), Math.cos(R))), (this.yaw += R * (1 - Math.exp(-2.5 * t)));
     let v = this.acc.x * Math.sin(this.yaw) + this.acc.z * Math.cos(this.yaw),
       E = this.acc.x * Math.cos(this.yaw) - this.acc.z * Math.sin(this.yaw);
-    (this.pitch = Te(this.pitch, ze((v * 0.08) / i, -0.5, 0.5) + 0.12, 4, t)),
-      (this.roll = Te(this.roll, ze((-E * 0.1) / i, -0.6, 0.6), 4, t)),
+    (this.pitch = dampTo(this.pitch, clamp((v * 0.08) / i, -0.5, 0.5) + 0.12, 4, t)),
+      (this.roll = dampTo(this.roll, clamp((-E * 0.1) / i, -0.6, 0.6), 4, t)),
       this.group.rotation.set(0, 0, 0),
       this.group.rotateY(this.yaw),
       this.group.rotateX(this.pitch),
@@ -6630,12 +6606,12 @@ var as = class {
     let w = this.blend;
     w > 0 && (this.group.position.lerp(r.pos, w), this.group.quaternion.slerp(r.quat, w), w > 0.98 && (h.set(0, 0, 0), l.set(0, 0, 0)));
     let k = w * (r && r.pause ? 1 : 0);
-    (this.gaster.rotation.x = 0.16 * (1 - w) + 0.05 * w + Math.sin(e * 3.1) * 0.05 + Ht(e * 0.8, 4) * 0.06),
-      (this.head.rotation.y = Ht(e * 0.6, 5) * 0.25),
+    (this.gaster.rotation.x = 0.16 * (1 - w) + 0.05 * w + Math.sin(e * 3.1) * 0.05 + noise1d(e * 0.8, 4) * 0.06),
+      (this.head.rotation.y = noise1d(e * 0.6, 5) * 0.25),
       (this.head.rotation.x = 0.35 + k * (0.35 + 0.2 * Math.max(0, Math.sin(e * 2.3)))),
       this.antennae.forEach((z, G) => {
-        (z.rotation.x = Ht(e * 1.7, 10 + G) * 0.25 * (1 - w) + w * (0.45 + 0.25 * Math.max(0, Math.sin(e * 7 + G * 1.7)))),
-          (z.rotation.y = Ht(e * 1.3, 20 + G) * 0.2);
+        (z.rotation.x = noise1d(e * 1.7, 10 + G) * 0.25 * (1 - w) + w * (0.45 + 0.25 * Math.max(0, Math.sin(e * 7 + G * 1.7)))),
+          (z.rotation.y = noise1d(e * 1.3, 20 + G) * 0.2);
       });
     let A = 26 * o + 0.4;
     for (let z of this.wings)
@@ -6649,13 +6625,13 @@ var as = class {
           G.scale.set(1, 1, 1 - 0.45 * w),
           (G.visible = O === 0 || w < 0.5);
       });
-    let _ = this._kv || (this._kv = [new $.Vector3(), new $.Vector3(), new $.Vector3(), new $.Vector3(), new $.Vector3(), new $.Vector3()]),
+    let _ = this._kv || (this._kv = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]),
       L = (r && r.speed) || 0;
     (this._gait = (this._gait || 0) + t * (L > 0 ? 9 : 0)), this.legTubes.begin();
     for (let z of this.legs) {
       let G = z.d,
         O = z.sx,
-        U = Ht(e * 1.1 + G.z * 3, 30 + G.z * 10) * 0.12,
+        U = noise1d(e * 1.1 + G.z * 3, 30 + G.z * 10) * 0.12,
         N = _[0].set(O * (0.18 + G.out * 0.55), -0.18 - G.down * 0.25, G.z + G.back * 0.1 + 0.15),
         j = _[1].set(O * (0.2 + G.out * 0.75), -0.25 - G.down * 0.65 + U, G.z - G.back * 0.45),
         P = _[2].set(O * (0.2 + G.out * 0.7), -0.35 - G.down * 0.95 + U, G.z - G.back * 0.95 - 0.1);
@@ -6687,22 +6663,22 @@ var as = class {
     this.legTubes.end();
   }
   _tmp() {
-    return this.__t || (this.__t = new $.Vector3());
+    return this.__t || (this.__t = new THREE.Vector3());
   }
   get position() {
     return this.group.position;
   }
 };
-function Ta(s) {
+function keepBasicAttributes(s) {
   for (let t of Object.keys(s.attributes)) ["position", "normal", "uv"].includes(t) || s.deleteAttribute(t);
-  return s.attributes.uv || s.setAttribute("uv", new $.Float32BufferAttribute(new Float32Array(s.attributes.position.count * 2), 2)), s;
+  return s.attributes.uv || s.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(s.attributes.position.count * 2), 2)), s;
 }
-var ba = 5.3,
-  Xi = (s, t) => -(1.1 + Math.max(0, 1 - Math.hypot(s * 0.9, t * 1.1) / ba) * 1 + 0.08),
-  Ms = class {
+var NEST_R = 5.3,
+  nestUnderside = (s, t) => -(1.1 + Math.max(0, 1 - Math.hypot(s * 0.9, t * 1.1) / NEST_R) * 1 + 0.08),
+  NestWalker = class {
     constructor(t, e, n) {
       (this.seed = t),
-        (this.r = xt(t)),
+        (this.r = seededRandom(t)),
         (this.x = e),
         (this.z = n),
         (this.h = this.r() * 6.28),
@@ -6733,8 +6709,8 @@ var ba = 5.3,
       let r = this.walking ? 0.9 : 0;
       if (
         ((this.speed += (r - this.speed) * Math.min(1, t * 6)),
-        (this.h += Ht(e * 0.7, n) * t * 1.5),
-        Math.hypot(this.x, this.z) > ba * 0.72)
+        (this.h += noise1d(e * 0.7, n) * t * 1.5),
+        Math.hypot(this.x, this.z) > NEST_R * 0.72)
       ) {
         let h = Math.atan2(-this.x, -this.z) - this.h;
         (h = Math.atan2(Math.sin(h), Math.cos(h))), (this.h += h * Math.min(1, t * 3));
@@ -6742,28 +6718,28 @@ var ba = 5.3,
       (this.x += Math.sin(this.h) * this.speed * t), (this.z += Math.cos(this.h) * this.speed * t);
     }
   },
-  tn = class {
+  WaspColony = class {
     constructor(t, e, { mobile: n = !1, scale: o = 0.72 } = {}) {
-      (this.nest = e), e.updateMatrixWorld(!0), (this.nq = new Ae.Quaternion()), e.getWorldQuaternion(this.nq);
+      (this.nest = e), e.updateMatrixWorld(!0), (this.nq = new THREE.Quaternion()), e.getWorldQuaternion(this.nq);
       let r = (a) => {
-        let i = new as({ scale: o, shadows: !1 });
+        let i = new Wasp({ scale: o, shadows: !1 });
         return i.addTo(t), (i.wander = a.wander ?? 0.5), (i.face = e.position.clone()), { w: i, ...a };
       };
       (this.members = [
-        r({ kind: "walk", walker: new Ms(11, -2.6, 1.4) }),
-        r({ kind: "land", walker: new Ms(23, 3, 0.8), period: 13, off: 2.5, R: 9, dir: -1, y: -6 }),
+        r({ kind: "walk", walker: new NestWalker(11, -2.6, 1.4) }),
+        r({ kind: "land", walker: new NestWalker(23, 3, 0.8), period: 13, off: 2.5, R: 9, dir: -1, y: -6 }),
       ]),
-        n || this.members.push(r({ kind: "walk", walker: new Ms(37, 1.2, -2.8) }), r({ kind: "orbit", R: 12, dir: 1, y: -10, off: 0 })),
+        n || this.members.push(r({ kind: "walk", walker: new NestWalker(37, 1.2, -2.8) }), r({ kind: "orbit", R: 12, dir: 1, y: -10, off: 0 })),
         (this.walkers = this.members.filter((a) => a.walker).map((a) => a.walker)),
-        (this.center = e.position.clone().add(new Ae.Vector3(0, -8, -5))),
-        (this._p = new Ae.Vector3()),
-        (this._q = new Ae.Quaternion()),
-        (this._m = new Ae.Matrix4()),
-        (this._X = new Ae.Vector3()),
-        (this._Y = new Ae.Vector3(0, -1, 0)),
-        (this._Z = new Ae.Vector3()),
-        (this._home = new Ae.Vector3()),
-        (this._land = new Ae.Vector3());
+        (this.center = e.position.clone().add(new THREE.Vector3(0, -8, -5))),
+        (this._p = new THREE.Vector3()),
+        (this._q = new THREE.Quaternion()),
+        (this._m = new THREE.Matrix4()),
+        (this._X = new THREE.Vector3()),
+        (this._Y = new THREE.Vector3(0, -1, 0)),
+        (this._Z = new THREE.Vector3()),
+        (this._home = new THREE.Vector3()),
+        (this._land = new THREE.Vector3());
       for (let a of this.members)
         if (a.kind === "orbit" || a.kind === "land") this.orbitPoint(a, 0, this._home), a.w.setHome(this._home);
         else {
@@ -6782,7 +6758,7 @@ var ba = 5.3,
       return n.set(this.center.x + Math.cos(r) * a, this.center.y + i, this.center.z + Math.sin(r) * a * 0.75);
     }
     walkPose(t) {
-      let e = this._p.set(t.x, Xi(t.x, t.z) - 0.42, t.z);
+      let e = this._p.set(t.x, nestUnderside(t.x, t.z) - 0.42, t.z);
       return (
         this.nest.localToWorld(e),
         this._Z.set(Math.sin(t.h), 0, Math.cos(t.h)),
@@ -6801,21 +6777,19 @@ var ba = 5.3,
         } else if (o.kind === "orbit") this.orbitPoint(o, e, o.w.home), o.w.update(t, e + o.R, null, n);
         else {
           let r = (e + o.off) % o.period,
-            a = Rt(6, 6.9, r) * (1 - Rt(11, 11.7, r));
+            a = smoothstep(6, 6.9, r) * (1 - smoothstep(11, 11.7, r));
           (r < 6 || r > 11.7) && o.walker.place(3 + Math.sin(o.off) * 0.6, 0.8),
             a > 0.99 && o.walker.update(t * n, e, o.walker.seed, this.walkers);
           let i = this.walkPose(o.walker);
           this.orbitPoint(o, e, this._home),
-            o.w.home.copy(this._home).lerp(i.pos, Rt(5, 6.6, r) * (1 - Rt(11, 12.4, r))),
+            o.w.home.copy(this._home).lerp(i.pos, smoothstep(5, 6.6, r) * (1 - smoothstep(11, 12.4, r))),
             o.w.update(t, e + 7, null, n, a > 0 ? i : null, a);
         }
     }
   };
-import * as Do from "three";
-import { mergeGeometries as Qi } from "three/addons/utils/BufferGeometryUtils.js";
-function en(s, { keep: t = new Set() } = {}) {
+function mergeStatic(s, { keep: t = new Set() } = {}) {
   s.updateMatrixWorld(!0);
-  let e = new Do.Matrix4().copy(s.matrixWorld).invert(),
+  let e = new THREE.Matrix4().copy(s.matrixWorld).invert(),
     n = new Map(),
     o = [];
   s.traverse((h) => {
@@ -6836,7 +6810,7 @@ function en(s, { keep: t = new Set() } = {}) {
   });
   let r = 0,
     a = 0,
-    i = new Do.Matrix4();
+    i = new THREE.Matrix4();
   for (let h of n.values()) {
     if (((r += h.items.length), h.items.length < 2)) {
       a += h.items.length;
@@ -6848,20 +6822,20 @@ function en(s, { keep: t = new Set() } = {}) {
       p = p.index ? p.toNonIndexed() : p;
       for (let f of Object.keys(p.attributes)) ["position", "normal", "uv"].includes(f) || p.deleteAttribute(f);
       p.attributes.normal || p.computeVertexNormals(),
-        p.attributes.uv || p.setAttribute("uv", new Do.Float32BufferAttribute(new Float32Array(p.attributes.position.count * 2), 2)),
+        p.attributes.uv || p.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(p.attributes.position.count * 2), 2)),
         (p.morphAttributes = {}),
         i.multiplyMatrices(e, d.matrixWorld),
         p.applyMatrix4(i),
         l.push(p),
         o.push(d);
     }
-    let c = Qi(l, !1);
+    let c = mergeGeometries(l, !1);
     if (!c) {
       a += h.items.length;
       continue;
     }
     c.computeBoundingSphere();
-    let u = new Do.Mesh(c, h.material);
+    let u = new THREE.Mesh(c, h.material);
     (u.castShadow = h.cast),
       (u.receiveShadow = h.receive),
       (u.renderOrder = h.order),
@@ -6872,20 +6846,19 @@ function en(s, { keep: t = new Set() } = {}) {
   for (let h of o) h.parent?.remove(h);
   return { before: r, after: a };
 }
-import * as K from "three";
-var Ma = [1, -1],
-  Zi = [
+var SIDES = [1, -1],
+  RECLUSE_LEGS = [
     [36, 2.75, 1],
     [74, 2.95, 1.1],
     [112, 2.45, 0.86],
     [150, 2.85, 1.05],
   ],
-  Ro = { femur: 1.02, tibia: 1.1, meta: 0.92, tarsus: 0.36 },
-  sn = class {
+  LEG_SEGMENTS = { femur: 1.02, tibia: 1.1, meta: 0.92, tarsus: 0.36 },
+  Recluse = class {
     constructor({ scale: t = 1, shadows: e = !0, seed: n = 4 } = {}) {
-      (this.rnd = xt(n)),
-        (this.group = new K.Group()),
-        (this.body = new K.Group()),
+      (this.rnd = seededRandom(n)),
+        (this.group = new THREE.Group()),
+        (this.body = new THREE.Group()),
         this.group.add(this.body),
         this.group.scale.setScalar(t),
         (this.scale = t),
@@ -6894,15 +6867,15 @@ var Ma = [1, -1],
         (this.speed = 0),
         (this.state = "pause"),
         (this.stateT = 1.2),
-        (this.target = new K.Vector2(0, 0)),
+        (this.target = new THREE.Vector2(0, 0)),
         (this.alert = 0),
         (this.bounds = 2.4),
-        (this.center = new K.Vector2(0, 0)),
+        (this.center = new THREE.Vector2(0, 0)),
         (this.legsWorld = []),
         this._build(e);
     }
     _build(t) {
-      let o = Jt({
+      let o = blob({
           rx: 0.5,
           ry: 0.17,
           rz: 0.62,
@@ -6911,9 +6884,9 @@ var Ma = [1, -1],
           noiseAmp: 0.015,
           seed: 2,
           deform: (z) => {
-            (z.x *= 1 - 0.24 * Rt(0.05, 0.62, z.z)),
+            (z.x *= 1 - 0.24 * smoothstep(0.05, 0.62, z.z)),
               z.y > 0
-                ? ((z.y *= 1 - 0.35 * Rt(0.25, 0.62, z.z) + 0.12 * Rt(0.1, 0.4, z.z) * (1 - Rt(0.4, 0.6, z.z))),
+                ? ((z.y *= 1 - 0.35 * smoothstep(0.25, 0.62, z.z) + 0.12 * smoothstep(0.1, 0.4, z.z) * (1 - smoothstep(0.4, 0.6, z.z))),
                   (z.y -= 0.022 * Math.exp(-((z.x / 0.045) ** 2) - ((z.z + 0.12) / 0.11) ** 2)))
                 : (z.y *= 0.5);
           },
@@ -6923,15 +6896,15 @@ var Ma = [1, -1],
           G = o.attributes.uv;
         for (let O = 0; O < z.count; O++) G.setXY(O, z.getX(O) / 1 + 0.5, z.getZ(O) / 1.24 + 0.5);
       }
-      let r = Ki(),
-        a = ee({ color: 16777215, roughness: 0.58, clearcoat: 0.12, clearcoatRoughness: 0.5, hair: 0.25, sheenColor: 11569760 });
+      let r = recluseTexture(),
+        a = insectMaterial({ color: 16777215, roughness: 0.58, clearcoat: 0.12, clearcoatRoughness: 0.5, hair: 0.25, sheenColor: 11569760 });
       (a.map = r.map), (a.bumpMap = r.bump), (a.bumpScale = 0.9);
-      let i = new K.Mesh(o, a);
+      let i = new THREE.Mesh(o, a);
       i.position.set(0, 0, 0.32), this.body.add(i), (this.carapace = i);
-      let h = Jt({ rx: 0.3, ry: 0.06, rz: 0.4, w: 24, h: 12, noiseAmp: 0 }),
-        l = new K.Mesh(h, ee({ color: 6965806, roughness: 0.55, clearcoat: 0.15, relief: { mode: "grain", scale: 60, strength: 0.3 } }));
+      let h = blob({ rx: 0.3, ry: 0.06, rz: 0.4, w: 24, h: 12, noiseAmp: 0 }),
+        l = new THREE.Mesh(h, insectMaterial({ color: 6965806, roughness: 0.55, clearcoat: 0.15, relief: { mode: "grain", scale: 60, strength: 0.3 } }));
       l.position.set(0, -0.11, 0.3), this.body.add(l);
-      let c = Jt({
+      let c = blob({
         rx: 0.43,
         ry: 0.37,
         rz: 0.78,
@@ -6941,12 +6914,12 @@ var Ma = [1, -1],
           z.z > 0.35 && ((z.x *= 0.9), (z.y *= 0.95)), z.y < 0 && (z.y *= 0.85);
         },
       });
-      he(c, (z, G) => {
-        let O = 0.6 + 0.4 * Rt(-0.4, 0.35, z.y),
-          U = 0.92 + 0.16 * Ht(z.x * 9 + z.z * 5, 3) * Ht(z.z * 8 - z.y * 6, 7);
+      paintVertices2(c, (z, G) => {
+        let O = 0.6 + 0.4 * smoothstep(-0.4, 0.35, z.y),
+          U = 0.92 + 0.16 * noise1d(z.x * 9 + z.z * 5, 3) * noise1d(z.z * 8 - z.y * 6, 7);
         G.setRGB(0.33 * O * U, 0.265 * O * U, 0.2 * O * U);
       });
-      let u = ee({
+      let u = insectMaterial({
           color: 16777215,
           vertexColors: !0,
           roughness: 0.88,
@@ -6955,33 +6928,33 @@ var Ma = [1, -1],
           sheenColor: 9074532,
           relief: { mode: "fur", scale: 70, strength: 1, dir: [0, -0.15, -1] },
         }),
-        d = new K.Mesh(c, u);
+        d = new THREE.Mesh(c, u);
       d.position.set(0, 0.1, -0.76),
         (d.rotation.x = -0.12),
         this.body.add(d),
         (this.abdomen = d),
         d.add(
-          xa(c, 6500, { length: 0.02, thickness: 0.0013, color: 5653556, comb: 0.88, combDir: new K.Vector3(0, -0.2, -1).normalize() }),
+          furOver(c, 6500, { length: 0.02, thickness: 0.0013, color: 5653556, comb: 0.88, combDir: new THREE.Vector3(0, -0.2, -1).normalize() }),
         );
-      let p = new K.Mesh(new K.CylinderGeometry(0.08, 0.1, 0.3, 10), a);
+      let p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.3, 10), a);
       (p.rotation.x = Math.PI / 2), p.position.set(0, 0.03, -0.28), this.body.add(p);
-      let f = ee({ color: 3877407, roughness: 0.5 });
+      let f = insectMaterial({ color: 3877407, roughness: 0.5 });
       for (let z of [-0.05, 0.05]) {
-        let G = new K.Mesh(new K.SphereGeometry(0.045, 10, 8), f);
+        let G = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), f);
         G.position.set(z, 0.05, -1.46), this.body.add(G);
       }
-      let m = Js(854022),
-        b = ee({ color: 2759184, roughness: 0.45, clearcoat: 0.3 });
+      let m = eyeMaterial(854022),
+        b = insectMaterial({ color: 2759184, roughness: 0.45, clearcoat: 0.3 });
       i.updateMatrixWorld(!0);
-      let S = new K.Raycaster(),
+      let S = new THREE.Raycaster(),
         M = (z, G) => {
-          S.set(new K.Vector3(z, 2, G), new K.Vector3(0, -1, 0));
+          S.set(new THREE.Vector3(z, 2, G), new THREE.Vector3(0, -1, 0));
           let O = S.intersectObject(i, !1)[0];
           return O ? { p: O.point, n: O.face.normal.clone().transformDirection(i.matrixWorld) } : null;
         },
         g = 0.028,
-        T = new K.SphereGeometry(g, 14, 10),
-        R = new K.SphereGeometry(g * 1.7, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+        T = new THREE.SphereGeometry(g, 14, 10),
+        R = new THREE.SphereGeometry(g * 1.7, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2),
         v = [
           [0.032, 0.87],
           [-0.032, 0.87],
@@ -6994,23 +6967,23 @@ var Ma = [1, -1],
         let O = M(z, G);
         if (!O) continue;
         let U = Math.sign(z),
-          N = new K.Mesh(R, b);
+          N = new THREE.Mesh(R, b);
         N.position.copy(O.p).addScaledVector(O.n, -g * 0.75),
-          N.quaternion.setFromUnitVectors(new K.Vector3(0, 1, 0), O.n),
+          N.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), O.n),
           this.body.add(N);
-        let j = new K.Mesh(T, m);
+        let j = new THREE.Mesh(T, m);
         j.position
           .copy(O.p)
           .addScaledVector(O.n, g * 0.05)
-          .add(new K.Vector3(U * 0.005, 0, 0.006)),
+          .add(new THREE.Vector3(U * 0.005, 0, 0.006)),
           this.body.add(j);
       }
-      let E = ee({ color: 7227948, roughness: 0.5, clearcoat: 0.25 });
+      let E = insectMaterial({ color: 7227948, roughness: 0.5, clearcoat: 0.25 });
       for (let z of [-0.06, 0.06]) {
-        let G = new K.Mesh(Jt({ rx: 0.055, ry: 0.12, rz: 0.055, w: 16, h: 12, noiseAmp: 0 }), E);
+        let G = new THREE.Mesh(blob({ rx: 0.055, ry: 0.12, rz: 0.055, w: 16, h: 12, noiseAmp: 0 }), E);
         G.position.set(z, -0.09, 0.93), (G.rotation.x = 0.35), this.body.add(G);
       }
-      let w = ee({
+      let w = insectMaterial({
           color: 16777215,
           vertexColors: !0,
           roughness: 0.62,
@@ -7022,17 +6995,17 @@ var Ma = [1, -1],
         }),
         k = { spans: [2, 7, 6, 6, 5] },
         A = { spans: [4, 4, 4] };
-      (this.limbs = new Mo([...Array(8).fill(k), A, A], w, { radial: 12 })), (this.limbs.mesh.castShadow = t);
-      let _ = new K.Color(9333318),
-        q = new K.Color(10254418),
-        L = new K.Color(4862496);
+      (this.limbs = new LimbTubes([...Array(8).fill(k), A, A], w, { radial: 12 })), (this.limbs.mesh.castShadow = t);
+      let _ = new THREE.Color(9333318),
+        q = new THREE.Color(10254418),
+        L = new THREE.Color(4862496);
       (this.legColors = [q, q, _, _, _.clone().lerp(L, 0.25), L]), (this.palpColors = [q, _, _, _.clone().lerp(L, 0.35)]), (this.legs = []);
-      for (let z of Ma)
+      for (let z of SIDES)
         for (let G = 0; G < 4; G++) {
-          let [O, U, N] = Zi[G],
-            j = K.MathUtils.degToRad(O),
-            P = new K.Vector3(Math.sin(j) * 0.42 * z, -0.02, 0.32 + Math.cos(j) * 0.5),
-            V = new K.Vector3(Math.sin(j) * U * N * z, 0, 0.32 + Math.cos(j) * U * N);
+          let [O, U, N] = RECLUSE_LEGS[G],
+            j = THREE.MathUtils.degToRad(O),
+            P = new THREE.Vector3(Math.sin(j) * 0.42 * z, -0.02, 0.32 + Math.cos(j) * 0.5),
+            V = new THREE.Vector3(Math.sin(j) * U * N * z, 0, 0.32 + Math.cos(j) * U * N);
           this.legs.push({
             side: z,
             index: G,
@@ -7040,34 +7013,34 @@ var Ma = [1, -1],
             hipLocal: P,
             restLocal: V,
             group: (G % 2 === 0) == (z === 1) ? 0 : 1,
-            foot: new K.Vector3(),
-            from: new K.Vector3(),
-            to: new K.Vector3(),
+            foot: new THREE.Vector3(),
+            from: new THREE.Vector3(),
+            to: new THREE.Vector3(),
             stepping: !1,
             t: 0,
             dur: 0.16 + this.rnd() * 0.05,
-            hipW: new K.Vector3(),
-            coxa: new K.Vector3(),
-            knee: new K.Vector3(),
-            heel: new K.Vector3(),
-            mid: new K.Vector3(),
-            tip: new K.Vector3(),
+            hipW: new THREE.Vector3(),
+            coxa: new THREE.Vector3(),
+            knee: new THREE.Vector3(),
+            heel: new THREE.Vector3(),
+            mid: new THREE.Vector3(),
+            tip: new THREE.Vector3(),
             pts: null,
             phaseOff: this.rnd() * 10,
           });
         }
       for (let z of this.legs) z.pts = [z.hipW, z.coxa, z.knee, z.mid, z.heel, z.tip];
-      (this.palps = Ma.map((z) => ({
+      (this.palps = SIDES.map((z) => ({
         side: z,
-        base: new K.Vector3(0.12 * z, -0.05, 0.9),
-        b: new K.Vector3(),
-        k: new K.Vector3(),
-        m: new K.Vector3(),
-        t: new K.Vector3(),
+        base: new THREE.Vector3(0.12 * z, -0.05, 0.9),
+        b: new THREE.Vector3(),
+        k: new THREE.Vector3(),
+        m: new THREE.Vector3(),
+        t: new THREE.Vector3(),
       }))),
-        (this.setae = new Ks(38, 34, { length: 0.075, thickness: 0.0042, color: 9071178, seed: 11, tilt: [0.18, 0.45] })),
+        (this.setae = new Setae(38, 34, { length: 0.075, thickness: 0.0042, color: 9071178, seed: 11, tilt: [0.18, 0.45] })),
         (this.setae.mesh.castShadow = !1),
-        (this.limbRoot = new K.Group()),
+        (this.limbRoot = new THREE.Group()),
         this.limbRoot.add(this.setae.mesh),
         this.limbRoot.add(this.limbs.mesh),
         this.body.traverse((z) => {
@@ -7083,7 +7056,7 @@ var Ma = [1, -1],
     _parentInv() {
       return (
         this._pinv ||
-          ((this._pinv = new K.Matrix4()), this.parent.updateWorldMatrix(!0, !1), this._pinv.copy(this.parent.matrixWorld).invert()),
+          ((this._pinv = new THREE.Matrix4()), this.parent.updateWorldMatrix(!0, !1), this._pinv.copy(this.parent.matrixWorld).invert()),
         this._pinv
       );
     }
@@ -7100,14 +7073,14 @@ var Ma = [1, -1],
     update(t, e, n = null, o = 1) {
       t = Math.min(t, 1 / 20);
       let r = this.group,
-        a = (this._pos2 || (this._pos2 = new K.Vector2())).set(r.position.x, r.position.z);
+        a = (this._pos2 || (this._pos2 = new THREE.Vector2())).set(r.position.x, r.position.z);
       this.stateT -= t;
       let i = this.heading,
         h = 0,
         l = n && Math.hypot(n.x - a.x, n.z - a.y) < 3.2 * this.scale;
-      if (l) (i = Math.atan2(n.x - a.x, n.z - a.y)), (this.alert = Te(this.alert, 1, 4, t)), (h = 0);
+      if (l) (i = Math.atan2(n.x - a.x, n.z - a.y)), (this.alert = dampTo(this.alert, 1, 4, t)), (h = 0);
       else {
-        if (((this.alert = Te(this.alert, 0, 2.5, t)), this.stateT <= 0))
+        if (((this.alert = dampTo(this.alert, 0, 2.5, t)), this.stateT <= 0))
           if (this.state === "pause") {
             (this.state = "walk"), (this.stateT = 1.6 + this.rnd() * 2.4);
             let E = this.rnd() * Math.PI * 2,
@@ -7119,29 +7092,29 @@ var Ma = [1, -1],
             w = this.target.y - a.y;
           Math.hypot(E, w) < 0.3 * this.scale && ((this.state = "pause"), (this.stateT = 0.8 + this.rnd() * 1.5)),
             (i = Math.atan2(E, w)),
-            (h = 0.75 * this.scale * (0.8 + 0.4 * Ht(e * 0.7, 2)));
+            (h = 0.75 * this.scale * (0.8 + 0.4 * noise1d(e * 0.7, 2)));
         }
       }
       h *= o;
       let c = i - this.heading;
       c = Math.atan2(Math.sin(c), Math.cos(c));
       let u = 2.2 * o;
-      (this.heading += ze(c, -u * t, u * t)),
-        (this.speed = Te(this.speed, Math.abs(c) > 0.9 ? h * 0.3 : h, 6, t)),
+      (this.heading += clamp(c, -u * t, u * t)),
+        (this.speed = dampTo(this.speed, Math.abs(c) > 0.9 ? h * 0.3 : h, 6, t)),
         (r.position.x += Math.sin(this.heading) * this.speed * t),
         (r.position.z += Math.cos(this.heading) * this.speed * t),
         (r.rotation.y = this.heading);
       let d = Math.sin(e * 1.3) * 0.012;
       (this.body.position.y = this.bodyH + d + this.alert * 0.12),
-        (this.body.rotation.x = -this.alert * 0.22 + Ht(e * 0.5, 9) * 0.02),
-        (this.body.rotation.z = Ht(e * 0.8, 5) * 0.02),
+        (this.body.rotation.x = -this.alert * 0.22 + noise1d(e * 0.5, 9) * 0.02),
+        (this.body.rotation.z = noise1d(e * 0.8, 5) * 0.02),
         (this.abdomen.rotation.x = -0.12 + Math.sin(e * 1.3) * 0.015),
         r.updateMatrixWorld(!0);
       let p = this._parentInv(),
         f = (this.speed * 0.42) / this.scale,
         m = [0, 0];
       for (let E of this.legs) E.stepping && m[E.group]++;
-      let b = this._tmp || (this._tmp = new K.Vector3());
+      let b = this._tmp || (this._tmp = new THREE.Vector3());
       for (let E of this.legs) {
         this._restWorld(E, b, f), (b.y = 0);
         let w = b.distanceTo(E.foot),
@@ -7166,14 +7139,14 @@ var Ma = [1, -1],
       let S =
           this._sc ||
           (this._sc = {
-            up: new K.Vector3(0, 1, 0),
-            out: new K.Vector3(),
-            pole: new K.Vector3(),
-            foot: new K.Vector3(),
-            base: new K.Vector3(),
-            tip: new K.Vector3(),
-            knee: new K.Vector3(),
-            mid: new K.Vector3(),
+            up: new THREE.Vector3(0, 1, 0),
+            out: new THREE.Vector3(),
+            pole: new THREE.Vector3(),
+            foot: new THREE.Vector3(),
+            base: new THREE.Vector3(),
+            tip: new THREE.Vector3(),
+            knee: new THREE.Vector3(),
+            mid: new THREE.Vector3(),
           }),
         M = S.up,
         g = S.out,
@@ -7194,13 +7167,13 @@ var Ma = [1, -1],
         g.copy(R).sub(E.hipW).setY(0).normalize(),
           E.heel
             .copy(R)
-            .addScaledVector(M, Ro.tarsus * 0.55 * v * E.ls)
-            .addScaledVector(g, Ro.tarsus * 0.8 * v * E.ls),
+            .addScaledVector(M, LEG_SEGMENTS.tarsus * 0.55 * v * E.ls)
+            .addScaledVector(g, LEG_SEGMENTS.tarsus * 0.8 * v * E.ls),
           T.copy(M).multiplyScalar(1).addScaledVector(g, 0.55);
-        let w = Ro.femur * v * E.ls,
-          k = (Ro.tibia + Ro.meta) * v * E.ls * 0.97;
-        Yn(E.knee, E.hipW, E.heel, w, k, T);
-        let A = Ro.tibia / (Ro.tibia + Ro.meta);
+        let w = LEG_SEGMENTS.femur * v * E.ls,
+          k = (LEG_SEGMENTS.tibia + LEG_SEGMENTS.meta) * v * E.ls * 0.97;
+        solveKnee(E.knee, E.hipW, E.heel, w, k, T);
+        let A = LEG_SEGMENTS.tibia / (LEG_SEGMENTS.tibia + LEG_SEGMENTS.meta);
         E.mid
           .lerpVectors(E.knee, E.heel, A)
           .addScaledVector(M, 0.16 * v * E.ls)
@@ -7228,7 +7201,7 @@ var Ma = [1, -1],
           A = S.tip.set(0.22 * E.side, 0.03 + k * 0.12, 1.45);
         this.group.localToWorld(A).applyMatrix4(p);
         let _ = S.knee;
-        Yn(_, w, A, 0.42 * v, 0.4 * v, M);
+        solveKnee(_, w, A, 0.42 * v, 0.4 * v, M);
         let q = S.mid.copy(_).lerp(A, 0.55);
         (q.y += 0.04 * v),
           E.b.copy(w),
@@ -7251,14 +7224,14 @@ var Ma = [1, -1],
       return this.group.position;
     }
   },
-  on = null;
-function Ki() {
-  if (on) return on;
+  recluseTextureCache = null;
+function recluseTexture() {
+  if (recluseTextureCache) return recluseTextureCache;
   let s = 512,
     t = document.createElement("canvas");
   t.width = t.height = s;
   let e = t.getContext("2d"),
-    n = xt(77),
+    n = seededRandom(77),
     o = (u) => (u * 0.5 + 0.5) * s,
     r = (u) => (1 - (u * 0.5 + 0.5)) * s,
     a = e.createRadialGradient(s / 2, s / 2, s * 0.05, s / 2, s / 2, s * 0.5);
@@ -7323,39 +7296,37 @@ function Ki() {
       e.lineTo(d + (n() - 0.5) * 2, p - f),
       e.stroke();
   }
-  let i = new K.CanvasTexture(t);
-  (i.colorSpace = K.SRGBColorSpace), (i.anisotropy = 8);
+  let i = new THREE.CanvasTexture(t);
+  (i.colorSpace = THREE.SRGBColorSpace), (i.anisotropy = 8);
   let h = document.createElement("canvas");
   h.width = h.height = s;
   let l = h.getContext("2d");
   l.drawImage(t, 0, 0), (l.globalCompositeOperation = "saturation"), (l.fillStyle = "#808080"), l.fillRect(0, 0, s, s);
-  let c = new K.CanvasTexture(h);
-  return (c.colorSpace = K.NoColorSpace), (on = { map: i, bump: c }), on;
+  let c = new THREE.CanvasTexture(h);
+  return (c.colorSpace = THREE.NoColorSpace), (recluseTextureCache = { map: i, bump: c }), recluseTextureCache;
 }
-import * as it from "three";
-import { mergeGeometries as Xn } from "three/addons/utils/BufferGeometryUtils.js";
-var cs = new it.Color(0.035, 0.035, 0.04),
-  Fo = new it.Color(0.86, 0.86, 0.84),
-  is = (s) => {
+var DARK = new THREE.Color(0.035, 0.035, 0.04),
+  PALE = new THREE.Color(0.86, 0.86, 0.84),
+  prepGeometry = (s) => {
     s = s.index ? s.toNonIndexed() : s;
     for (let t of Object.keys(s.attributes)) ["position", "normal", "uv", "color"].includes(t) || s.deleteAttribute(t);
     if (
-      (s.attributes.uv || s.setAttribute("uv", new it.Float32BufferAttribute(new Float32Array(s.attributes.position.count * 2), 2)),
+      (s.attributes.uv || s.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(s.attributes.position.count * 2), 2)),
       !s.attributes.color)
     ) {
       let t = new Float32Array(s.attributes.position.count * 3).fill(1);
-      s.setAttribute("color", new it.BufferAttribute(t, 3));
+      s.setAttribute("color", new THREE.BufferAttribute(t, 3));
     }
     return s;
   },
-  Rs = (s, t, e = [0, 0, 0]) =>
+  transformGeometry = (s, t, e = [0, 0, 0]) =>
     s.applyMatrix4(
-      new it.Matrix4().compose(new it.Vector3(...t), new it.Quaternion().setFromEuler(new it.Euler(...e)), new it.Vector3(1, 1, 1)),
+      new THREE.Matrix4().compose(new THREE.Vector3(...t), new THREE.Quaternion().setFromEuler(new THREE.Euler(...e)), new THREE.Vector3(1, 1, 1)),
     ),
-  nn = null;
-function Ji() {
-  if (nn) return nn;
-  let s = ee({
+  mosquitoGeometryCache = null;
+function mosquitoGeometry() {
+  if (mosquitoGeometryCache) return mosquitoGeometryCache;
+  let s = insectMaterial({
       color: 16777215,
       vertexColors: !0,
       roughness: 0.5,
@@ -7365,17 +7336,17 @@ function Ji() {
       sheenColor: 10132128,
       relief: { mode: "grain", scale: 160, strength: 0.4 },
     }),
-    t = Jt({ rx: 0.11, ry: 0.11, rz: 0.1, w: 24, h: 16, noiseAmp: 0 });
-  he(t, (g, T) => T.copy(cs).lerp(Fo, Rt(0.06, 0.1, g.y) * 0.8));
-  let e = Jt({ rx: 0.11, ry: 0.14, rz: 0.19, w: 44, h: 30, noiseAmp: 0.015, seed: 4 });
-  he(e, (g, T) =>
-    T.copy(cs).lerp(
-      Fo,
-      (g.y > 0.05 ? 1 - Rt(0.016, 0.026, Math.abs(g.x)) : 0) * Rt(-0.2, 0, g.z) + (g.y < -0.04 && Math.abs(g.z) < 0.07 ? 0.6 : 0),
+    t = blob({ rx: 0.11, ry: 0.11, rz: 0.1, w: 24, h: 16, noiseAmp: 0 });
+  paintVertices2(t, (g, T) => T.copy(DARK).lerp(PALE, smoothstep(0.06, 0.1, g.y) * 0.8));
+  let e = blob({ rx: 0.11, ry: 0.14, rz: 0.19, w: 44, h: 30, noiseAmp: 0.015, seed: 4 });
+  paintVertices2(e, (g, T) =>
+    T.copy(DARK).lerp(
+      PALE,
+      (g.y > 0.05 ? 1 - smoothstep(0.016, 0.026, Math.abs(g.x)) : 0) * smoothstep(-0.2, 0, g.z) + (g.y < -0.04 && Math.abs(g.z) < 0.07 ? 0.6 : 0),
     ),
   );
-  let n = Xn([is(e), is(Rs(t, [0, -0.06, 0.23]))]),
-    o = Jt({
+  let n = mergeGeometries([prepGeometry(e), prepGeometry(transformGeometry(t, [0, -0.06, 0.23]))]),
+    o = blob({
       rx: 0.062,
       ry: 0.07,
       rz: 0.5,
@@ -7390,37 +7361,37 @@ function Ji() {
         }
       },
     });
-  he(o, (g, T) => {
+  paintVertices2(o, (g, T) => {
     let R = ((0.48 - g.z) / 0.12) % 1;
-    T.copy(cs), R < 0.22 && g.y < 0.02 && T.copy(Fo), R < 0.12 && Math.abs(g.x) > 0.05 && T.lerp(Fo, 0.7);
+    T.copy(DARK), R < 0.22 && g.y < 0.02 && T.copy(PALE), R < 0.12 && Math.abs(g.x) > 0.05 && T.lerp(PALE, 0.7);
   });
-  let r = new it.MeshPhysicalMaterial({ color: 723208, roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.25 });
-  os(r, { mode: "grain", scale: 900, strength: 0.45 });
-  let a = Xn([-1, 1].map((g) => is(Rs(Jt({ rx: 0.07, ry: 0.1, rz: 0.08, w: 20, h: 14, noiseAmp: 0 }), [0.05 * g, -0.06, 0.26])))),
-    i = rs(
-      [new it.Vector3(0, 0, 0), new it.Vector3(0, -0.06, 0.18), new it.Vector3(0, -0.14, 0.42), new it.Vector3(0, -0.2, 0.56)],
+  let r = new THREE.MeshPhysicalMaterial({ color: 723208, roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.25 });
+  addRelief(r, { mode: "grain", scale: 900, strength: 0.45 });
+  let a = mergeGeometries([-1, 1].map((g) => prepGeometry(transformGeometry(blob({ rx: 0.07, ry: 0.1, rz: 0.08, w: 20, h: 14, noiseAmp: 0 }), [0.05 * g, -0.06, 0.26])))),
+    i = tubeAlong(
+      [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.06, 0.18), new THREE.Vector3(0, -0.14, 0.42), new THREE.Vector3(0, -0.2, 0.56)],
       0.012,
       0.006,
       20,
       6,
     ),
-    h = [is(Rs(i, [0, -0.12, 0.3]))];
+    h = [prepGeometry(transformGeometry(i, [0, -0.12, 0.3]))];
   for (let g of [-1, 1]) {
-    let T = rs([new it.Vector3(0, 0, 0), new it.Vector3(0, -0.02, 0.06), new it.Vector3(0, -0.05, 0.12)], 0.013, 0.009, 10, 6);
-    he(T, (v, E) => E.copy(cs).lerp(Fo, v.z > 0.09 ? 1 : 0)), h.push(is(Rs(T, [0.02 * g, -0.12, 0.3], [0, 0.15 * g, 0])));
-    let R = rs(
-      [new it.Vector3(0, 0, 0), new it.Vector3(0, 0.06, 0.12), new it.Vector3(0, 0.08, 0.26), new it.Vector3(0, 0.05, 0.38)],
+    let T = tubeAlong([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.02, 0.06), new THREE.Vector3(0, -0.05, 0.12)], 0.013, 0.009, 10, 6);
+    paintVertices2(T, (v, E) => E.copy(DARK).lerp(PALE, v.z > 0.09 ? 1 : 0)), h.push(prepGeometry(transformGeometry(T, [0.02 * g, -0.12, 0.3], [0, 0.15 * g, 0])));
+    let R = tubeAlong(
+      [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.06, 0.12), new THREE.Vector3(0, 0.08, 0.26), new THREE.Vector3(0, 0.05, 0.38)],
       0.008,
       0.003,
       18,
       5,
     );
-    h.push(is(Rs(R, [0.03 * g, -0.02, 0.31], [0, 0.35 * g, 0])));
+    h.push(prepGeometry(transformGeometry(R, [0.03 * g, -0.02, 0.31], [0, 0.35 * g, 0])));
   }
-  for (let g of h) (!g.attributes.color || g.attributes.color.array.every((T) => T === 1)) && he(g, (T, R) => R.copy(cs));
-  let l = Xn(h),
-    c = ee({ color: 16777215, vertexColors: !0, roughness: 0.45, clearcoat: 0.2, hair: 0.4, sheenColor: 7368824 }),
-    u = ee({
+  for (let g of h) (!g.attributes.color || g.attributes.color.array.every((T) => T === 1)) && paintVertices2(g, (T, R) => R.copy(DARK));
+  let l = mergeGeometries(h),
+    c = insectMaterial({ color: 16777215, vertexColors: !0, roughness: 0.45, clearcoat: 0.2, hair: 0.4, sheenColor: 7368824 }),
+    u = insectMaterial({
       color: 16777215,
       vertexColors: !0,
       roughness: 0.48,
@@ -7429,38 +7400,38 @@ function Ji() {
       sheenColor: 9079442,
       relief: { mode: "hair", scale: 90, strength: 0.3 },
     }),
-    d = new it.Shape();
+    d = new THREE.Shape();
   d.moveTo(0, 0),
     d.bezierCurveTo(0.25, 0.06, 0.6, 0.09, 0.82, 0.03),
     d.bezierCurveTo(0.86, -0.02, 0.6, -0.08, 0.3, -0.06),
     d.bezierCurveTo(0.12, -0.05, 0.03, -0.02, 0, 0);
-  let p = new it.ShapeGeometry(d, 16),
+  let p = new THREE.ShapeGeometry(d, 16),
     f = p.attributes.position,
     m = p.attributes.uv;
   for (let g = 0; g < f.count; g++) m.setXY(g, f.getX(g) / 0.85, 0.5 + f.getY(g) / 0.18);
-  p.computeVertexNormals(), Go(p);
-  let b = Ls({ tint: "rgba(225,228,240,0.42)", vein: "rgba(40,40,46,0.9)", seed: 41, cells: 3 }),
-    S = new it.MeshStandardMaterial({ map: b, transparent: !0, side: it.DoubleSide, depthWrite: !1, roughness: 0.2, opacity: 0.8 }),
+  p.computeVertexNormals(), fixNormals(p);
+  let b = wingTexture({ tint: "rgba(225,228,240,0.42)", vein: "rgba(40,40,46,0.9)", seed: 41, cells: 3 }),
+    S = new THREE.MeshStandardMaterial({ map: b, transparent: !0, side: THREE.DoubleSide, depthWrite: !1, roughness: 0.2, opacity: 0.8 }),
     M = S.clone();
   return (
     (M.opacity = 0.28),
-    Cu(s, { scale: 40, bump: 0.0014, tone: 0.24, key: "mq" }),
-    Cu(u, { scale: 70, bump: 0.0008, tone: 0.2, key: "mql" }),
-    (nn = { body: s, bodyGeo: n, abGeo: o, eyeGeo: a, eyeMat: r, mouthGeo: l, dark: c, legMat: u, wingGeo: p, wingMat: S, ghostMat: M }),
-    nn
+    addCuticle(s, { scale: 40, bump: 0.0014, tone: 0.24, key: "mq" }),
+    addCuticle(u, { scale: 70, bump: 0.0008, tone: 0.2, key: "mql" }),
+    (mosquitoGeometryCache = { body: s, bodyGeo: n, abGeo: o, eyeGeo: a, eyeMat: r, mouthGeo: l, dark: c, legMat: u, wingGeo: p, wingMat: S, ghostMat: M }),
+    mosquitoGeometryCache
   );
 }
-var Hs = class {
+var Mosquito = class {
   constructor({ scale: t = 1, shadows: e = !1, seed: n = 1 } = {}) {
-    let o = Ji();
+    let o = mosquitoGeometry();
     (this.seed = n),
-      (this.group = new it.Group()),
-      (this.body = new it.Group()),
+      (this.group = new THREE.Group()),
+      (this.body = new THREE.Group()),
       this.group.add(this.body),
       this.group.scale.setScalar(t),
       (this.scale = t);
     let r = (i, h, l, c) => {
-      let u = new it.Mesh(i, h);
+      let u = new THREE.Mesh(i, h);
       return l && u.position.set(...l), c && u.rotation.set(...c), this.body.add(u), u;
     };
     r(o.bodyGeo, o.body),
@@ -7469,17 +7440,17 @@ var Hs = class {
       (this.abdomen = r(o.abGeo, o.body, [0, -0.1, -0.6], [0.32, 0, 0])),
       (this.wings = []);
     for (let i of [-1, 1]) {
-      let h = new it.Group();
+      let h = new THREE.Group();
       h.position.set(0.1 * i, 0.12, 0.08), this.body.add(h);
       let l = [o.wingMat, o.ghostMat, o.ghostMat].map((c) => {
-        let u = new it.Group(),
-          d = new it.Mesh(o.wingGeo, c);
+        let u = new THREE.Group(),
+          d = new THREE.Mesh(o.wingGeo, c);
         return (d.scale.x = i), (d.rotation.x = Math.PI / 2), (d.renderOrder = 2), u.add(d), h.add(u), u;
       });
       this.wings.push({ sx: i, holders: l });
     }
     (this.legs = []),
-      (this.legTubes = new Mo(Array(6).fill({ spans: [4, 5, 4, 4] }), o.legMat, { radial: 6 })),
+      (this.legTubes = new LimbTubes(Array(6).fill({ spans: [4, 5, 4, 4] }), o.legMat, { radial: 6 })),
       (this.legTubes.mesh.castShadow = e),
       this.body.add(this.legTubes.mesh);
     let a = [
@@ -7489,17 +7460,17 @@ var Hs = class {
     ];
     for (let i of [-1, 1])
       for (let h of a)
-        this.legs.push({ sx: i, d: h, hip: new it.Vector3(0.06 * i, -0.12, h.z), pts: [0, 1, 2, 3, 4].map(() => new it.Vector3()) });
+        this.legs.push({ sx: i, d: h, hip: new THREE.Vector3(0.06 * i, -0.12, h.z), pts: [0, 1, 2, 3, 4].map(() => new THREE.Vector3()) });
     (this.bandFns = [!1, !0].map((i) => (h, l, c) => {
-      if ((c.copy(cs), h === 1 && l < 0.07 && c.copy(Fo), h >= 2)) {
+      if ((c.copy(DARK), h === 1 && l < 0.07 && c.copy(PALE), h >= 2)) {
         let u = (h - 2 + l) / 2,
           d = i ? 0.11 : 0.06;
-        for (let p of [0, 0.3, 0.55, 0.78]) u > p && u < p + d && c.copy(Fo);
+        for (let p of [0, 0.3, 0.55, 0.78]) u > p && u < p + d && c.copy(PALE);
       }
     })),
       (this.yaw = 0),
-      (this.vel = new it.Vector3()),
-      (this.prev = new it.Vector3());
+      (this.vel = new THREE.Vector3()),
+      (this.prev = new THREE.Vector3());
   }
   addTo(t) {
     t.add(this.group);
@@ -7516,8 +7487,8 @@ var Hs = class {
     }
     a.rotation.set(0, 0, 0),
       a.rotateY(this.yaw),
-      a.rotateX(-0.25 + Ht(e * 0.9, this.seed) * 0.12),
-      a.rotateZ(Ht(e * 1.3, this.seed + 5) * 0.15),
+      a.rotateX(-0.25 + noise1d(e * 0.9, this.seed) * 0.12),
+      a.rotateZ(noise1d(e * 1.3, this.seed + 5) * 0.15),
       o > 0 && r && a.quaternion.slerp(r, o),
       (this.abdomen.rotation.x = 0.32 + Math.sin(e * 2.2 + this.seed) * 0.04);
     let h = 31 * n + 0.3,
@@ -7530,11 +7501,11 @@ var Hs = class {
           d.rotateZ(u.sx * ((0.2 + Math.cos(f) * 0.5) * l + 0.06 * o)),
           (d.visible = p === 0 || o < 0.5);
       });
-    let c = this._kv || (this._kv = [new it.Vector3(), new it.Vector3(), new it.Vector3()]);
+    let c = this._kv || (this._kv = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
     this.legTubes.begin();
     for (let u of this.legs) {
       let { sx: d, d: p } = u,
-        f = Ht(e * 1.4 + p.z * 5, this.seed + 20 + p.z * 7) * 0.08,
+        f = noise1d(e * 1.4 + p.z * 5, this.seed + 20 + p.z * 7) * 0.08,
         m = c[0].set(d * (0.22 + Math.abs(p.f) * 0.1), -0.12 - 0.35, p.z + p.f * 0.35),
         b = c[1].set(d * 0.3, -0.55 - 0.25 + f, p.z + p.f * 0.6 - 0.25),
         S = c[2].set(d * 0.28, -0.65 - 0.6 + f * 2, p.z + p.f * 0.5 - 0.75);
@@ -7543,7 +7514,7 @@ var Hs = class {
           T = g ? [d * 0.3, 0.12, p.z - 0.3] : [d * 0.3, -0.05, p.z + p.f * 0.45],
           R = g ? [d * 0.42, 0.28, p.z - 0.75] : [d * 0.52, -0.3, p.z + p.f * 0.9],
           v = g ? [d * 0.36, 0.42, p.z - 1.2] : [d * 0.62, -0.42, p.z + p.f * 1.35 + 0.05];
-        m.lerp(new it.Vector3(...T), o), b.lerp(new it.Vector3(...R), o), S.lerp(new it.Vector3(...v), o);
+        m.lerp(new THREE.Vector3(...T), o), b.lerp(new THREE.Vector3(...R), o), S.lerp(new THREE.Vector3(...v), o);
       }
       let M = u.pts;
       M[0].copy(u.hip),
@@ -7562,23 +7533,21 @@ var Hs = class {
     this.legTubes.end();
   }
 };
-import * as mt from "three";
-import { mergeGeometries as t0 } from "three/addons/utils/BufferGeometryUtils.js";
-var Ie = { body: 8010786, bodyDark: 4858900, scutum: 4925978, spot: 15260868, leg: 6961698, legDark: 3808786, mouth: 5911074 };
-function ls(s, t) {
+var TICK_COLORS = { body: 8010786, bodyDark: 4858900, scutum: 4925978, spot: 15260868, leg: 6961698, legDark: 3808786, mouth: 5911074 };
+function paintVertices3(s, t) {
   let e = s.attributes.position,
     n = new Float32Array(e.count * 3),
-    o = new mt.Color();
+    o = new THREE.Color();
   for (let r = 0; r < e.count; r++) t(o, e.getX(r), e.getY(r), e.getZ(r), r), n.set([o.r, o.g, o.b], r * 3);
-  return s.setAttribute("color", new mt.BufferAttribute(n, 3)), s.attributes.uv && s.deleteAttribute("uv"), s;
+  return s.setAttribute("color", new THREE.BufferAttribute(n, 3)), s.attributes.uv && s.deleteAttribute("uv"), s;
 }
-function e0({ seed: s = 3, legs: t = !0 } = {}) {
-  let e = xt(s),
+function tickGeometry({ seed: s = 3, legs: t = !0 } = {}) {
+  let e = seededRandom(s),
     n = [],
     o = 0.38,
     r = 0.24,
     a = 0.08,
-    i = new mt.SphereGeometry(1, 28, 16),
+    i = new THREE.SphereGeometry(1, 28, 16),
     h = i.attributes.position;
   for (let p = 0; p < h.count; p++) {
     let f = h.getX(p),
@@ -7594,22 +7563,22 @@ function e0({ seed: s = 3, legs: t = !0 } = {}) {
     }
     h.setXYZ(p, f, m, b);
   }
-  ls(i, (p, f, m, b) => {
+  paintVertices3(i, (p, f, m, b) => {
     let S = m > 0 && b > -o * 0.04 && Math.abs(f) < r * 0.42 * (0.6 + 0.4 * Math.min(1, (b + o * 0.04) / (o * 0.2))),
       M = m > 0 && Math.hypot(f / 0.019, (b + o * 0.01) / 0.021) < 1,
       g = m > 0 && b < -o * 0.2 && Math.abs(Math.sin(Math.atan2(f, -b) * 5.5)) < 0.12;
-    p.set(M ? Ie.spot : S ? Ie.scutum : g ? Ie.bodyDark : Ie.body),
-      !S && !M && p.lerp(new mt.Color(Ie.bodyDark), 0.15 + (e() - 0.5) * 0.1 + (m < 0 ? 0.25 : 0));
+    p.set(M ? TICK_COLORS.spot : S ? TICK_COLORS.scutum : g ? TICK_COLORS.bodyDark : TICK_COLORS.body),
+      !S && !M && p.lerp(new THREE.Color(TICK_COLORS.bodyDark), 0.15 + (e() - 0.5) * 0.1 + (m < 0 ? 0.25 : 0));
   }),
     n.push(i);
-  let l = new mt.SphereGeometry(1, 12, 8);
-  l.scale(0.038, 0.017, 0.03), l.translate(0, 0.006, o / 2 + 0.012), n.push(ls(l, (p) => p.set(Ie.mouth)));
+  let l = new THREE.SphereGeometry(1, 12, 8);
+  l.scale(0.038, 0.017, 0.03), l.translate(0, 0.006, o / 2 + 0.012), n.push(paintVertices3(l, (p) => p.set(TICK_COLORS.mouth)));
   for (let p of [-1, 1]) {
-    let f = new mt.CapsuleGeometry(0.011, 0.07, 3, 6);
-    f.rotateX(Math.PI / 2), f.translate(p * 0.018, 0.004, o / 2 + 0.07), n.push(ls(f, (m) => m.set(Ie.mouth)));
+    let f = new THREE.CapsuleGeometry(0.011, 0.07, 3, 6);
+    f.rotateX(Math.PI / 2), f.translate(p * 0.018, 0.004, o / 2 + 0.07), n.push(paintVertices3(f, (m) => m.set(TICK_COLORS.mouth)));
   }
-  let c = new mt.CapsuleGeometry(0.008, 0.06, 3, 5);
-  c.rotateX(Math.PI / 2), c.translate(0, -0.004, o / 2 + 0.07), n.push(ls(c, (p) => p.set(Ie.legDark)));
+  let c = new THREE.CapsuleGeometry(0.008, 0.06, 3, 5);
+  c.rotateX(Math.PI / 2), c.translate(0, -0.004, o / 2 + 0.07), n.push(paintVertices3(c, (p) => p.set(TICK_COLORS.legDark)));
   let u = [
     {
       a: 0.42,
@@ -7650,12 +7619,12 @@ function e0({ seed: s = 3, legs: t = !0 } = {}) {
   ];
   for (let p of t ? [-1, 1] : [])
     u.forEach(({ a: f, len: m, path: b }, S) => {
-      let M = new mt.Vector3(p * 0.06 * Math.sin(f), -0.025, o * 0.2 - S * 0.04),
-        g = [M, ...b.map(([k, A, _]) => new mt.Vector3(M.x + p * k * m, M.y + A * m, M.z + _ * m))],
-        T = new mt.CatmullRomCurve3(g, !1, "catmullrom", 0.15),
+      let M = new THREE.Vector3(p * 0.06 * Math.sin(f), -0.025, o * 0.2 - S * 0.04),
+        g = [M, ...b.map(([k, A, _]) => new THREE.Vector3(M.x + p * k * m, M.y + A * m, M.z + _ * m))],
+        T = new THREE.CatmullRomCurve3(g, !1, "catmullrom", 0.15),
         R = 18,
         v = 6,
-        E = new mt.TubeGeometry(T, R, 0.017, 5, !1),
+        E = new THREE.TubeGeometry(T, R, 0.017, 5, !1),
         w = E.attributes.position;
       for (let k = 0; k <= R; k++) {
         let A = k / R,
@@ -7663,27 +7632,27 @@ function e0({ seed: s = 3, legs: t = !0 } = {}) {
           q = (1 - A * 0.45) * (1 + 0.12 * Math.sin(A * Math.PI * 3)) * (Math.abs(A - 0.34) < 0.03 || Math.abs(A - 0.67) < 0.03 ? 0.8 : 1);
         for (let L = 0; L < v; L++) {
           let z = k * v + L,
-            G = new mt.Vector3().fromBufferAttribute(w, z).sub(_).multiplyScalar(q).add(_);
+            G = new THREE.Vector3().fromBufferAttribute(w, z).sub(_).multiplyScalar(q).add(_);
           w.setXYZ(z, G.x, G.y, G.z);
         }
       }
       n.push(
-        ls(E, (k, A, _, q, L) => {
+        paintVertices3(E, (k, A, _, q, L) => {
           let z = Math.floor(L / v) / R;
-          k.set(Ie.leg).lerp(new mt.Color(Ie.legDark), Math.abs(z - 0.34) < 0.04 || Math.abs(z - 0.67) < 0.04 || z > 0.9 ? 0.6 : 0.08);
+          k.set(TICK_COLORS.leg).lerp(new THREE.Color(TICK_COLORS.legDark), Math.abs(z - 0.34) < 0.04 || Math.abs(z - 0.67) < 0.04 || z > 0.9 ? 0.6 : 0.08);
         }),
       );
     });
-  let d = t0(n);
+  let d = mergeGeometries(n);
   return d.computeVertexNormals(), d;
 }
-var rn = class {
+var Tick = class {
   constructor({ center: t, radius: e = 3.5, speed: n = 0.45, scale: o = 1.35, seed: r = 3 } = {}) {
-    (this.center = new mt.Vector3(...t)), (this.radius = e), (this.speed = n), (this.scale = o), (this.group = new mt.Group());
-    let a = Cu(new mt.MeshPhysicalMaterial({ vertexColors: !0, roughness: 0.46, clearcoat: 0.45, clearcoatRoughness: 0.32, sheen: 0.2, sheenRoughness: 0.6, sheenColor: new mt.Color(13402979) }), { scale: 46, bump: 0.0016, tone: 0.3, key: "tick" });
-    (this.body = new mt.Mesh(e0({ seed: r, legs: !1 }), a)),
+    (this.center = new THREE.Vector3(...t)), (this.radius = e), (this.speed = n), (this.scale = o), (this.group = new THREE.Group());
+    let a = addCuticle(new THREE.MeshPhysicalMaterial({ vertexColors: !0, roughness: 0.46, clearcoat: 0.45, clearcoatRoughness: 0.32, sheen: 0.2, sheenRoughness: 0.6, sheenColor: new THREE.Color(13402979) }), { scale: 46, bump: 0.0016, tone: 0.3, key: "tick" });
+    (this.body = new THREE.Mesh(tickGeometry({ seed: r, legs: !1 }), a)),
       (this.body.userData.noOcclude = !0),
-      (this.root = new mt.Group()),
+      (this.root = new THREE.Group()),
       this.root.scale.setScalar(o),
       this.root.add(this.body),
       this.group.add(this.root),
@@ -7698,24 +7667,24 @@ var rn = class {
       ];
     for (let u of [-1, 1])
       c.forEach(([d, p], f) => {
-        let m = new mt.Vector3(u * 0.055 * Math.sin(d), -0.02, i * 0.2 - f * 0.04),
-          b = new mt.Vector3(u * Math.sin(d), 0, Math.cos(d)),
+        let m = new THREE.Vector3(u * 0.055 * Math.sin(d), -0.02, i * 0.2 - f * 0.04),
+          b = new THREE.Vector3(u * Math.sin(d), 0, Math.cos(d)),
           S = b
             .clone()
             .multiplyScalar(p * 0.32)
-            .add(new mt.Vector3(0, 0.05, 0)),
+            .add(new THREE.Vector3(0, 0.05, 0)),
           M = b
             .clone()
             .multiplyScalar(p * 0.68)
-            .add(new mt.Vector3(0, 0.035, 0)),
+            .add(new THREE.Vector3(0, 0.035, 0)),
           g = b
             .clone()
             .multiplyScalar(p)
-            .add(new mt.Vector3(0, l - m.y, 0)),
-          T = new mt.CatmullRomCurve3([new mt.Vector3(), S, M, g], !1, "catmullrom", 0.2),
+            .add(new THREE.Vector3(0, l - m.y, 0)),
+          T = new THREE.CatmullRomCurve3([new THREE.Vector3(), S, M, g], !1, "catmullrom", 0.2),
           R = 16,
           v = 7,
-          E = new mt.TubeGeometry(T, R, 0.0155, 6, !1),
+          E = new THREE.TubeGeometry(T, R, 0.0155, 6, !1),
           w = E.attributes.position;
         for (let _ = 0; _ <= R; _++) {
           let q = _ / R,
@@ -7723,18 +7692,18 @@ var rn = class {
             z = (1 - q * 0.4) * (Math.abs(q - 0.34) < 0.03 || Math.abs(q - 0.67) < 0.03 ? 0.8 : 1);
           for (let G = 0; G < v; G++) {
             let O = _ * v + G,
-              U = new mt.Vector3().fromBufferAttribute(w, O).sub(L).multiplyScalar(z).add(L);
+              U = new THREE.Vector3().fromBufferAttribute(w, O).sub(L).multiplyScalar(z).add(L);
             w.setXYZ(O, U.x, U.y, U.z);
           }
         }
-        ls(E, (_, q, L, z, G) => {
+        paintVertices3(E, (_, q, L, z, G) => {
           let O = Math.floor(G / v) / R;
-          _.set(Ie.leg).lerp(new mt.Color(Ie.legDark), Math.abs(O - 0.34) < 0.04 || Math.abs(O - 0.67) < 0.04 || O > 0.9 ? 0.6 : 0.08);
+          _.set(TICK_COLORS.leg).lerp(new THREE.Color(TICK_COLORS.legDark), Math.abs(O - 0.34) < 0.04 || Math.abs(O - 0.67) < 0.04 || O > 0.9 ? 0.6 : 0.08);
         }),
           E.computeVertexNormals();
-        let k = new mt.Group();
+        let k = new THREE.Group();
         k.position.copy(m);
-        let A = new mt.Mesh(E, a);
+        let A = new THREE.Mesh(E, a);
         (A.userData.noOcclude = !0),
           k.add(A),
           this.root.add(k),
@@ -7757,14 +7726,12 @@ var rn = class {
     this.root.position.y = 0.085 * this.scale + Math.abs(Math.sin(r)) * 0.006;
   }
 };
-import * as Vt from "three";
-import { mergeGeometries as o0 } from "three/addons/utils/BufferGeometryUtils.js";
-var s0 = new Vt.Vector3(0, 1, 0);
-function n0(s = 1) {
+var UP_C = new THREE.Vector3(0, 1, 0);
+function antGeometry(s = 1) {
   let t = [],
     e = (c) => Math.max(5, Math.round(c * s)),
     n = (c, u) => ((c.userData.id = u), c),
-    o = Jt({
+    o = blob({
       rx: 0.064,
       ry: 0.044,
       rz: 0.068,
@@ -7777,9 +7744,9 @@ function n0(s = 1) {
     });
   o.translate(0, 0.004, 0.175), t.push(n(o, 0));
   for (let c of [-1, 1]) {
-    let u = new Vt.SphereGeometry(0.014, 8, 6);
+    let u = new THREE.SphereGeometry(0.014, 8, 6);
     u.scale(0.8, 1, 1.15), u.translate(0.058 * c, 0.012, 0.17), t.push(n(u, 3));
-    let d = Jt({
+    let d = blob({
       rx: 0.022,
       ry: 0.008,
       rz: 0.03,
@@ -7792,7 +7759,7 @@ function n0(s = 1) {
     });
     d.rotateY(-0.65 * c), d.translate(0.022 * c, -0.012, 0.248), t.push(n(d, 4));
   }
-  let r = Jt({
+  let r = blob({
     rx: 0.036,
     ry: 0.04,
     rz: 0.075,
@@ -7805,11 +7772,11 @@ function n0(s = 1) {
     },
   });
   r.translate(0, 0.012, 0.052), t.push(n(r, 1));
-  let a = new Vt.SphereGeometry(0.02, 10, 8);
+  let a = new THREE.SphereGeometry(0.02, 10, 8);
   a.scale(1, 1.45, 0.62), a.translate(0, 0.02, -0.04), t.push(n(a, 1));
-  let i = new Vt.CylinderGeometry(0.008, 0.008, 0.05, 6, 1, !0);
+  let i = new THREE.CylinderGeometry(0.008, 0.008, 0.05, 6, 1, !0);
   i.rotateX(Math.PI / 2), i.translate(0, 0.004, -0.035), t.push(n(i, 1));
-  let h = Jt({
+  let h = blob({
     rx: 0.074,
     ry: 0.064,
     rz: 0.1,
@@ -7832,7 +7799,7 @@ function n0(s = 1) {
     return (u.userData.id = c.userData.id), u;
   });
   for (let c of l)
-    he(c, (u, d) => {
+    paintVertices2(c, (u, d) => {
       let p = c.userData.id;
       if (p === 3) {
         d.setRGB(0.05, 0.04, 0.035);
@@ -7845,9 +7812,9 @@ function n0(s = 1) {
       d.setRGB(0.13, 0.065, 0.04),
         p === 2 && (d.setRGB(0.075, 0.048, 0.035), ((0.1 - (u.z + 0.155)) / 0.05) % 1 > 0.86 && d.multiplyScalar(0.55));
     });
-  return o0(l, !1);
+  return mergeGeometries(l, !1);
 }
-var an = class {
+var AntColony = class {
   constructor({
     count: t = 60,
     trail: e,
@@ -7858,8 +7825,8 @@ var an = class {
     scoutArea: i = null,
     detail: h = 1,
   } = {}) {
-    (this.rnd = xt(n)), (this.trail = e), (this.scale = r);
-    let l = ee({
+    (this.rnd = seededRandom(n)), (this.trail = e), (this.scale = r);
+    let l = insectMaterial({
         color: 16777215,
         vertexColors: !0,
         roughness: 0.5,
@@ -7869,10 +7836,10 @@ var an = class {
         sheenColor: 9071184,
         relief: { mode: "grain", scale: 420, strength: 0.5 },
       }),
-      c = ee({ color: 3809812, roughness: 0.42, clearcoat: 0.25, hair: 0.3, sheenColor: 9071184 });
-    (this.bodies = new Vt.InstancedMesh(n0(h), l, t)), (this.legs = new Vt.InstancedMesh(wa(0.009, 0.0065, 5, 1), c, t * 24));
-    for (let d of [this.bodies, this.legs]) d.instanceMatrix.setUsage(Vt.DynamicDrawUsage), (d.frustumCulled = !1), (d.castShadow = o);
-    (this.group = new Vt.Group()), this.group.add(this.bodies, this.legs), (this.ants = []);
+      c = insectMaterial({ color: 3809812, roughness: 0.42, clearcoat: 0.25, hair: 0.3, sheenColor: 9071184 });
+    (this.bodies = new THREE.InstancedMesh(antGeometry(h), l, t)), (this.legs = new THREE.InstancedMesh(taperedCylinder(0.009, 0.0065, 5, 1), c, t * 24));
+    for (let d of [this.bodies, this.legs]) d.instanceMatrix.setUsage(THREE.DynamicDrawUsage), (d.frustumCulled = !1), (d.castShadow = o);
+    (this.group = new THREE.Group()), this.group.add(this.bodies, this.legs), (this.ants = []);
     let u = e.curve.getLength();
     this.trailLen = u;
     for (let d = 0; d < t; d++) {
@@ -7887,11 +7854,11 @@ var an = class {
           pause: 0,
           seed: this.rnd() * 100,
           scout: p,
-          pos: new Vt.Vector3(),
+          pos: new THREE.Vector3(),
           heading: this.rnd() * Math.PI * 2,
           dist: 0,
-          fwd: new Vt.Vector3(0, 0, 1),
-          up: new Vt.Vector3(0, 1, 0),
+          fwd: new THREE.Vector3(0, 0, 1),
+          up: new THREE.Vector3(0, 1, 0),
         }),
         p)
       ) {
@@ -7899,19 +7866,19 @@ var an = class {
         f.pos.set(i.x + (this.rnd() - 0.5) * i.w, i.y || 0, i.z + (this.rnd() - 0.5) * i.d), (f.area = i);
       }
     }
-    (this._m = new Vt.Matrix4()),
-      (this._mb = new Vt.Matrix4()),
-      (this._q = new Vt.Quaternion()),
-      (this._p = new Vt.Vector3()),
-      (this._t = new Vt.Vector3()),
-      (this._n = new Vt.Vector3()),
-      (this._side = new Vt.Vector3()),
-      (this._basis = new Vt.Matrix4()),
-      (this._k = new Vt.Vector3()),
-      (this._f = new Vt.Vector3()),
-      (this._a = new Vt.Vector3()),
-      (this._d = new Vt.Vector3()),
-      (this._s3 = new Vt.Vector3());
+    (this._m = new THREE.Matrix4()),
+      (this._mb = new THREE.Matrix4()),
+      (this._q = new THREE.Quaternion()),
+      (this._p = new THREE.Vector3()),
+      (this._t = new THREE.Vector3()),
+      (this._n = new THREE.Vector3()),
+      (this._side = new THREE.Vector3()),
+      (this._basis = new THREE.Matrix4()),
+      (this._k = new THREE.Vector3()),
+      (this._f = new THREE.Vector3()),
+      (this._a = new THREE.Vector3()),
+      (this._d = new THREE.Vector3()),
+      (this._s3 = new THREE.Vector3());
   }
   update(t, e, n = null, o = 1) {
     t = Math.min(t, 1 / 20) * o;
@@ -7921,9 +7888,9 @@ var an = class {
     for (let l = 0; l < this.ants.length; l++) {
       let c = this.ants[l];
       c.pause > 0 ? (c.pause -= t) : this.rnd() < t * 0.08 && (c.pause = 0.3 + this.rnd() * 0.9);
-      let u = c.pause > 0 ? 0 : c.speed * (0.85 + 0.3 * Ht(e * 0.6 + c.seed, 3));
+      let u = c.pause > 0 ? 0 : c.speed * (0.85 + 0.3 * noise1d(e * 0.6 + c.seed, 3));
       if ((n && c.pos.distanceToSquared(n) < (3 * i) ** 2 && ((u *= 1.8), (c.pause = 0)), (c.dist += u * t), c.scout)) {
-        c.heading += Ht(e * 0.8 + c.seed, 7) * t * 2.4;
+        c.heading += noise1d(e * 0.8 + c.seed, 7) * t * 2.4;
         let m = c.area,
           b = m.x - c.pos.x,
           S = m.z - c.pos.z;
@@ -7940,10 +7907,10 @@ var an = class {
           r.getTangentAt(c.s, this._t).multiplyScalar(c.dir),
           a(this._p, this._n),
           this._side.crossVectors(this._t, this._n).normalize();
-        let m = c.lane + Ht(e * 0.5 + c.seed, 11) * 0.35 * i + (c.dir < 0 ? 0.25 * i : -0.25 * i);
+        let m = c.lane + noise1d(e * 0.5 + c.seed, 11) * 0.35 * i + (c.dir < 0 ? 0.25 * i : -0.25 * i);
         c.pos.copy(this._p).addScaledVector(this._side, m),
           c.fwd.copy(this._t).addScaledVector(this._n, -this._t.dot(this._n)).normalize(),
-          c.fwd.addScaledVector(this._side, Ht(e * 1.5 + c.seed, 13) * 0.25).normalize(),
+          c.fwd.addScaledVector(this._side, noise1d(e * 1.5 + c.seed, 13) * 0.25).normalize(),
           c.up.copy(this._n);
       }
       this._side.crossVectors(c.up, c.fwd).normalize();
@@ -7977,7 +7944,7 @@ var an = class {
           this._setSeg(h++, A, _, 0.6);
       }
       for (let m of [-1, 1]) {
-        let b = Ht(e * 3 + c.seed + m, 17) * 0.05,
+        let b = noise1d(e * 3 + c.seed + m, 17) * 0.05,
           S = this._t.set(0.018 * m, 0.02, 0.215),
           M = this._k.set(0.075 * m, 0.075, 0.2),
           g = this._a.set(0.1 * m + b * 0.5, 0.07, 0.29 + b * 0.5),
@@ -7996,13 +7963,13 @@ var an = class {
   _setSeg(t, e, n, o = 1) {
     let r = this._d.subVectors(n, e),
       a = r.length() || 1e-4;
-    r.multiplyScalar(1 / a), this._q.setFromUnitVectors(s0, r);
+    r.multiplyScalar(1 / a), this._q.setFromUnitVectors(UP_C, r);
     let i = this.scale * o,
       h = 0.004 * this.scale;
     this.legs.setMatrixAt(t, this._m.compose(this._s3.copy(e).addScaledVector(r, -h), this._q, this._d.set(i, a + h * 2, i)));
   }
 };
-var Ra = {
+var CREATURE_STOPS = {
   recluse: [0.08, 0.112],
   cellar: [0.14],
   funnel: [0.192],
@@ -8012,12 +7979,12 @@ var Ra = {
   larvae: [0.537],
   ants: [0.612, 0.632, 0.672, 0.684],
 };
-function Ha(s, t, e, n) {
+function crackStrip(s, t, e, n) {
   let o = [],
     r = [],
-    a = new Q.Vector3(),
-    i = new Q.Vector3(),
-    h = new Q.Vector3();
+    a = new THREE.Vector3(),
+    i = new THREE.Vector3(),
+    h = new THREE.Vector3();
   for (let c = 0; c <= e; c++) {
     let u = c / e;
     s.getPointAt(u, a), s.getTangentAt(u, i), h.set(-i.z, 0, i.x).normalize();
@@ -8026,10 +7993,10 @@ function Ha(s, t, e, n) {
     if (
       (o.push(
         a.x + h.x * (d / 2 + p),
-        Gt.top + 0.01,
+        PATIO.top + 0.01,
         a.z + h.z * (d / 2 + p),
         a.x - h.x * (d / 2 - p),
-        Gt.top + 0.01,
+        PATIO.top + 0.01,
         a.z - h.z * (d / 2 - p),
       ),
       c < e)
@@ -8038,40 +8005,40 @@ function Ha(s, t, e, n) {
       r.push(f, f + 1, f + 2, f + 1, f + 3, f + 2);
     }
   }
-  let l = new Q.BufferGeometry();
-  return l.setAttribute("position", new Q.Float32BufferAttribute(o, 3)), l.setIndex(r), l.computeVertexNormals(), l;
+  let l = new THREE.BufferGeometry();
+  return l.setAttribute("position", new THREE.Float32BufferAttribute(o, 3)), l.setIndex(r), l.computeVertexNormals(), l;
 }
-var r0 = () => new Promise((s) => requestAnimationFrame(() => s()));
-function a0(s, t) {
+var nextFrame = () => new Promise((s) => requestAnimationFrame(() => s()));
+function portraitFov(s, t) {
   if (t >= 0.72) return s;
   let e = Math.min(1.4, 0.72 / t);
   return (2 * Math.atan(Math.tan((s * Math.PI) / 360) * e) * 180) / Math.PI;
 }
-function i0(s, t) {
+function portraitPull(s, t) {
   if (s === 1 || t >= 0.72) return 1;
   let e = Math.min(1, (0.72 - t) / 0.26);
   return 1 + (s - 1) * e;
 }
-var cn = class {
+var World = class {
   constructor(t) {
     (this.engine = t),
       (this.scene = t.scene),
       (this.camera = t.camera),
-      (this.path = new Us(po, Br)),
+      (this.path = new CameraFilm(CAMERA_KEYS, PARAM_CHANNELS)),
       (this.sample = { pos: [0, 0, 0], look: [0, 0, 0], fov: 32, r: 1, params: {} }),
-      (this.pointer = new Q.Vector2()),
+      (this.pointer = new THREE.Vector2()),
       (this.shift = { x: 0, y: 0 }),
       (this.hoverGroup = null),
-      (this.ray = new Q.Raycaster()),
-      (this._v = new Q.Vector3()),
-      (this._v2 = new Q.Vector3()),
-      (this._v3 = new Q.Vector3()),
-      (this._look = new Q.Vector3()),
-      (this._r = new Q.Vector3()),
-      (this._u = new Q.Vector3()),
-      (this._f = new Q.Vector3()),
-      (this._plane = new Q.Plane(new Q.Vector3(0, 1, 0), 0)),
-      (this._att = new Q.Vector3());
+      (this.ray = new THREE.Raycaster()),
+      (this._v = new THREE.Vector3()),
+      (this._v2 = new THREE.Vector3()),
+      (this._v3 = new THREE.Vector3()),
+      (this._look = new THREE.Vector3()),
+      (this._r = new THREE.Vector3()),
+      (this._u = new THREE.Vector3()),
+      (this._f = new THREE.Vector3()),
+      (this._plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)),
+      (this._att = new THREE.Vector3());
   }
   async build(t = () => {}) {
     let e = this.engine.quality,
@@ -8080,122 +8047,122 @@ var cn = class {
       r = 7,
       a = 0,
       i = async (w) => {
-        t(++a / r, w), await r0();
+        t(++a / r, w), await nextFrame();
       };
-    (n.background = new Q.Color(329226)),
-      (n.fog = new Q.FogExp2(Or(), 75e-6)),
-      (this.sky = qn()),
+    (n.background = new THREE.Color(329226)),
+      (n.fog = new THREE.FogExp2(fogColor(), 75e-6)),
+      (this.sky = makeSky()),
       n.add(this.sky),
-      (this.skyEnv = new gs(o, this.sky.material.uniforms, e.tier === "high" ? 128 : 64)),
+      (this.skyEnv = new SkyEnvironment(o, this.sky.material.uniforms, e.tier === "high" ? 128 : 64)),
       (n.environment = this.skyEnv.update(0, { force: !0 })),
       (n.environmentIntensity = 0.6),
-      (this.light = Un(0)),
+      (this.light = skyState(0)),
       await i("Sky"),
-      (this.house = Kr(e)),
+      (this.house = buildHouse(e)),
       n.add(this.house.group),
-      (this.mergeStats = { house: en(this.house.group) }),
+      (this.mergeStats = { house: mergeStatic(this.house.group) }),
       await i("House"),
-      (this.grounds = ua(e)),
+      (this.grounds = buildGrounds(e)),
       n.add(this.grounds.group),
-      (this.mergeStats.grounds = en(this.grounds.group)),
-      (this.delta = ta(e)),
+      (this.mergeStats.grounds = mergeStatic(this.grounds.group)),
+      (this.delta = buildDelta(e)),
       n.add(this.delta.group),
-      (this.mergeStats.delta = en(this.delta.group));
+      (this.mergeStats.delta = mergeStatic(this.delta.group));
     {
-      let w = X,
+      let w = HOUSE,
         k = { center: [0, 0], half: [w.x1 + 5, w.z1 + 5], radius: 4 };
-      (this.contacts = new Q.Group()),
+      (this.contacts = new THREE.Group()),
         n.add(this.contacts),
         this.contacts.add(
-          _o({ ...k, falloff: 38, strength: 0.5, y: 0.2 }),
-          _o({ ...k, falloff: 26, strength: 0.42, y: Gt.top + 0.05, area: [Gt.x0, Gt.x1, Gt.z0, w.z0] }),
-          _o({ ...k, falloff: 20, strength: 0.45, y: jt.slab.top + 0.05, area: [jt.slab.x0, w.x0, jt.slab.z0, jt.slab.z1] }),
-          _o({ center: [Me.x, w.z1 + 77], half: [90, 77], radius: 3, falloff: 16, strength: 0.45 }),
-          _o({ center: [w.x1 + 90, -220], half: [45, 45], radius: 3, falloff: 14, strength: 0.5 }),
-          _o({
-            center: [ut.bucket[0], ut.bucket[2]],
-            half: [ut.bucketR - 2.5, ut.bucketR - 2.5],
-            radius: ut.bucketR - 2.5,
+          contactShadow({ ...k, falloff: 38, strength: 0.5, y: 0.2 }),
+          contactShadow({ ...k, falloff: 26, strength: 0.42, y: PATIO.top + 0.05, area: [PATIO.x0, PATIO.x1, PATIO.z0, w.z0] }),
+          contactShadow({ ...k, falloff: 20, strength: 0.45, y: SPIDER_SITE.slab.top + 0.05, area: [SPIDER_SITE.slab.x0, w.x0, SPIDER_SITE.slab.z0, SPIDER_SITE.slab.z1] }),
+          contactShadow({ center: [FRONT_DOOR.x, w.z1 + 77], half: [90, 77], radius: 3, falloff: 16, strength: 0.45 }),
+          contactShadow({ center: [w.x1 + 90, -220], half: [45, 45], radius: 3, falloff: 14, strength: 0.5 }),
+          contactShadow({
+            center: [YARD.bucket[0], YARD.bucket[2]],
+            half: [YARD.bucketR - 2.5, YARD.bucketR - 2.5],
+            radius: YARD.bucketR - 2.5,
             falloff: 7,
             strength: 0.55,
           }),
         ),
         (this.contacts.children[5].userData.keep = !0);
     }
-    (this.bucket = pa(e, this.grounds.bulbs)),
+    (this.bucket = buildBucket(e, this.grounds.bulbs)),
       n.add(this.bucket.group),
-      (this.landing = fa()),
-      (this.landQuat = new Q.Quaternion().setFromRotationMatrix(
-        new Q.Matrix4().makeBasis(
-          new Q.Vector3().crossVectors(this.landing.n, new Q.Vector3(0, 1, 0)),
+      (this.landing = mosquitoLanding()),
+      (this.landQuat = new THREE.Quaternion().setFromRotationMatrix(
+        new THREE.Matrix4().makeBasis(
+          new THREE.Vector3().crossVectors(this.landing.n, new THREE.Vector3(0, 1, 0)),
           this.landing.n,
-          new Q.Vector3(0, 1, 0),
+          new THREE.Vector3(0, 1, 0),
         ),
       )),
       await i("Grounds"),
-      (this.hemi = new Q.HemisphereLight(11055826, 4864556, 1.7)),
+      (this.hemi = new THREE.HemisphereLight(11055826, 4864556, 1.7)),
       n.add(this.hemi),
-      (this.glow = new Q.DirectionalLight(16752752, 1.3)),
+      (this.glow = new THREE.DirectionalLight(16752752, 1.3)),
       this.glow.position.copy(this.light.sunDir).multiplyScalar(5e3),
       n.add(this.glow);
     let h = this.house.lights;
     this.practicals = [];
     let l = (w, k, A) => {
-      let _ = new Q.PointLight(16756848, k, A, 2);
+      let _ = new THREE.PointLight(16756848, k, A, 2);
       return _.position.copy(w), n.add(_), this.practicals.push({ l: _, base: k }), _;
     };
     l(h.front, 9e4, 1100),
       l(h.back, 9e4, 1100),
-      l(new Q.Vector3(-310, 140, X.z1 + 60), 35e3, 600),
-      l(new Q.Vector3(-330, 140, X.z0 - 60), 35e3, 600),
-      l(new Q.Vector3(-560, 250, ut.fenceZ + 80), 12e4, 1400),
-      l(new Q.Vector3(100, 250, ut.fenceZ + 80), 12e4, 1400),
-      (this.key = new Q.SpotLight(16773344, 4, 0, 0.45, 0.7, 0)),
+      l(new THREE.Vector3(-310, 140, HOUSE.z1 + 60), 35e3, 600),
+      l(new THREE.Vector3(-330, 140, HOUSE.z0 - 60), 35e3, 600),
+      l(new THREE.Vector3(-560, 250, YARD.fenceZ + 80), 12e4, 1400),
+      l(new THREE.Vector3(100, 250, YARD.fenceZ + 80), 12e4, 1400),
+      (this.key = new THREE.SpotLight(16773344, 4, 0, 0.45, 0.7, 0)),
       (this.key.castShadow = e.shadows),
       this.key.shadow.mapSize.setScalar(e.shadowSize),
       (this.key.shadow.radius = 3),
       n.add(this.key, this.key.target),
-      (this.nest = da()),
-      this.nest.position.set(ce.pos[0], ce.pos[1] - 1.7, ce.pos[2]),
+      (this.nest = buildNest()),
+      this.nest.position.set(NEST.pos[0], NEST.pos[1] - 1.7, NEST.pos[2]),
       this.nest.rotation.set(0.45, 0.5, -0.06),
       n.add(this.nest),
-      (this.nestFill = new Q.PointLight(16757370, 5e3, 320, 2)),
-      this.nestFill.position.set(ce.pos[0] + 120, ce.pos[1] - 95, ce.pos[2] - 60),
+      (this.nestFill = new THREE.PointLight(16757370, 5e3, 320, 2)),
+      this.nestFill.position.set(NEST.pos[0] + 120, NEST.pos[1] - 95, NEST.pos[2] - 60),
       n.add(this.nestFill),
       await i("Nest"),
-      (this.spiderRoot = new Q.Group()),
-      this.spiderRoot.position.set(0, jt.slab.top, 0),
+      (this.spiderRoot = new THREE.Group()),
+      this.spiderRoot.position.set(0, SPIDER_SITE.slab.top, 0),
       n.add(this.spiderRoot),
-      (this.spider = new sn({ scale: 0.8, shadows: e.shadows, seed: 4 })),
+      (this.spider = new Recluse({ scale: 0.8, shadows: e.shadows, seed: 4 })),
       this.spider.addTo(this.spiderRoot);
-    let c = jt.anchor;
+    let c = SPIDER_SITE.anchor;
     this.spider.center.set(c[0], c[2]),
       (this.spider.bounds = 4.5),
       this.spider.setPosition(c[0] - 2, c[2] + 1.5, 2.3),
-      (this.wasp = new as({ scale: 0.72, shadows: e.shadows })),
+      (this.wasp = new Wasp({ scale: 0.72, shadows: e.shadows })),
       this.wasp.addTo(n),
       (this.wasp.wander = 0.7),
-      (this.wasp.face = new Q.Vector3(...ce.pos)),
-      (this.waspHome = new Q.Vector3()),
+      (this.wasp.face = new THREE.Vector3(...NEST.pos)),
+      (this.waspHome = new THREE.Vector3()),
       this.waspAnchor(0.2, this.waspHome),
       this.wasp.setHome(this.waspHome),
-      (this.colony3 = new tn(n, this.nest, { mobile: e.light || e.low, scale: 0.72 })),
-      (this.hero = new Hs({ scale: 0.72, seed: 1, shadows: e.shadows })),
+      (this.colony3 = new WaspColony(n, this.nest, { mobile: e.light || e.low, scale: 0.72 })),
+      (this.hero = new Mosquito({ scale: 0.72, seed: 1, shadows: e.shadows })),
       this.hero.addTo(n),
-      (this.tick = new rn({ center: [Qe.pos[0], 0, Qe.pos[2]], radius: 0.6, speed: 0.2, scale: 1.35 })),
+      (this.tick = new Tick({ center: [TICK.pos[0], 0, TICK.pos[2]], radius: 0.6, speed: 0.2, scale: 1.35 })),
       this.tick.update(0),
       n.add(this.tick.group),
       (this.swarm = []);
-    let u = xt(17),
-      [d, , p] = ut.bucket,
+    let u = seededRandom(17),
+      [d, , p] = YARD.bucket,
       f = e.low ? 5 : e.mobile ? 7 : 9;
     for (let w = 0; w < f; w++) {
-      let k = new Hs({ scale: 0.55, seed: 10 + w });
+      let k = new Mosquito({ scale: 0.55, seed: 10 + w });
       k.addTo(n);
       let A = w < 6,
         _ = A
-          ? new Q.Vector3(d + (u() - 0.5) * 50, ut.bucketH + 10 + u() * 30, p + (u() - 0.5) * 50)
-          : new Q.Vector3(-260 + u() * 220, 30 + u() * 50, -1150 - u() * 250);
+          ? new THREE.Vector3(d + (u() - 0.5) * 50, YARD.bucketH + 10 + u() * 30, p + (u() - 0.5) * 50)
+          : new THREE.Vector3(-260 + u() * 220, 30 + u() * 50, -1150 - u() * 250);
       this.swarm.push({ mq: k, base: _, seed: w * 3.7 + 1, amp: A ? 14 : 40 });
     }
     await i("Insects"),
@@ -8205,8 +8172,8 @@ var cn = class {
           for (let k of this.swarm.splice(3)) k.mq.group.visible = !1;
         }
       });
-    let m = X.z0,
-      b = Gt.z0,
+    let m = HOUSE.z0,
+      b = PATIO.z0,
       S = [
         [108, 4, -630],
         [112, 4, -560],
@@ -8218,9 +8185,9 @@ var cn = class {
         [171, 4, -408],
       ],
       M = [
-        [Ce[0][0] - 2.5, 2.25, Ce[0][2] - 7],
-        [Ce[0][0] - 1.4, 1.75, Ce[0][2] - 3.6],
-        ...Ce,
+        [ANT_TRAIL[0][0] - 2.5, 2.25, ANT_TRAIL[0][2] - 7],
+        [ANT_TRAIL[0][0] - 1.4, 1.75, ANT_TRAIL[0][2] - 3.6],
+        ...ANT_TRAIL,
         [104.6, 1, b - 0.08],
         [104.8, 3, b - 0.05],
         [105.2, 4, b + 0.8],
@@ -8230,45 +8197,45 @@ var cn = class {
         [173.2, 16, m - 0.06],
         [172.2, 28, m - 0.06],
         [173, 40, m - 0.06],
-        [173.4, X.floor + 0.8, m - 0.06],
-      ].map((w) => new Q.Vector3(...w)),
-      g = new Q.CatmullRomCurve3(M, !1, "centripetal"),
+        [173.4, HOUSE.floor + 0.8, m - 0.06],
+      ].map((w) => new THREE.Vector3(...w)),
+      g = new THREE.CatmullRomCurve3(M, !1, "centripetal"),
       T = (w, k) => {
-        let A = Q.MathUtils.clamp((w.z - (m - 1.5)) / 1.5, 0, 1) * Q.MathUtils.clamp((w.y - 4) / 0.8 + 0.3, 0, 1),
+        let A = THREE.MathUtils.clamp((w.z - (m - 1.5)) / 1.5, 0, 1) * THREE.MathUtils.clamp((w.y - 4) / 0.8 + 0.3, 0, 1),
           _ =
-            Q.MathUtils.clamp(1 - Math.abs(w.z - b) / 0.8, 0, 1) *
-            Q.MathUtils.clamp((w.y - 0.25) / 0.5, 0, 1) *
-            Q.MathUtils.clamp((4.1 - w.y) / 0.4, 0, 1),
+            THREE.MathUtils.clamp(1 - Math.abs(w.z - b) / 0.8, 0, 1) *
+            THREE.MathUtils.clamp((w.y - 0.25) / 0.5, 0, 1) *
+            THREE.MathUtils.clamp((4.1 - w.y) / 0.4, 0, 1),
           q = Math.max(A, _);
         return k.set(0, 1 - q, -q).normalize();
       };
-    (this.colony = new an({
+    (this.colony = new AntColony({
       scale: 1.6,
       count: Math.floor(280 * Math.max(0.55, e.density)),
       trail: { curve: g, normalAt: T },
       shadows: e.shadows && !e.low,
       detail: e.low ? 0.6 : e.mobile ? 0.5 : 1,
       scouts: 10,
-      scoutArea: { x: 120, z: -520, w: 50, d: 60, y: Gt.top },
+      scoutArea: { x: 120, z: -520, w: 50, d: 60, y: PATIO.top },
     })),
       n.add(this.colony.group),
       (this._antShadows = this.colony.bodies.castShadow);
-    let R = S.map((w) => new Q.Vector3(...w).setY(Gt.top + 0.01)),
-      v = new Q.CatmullRomCurve3(R, !1, "centripetal"),
-      E = new Q.MeshStandardMaterial({ color: 723208, roughness: 1, polygonOffset: !0, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    (this.cracks = new Q.Group()), n.add(this.cracks), this.cracks.add(new Q.Mesh(Ha(v, 0.22, 400, u), E));
+    let R = S.map((w) => new THREE.Vector3(...w).setY(PATIO.top + 0.01)),
+      v = new THREE.CatmullRomCurve3(R, !1, "centripetal"),
+      E = new THREE.MeshStandardMaterial({ color: 723208, roughness: 1, polygonOffset: !0, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    (this.cracks = new THREE.Group()), n.add(this.cracks), this.cracks.add(new THREE.Mesh(crackStrip(v, 0.22, 400, u), E));
     for (let w = 0; w < 7; w++) {
       let k = v.getPointAt(0.08 + u() * 0.84),
-        A = new Q.CatmullRomCurve3([
+        A = new THREE.CatmullRomCurve3([
           k,
-          k.clone().add(new Q.Vector3((u() - 0.5) * 6, 0, (u() - 0.5) * 6)),
-          k.clone().add(new Q.Vector3((u() - 0.5) * 16, 0, (u() - 0.5) * 16)),
+          k.clone().add(new THREE.Vector3((u() - 0.5) * 6, 0, (u() - 0.5) * 6)),
+          k.clone().add(new THREE.Vector3((u() - 0.5) * 16, 0, (u() - 0.5) * 16)),
         ]);
-      this.cracks.add(new Q.Mesh(Ha(A, 0.08, 60, u), E));
+      this.cracks.add(new THREE.Mesh(crackStrip(A, 0.08, 60, u), E));
     }
     await i("Ants"),
       (this.motes = [
-        new To({
+        new DustMotes({
           count: Math.floor(160 * e.density),
           box: [60, 30, 60],
           center: [c[0] - 10, 18, c[2]],
@@ -8277,16 +8244,16 @@ var cn = class {
           opacity: 0.35,
           drift: 0.4,
         }),
-        new To({
+        new DustMotes({
           count: Math.floor(160 * e.density),
           box: [120, 60, 120],
-          center: [ce.pos[0], ce.pos[1] - 40, ce.pos[2] - 40],
+          center: [NEST.pos[0], NEST.pos[1] - 40, NEST.pos[2] - 40],
           color: 16763296,
           size: 0.12,
           opacity: 0.35,
           drift: 0.8,
         }),
-        new To({
+        new DustMotes({
           count: Math.floor(260 * e.density),
           box: [400, 120, 400],
           center: [-150, 60, -1e3],
@@ -8295,7 +8262,7 @@ var cn = class {
           opacity: 0.3,
           drift: 1.5,
         }),
-        new To({
+        new DustMotes({
           count: 28,
           box: [220, 110, 420],
           center: [-860, 75, -230],
@@ -8305,7 +8272,7 @@ var cn = class {
           drift: 0.7,
           seed: 5,
         }),
-        new To({
+        new DustMotes({
           count: Math.floor(90 * Math.max(0.6, e.density)),
           box: [3400, 140, 1700],
           center: [100, 80, 1350],
@@ -8317,14 +8284,14 @@ var cn = class {
         }),
       ]);
     for (let w of this.motes) n.add(w.points);
-    if (zr()) {
+    if (getLightBake()) {
       this.bakeStrength = { world: { value: 1 }, bugs: { value: 0.7 } };
       let w = new Set(this.grounds.grass.map((k) => k.mesh));
       this.bakedMaterials =
-        Fn([this.house.group, this.grounds.group, this.nest, this.bucket.group, this.cracks], this.bakeStrength.world, {
+        applyBakeToScene([this.house.group, this.grounds.group, this.nest, this.bucket.group, this.cracks], this.bakeStrength.world, {
           vertex: (k) => w.has(k),
         }) +
-        Fn(
+        applyBakeToScene(
           [
             this.tick.group,
             this.spider.group,
@@ -8360,11 +8327,11 @@ var cn = class {
       await i("Done");
   }
   waspAnchor(t, e) {
-    let n = ce.pos,
+    let n = NEST.pos,
       o = n[1] - 4,
-      r = Rt(0.17, 0.225, t),
-      a = Rt(0.33, 0.41, t),
-      i = -2.6 + 2.1 * Rt(0.215, 0.33, t),
+      r = smoothstep(0.17, 0.225, t),
+      a = smoothstep(0.33, 0.41, t),
+      i = -2.6 + 2.1 * smoothstep(0.215, 0.33, t),
       h = 7.5,
       l = [n[0] - 30, n[1] - 50, n[2] - 140],
       c = [n[0] + h * Math.cos(i), o - 2.5 + Math.sin(t * 90) * 0.8, n[2] + h * Math.sin(i)],
@@ -8382,28 +8349,28 @@ var cn = class {
       h = this.path.sample(n, this.sample),
       l = h.params;
     {
-      let U = i0(l.pull ?? 1, a.width / a.height);
+      let U = portraitPull(l.pull ?? 1, a.width / a.height);
       if (U !== 1) {
         for (let N = 0; N < 3; N++) h.pos[N] = h.look[N] + (h.pos[N] - h.look[N]) * U;
         h.r *= U;
       }
     }
-    (this.pointer.x = Te(this.pointer.x, o.x * r, 3, t)), (this.pointer.y = Te(this.pointer.y, o.y * r, 3, t));
-    let c = pe(n, 0.03, 0.065, 0.086, 0.106),
-      u = this._track || (this._track = new Q.Vector3());
+    (this.pointer.x = dampTo(this.pointer.x, o.x * r, 3, t)), (this.pointer.y = dampTo(this.pointer.y, o.y * r, 3, t));
+    let c = loopWindow(n, 0.03, 0.065, 0.086, 0.106),
+      u = this._track || (this._track = new THREE.Vector3());
     if (this.spider) {
-      let U = jt.anchor,
+      let U = SPIDER_SITE.anchor,
         N = a.width < a.height,
         j = N ? 1 : 0.8,
         P = N ? 3 : 1.6,
         V = (this.spider.position.x - U[0]) * j,
         Z = (this.spider.position.z - U[2]) * j;
-      (u.x = Te(u.x, V, P, t)), (u.z = Te(u.z, Z, P, t));
+      (u.x = dampTo(u.x, V, P, t)), (u.z = dampTo(u.z, Z, P, t));
     }
     let d = this._look.fromArray(h.look);
     (d.x += u.x * c), (d.z += u.z * c);
-    let p = this.inspect || (this.inspect = { id: null, amt: 0, sx: 0, sy: 0, p: new Q.Vector3() });
-    (p.amt = Te(p.amt, p.id ? 1 : 0, 2.2, t)),
+    let p = this.inspect || (this.inspect = { id: null, amt: 0, sx: 0, sy: 0, p: new THREE.Vector3() });
+    (p.amt = dampTo(p.amt, p.id ? 1 : 0, 2.2, t)),
       p.amt > 0.001 && (p.id && this.bugPosition(p.id, n, p.p), d.lerp(p.p, 0.55 * p.amt)),
       i.position.fromArray(h.pos),
       (i.position.x += u.x * c),
@@ -8424,7 +8391,7 @@ var cn = class {
     let m = Math.min(40, Math.max(0.18, h.r * 0.035)),
       b = this.shift.x * (l.shift ?? 1) * (1 - p.amt) + p.sx * p.amt,
       S = this.shift.y * (1 - p.amt) + p.sy * p.amt,
-      M = a0(h.fov, a.width / a.height) * (1 - 0.14 * p.amt);
+      M = portraitFov(h.fov, a.width / a.height) * (1 - 0.14 * p.amt);
     if (
       Math.abs(i.fov - M) > 1e-4 ||
       Math.abs(i.near - m) > 1e-4 ||
@@ -8441,13 +8408,13 @@ var cn = class {
         i.updateProjectionMatrix(),
         (this._shiftDirty = !1);
     }
-    i.updateMatrixWorld(), LwS.value.set(Math.round(i.position.x / 110) * 110, Math.round(i.position.z / 110) * 110);
+    i.updateMatrixWorld(), lawnSnap.value.set(Math.round(i.position.x / 110) * 110, Math.round(i.position.z / 110) * 110);
     let g = h.r;
     c > 0 && this.spider && (g += (i.position.distanceTo(this.spider.group.getWorldPosition(this._v2)) - g) * c),
       p.amt > 0.001 && (g += (i.position.distanceTo(p.p) - g) * p.amt),
       (a.dof.focus = g),
       (a.ao.radius = Math.min(60, Math.max(0.6, h.r * 0.06))),
-      (this._moving = Te(this._moving ?? 0, this.moving ? 1 : 0, this.moving ? 6 : 1.6, t)),
+      (this._moving = dampTo(this._moving ?? 0, this.moving ? 1 : 0, this.moving ? 6 : 1.6, t)),
       (a.dof.range = Math.max(0.05, h.r * l.aperture * (1 + 1.4 * this._moving))),
       (a.dof.maxBlur = a.quality.mobile ? 4 : 6.5),
       this._f.setFromMatrixColumn(i.matrixWorld, 2),
@@ -8462,13 +8429,13 @@ var cn = class {
     this.key.position.copy(d).addScaledVector(T, R),
       this.key.target.position.copy(d),
       this.key.target.updateMatrixWorld(),
-      xs.keyDir.value.subVectors(this.key.position, d).normalize(),
-      xs.glowDir.value.copy(this.glow.position).sub(this.glow.target.position).normalize(),
-      (xs.viewH.value = this.engine.height * this.engine.pixelRatio),
+      webLighting.keyDir.value.subVectors(this.key.position, d).normalize(),
+      webLighting.glowDir.value.copy(this.glow.position).sub(this.glow.target.position).normalize(),
+      (webLighting.viewH.value = this.engine.height * this.engine.pixelRatio),
       (this.key.intensity = 3.6 * l.key);
-    let v = Un(l.tod ?? 1, this.light);
+    let v = skyState(l.tod ?? 1, this.light);
     this.applyTimeOfDay(v, i);
-    let E = this.bakedMaterials && kr.bakeOn.value > 0.5 ? (l.amb ?? 1) : 1;
+    let E = this.bakedMaterials && bakeUniformsRef.bakeOn.value > 0.5 ? (l.amb ?? 1) : 1;
     (this.hemi.intensity = v.hemiI * E),
       (this.scene.environmentIntensity = v.envI * E),
       (a.renderer.toneMappingExposure = l.exposure * v.exposure * (1 + 0.5 * (E - 1)) * (window.__tmExposure || a.exposureScale || 1));
@@ -8477,36 +8444,36 @@ var cn = class {
       (w.far = R * 3.5),
       (this.key.shadow.bias = -4e-4),
       (this.key.shadow.normalBias = h.r * 0.004),
-      (ns.strength.value = l.rim),
-      (ns.power.value = 3.2);
+      (RIM_LIGHT.strength.value = l.rim),
+      (RIM_LIGHT.power.value = 3.2);
     let k = Math.min(t, 1 / 20) * (r ? 1 : 0.15),
       A = e,
       _ = (U, N) => {
         U.visible !== N && (U.visible = N);
       },
-      q = pe(n, 0.9, 0.93, 0.2, 0.24) > 0;
+      q = loopWindow(n, 0.9, 0.93, 0.2, 0.24) > 0;
     _(this.spider.group, q),
       _(this.spider.limbRoot, q),
-      _(this.wasp.group, pe(n, 0.14, 0.16, 0.42, 0.44) > 0),
-      this.colony3.setVisible(pe(n, 0.14, 0.16, 0.36, 0.38) > 0);
-    let L = pe(n, 0.33, 0.35, 0.6, 0.62) > 0;
+      _(this.wasp.group, loopWindow(n, 0.14, 0.16, 0.42, 0.44) > 0),
+      this.colony3.setVisible(loopWindow(n, 0.14, 0.16, 0.36, 0.38) > 0);
+    let L = loopWindow(n, 0.33, 0.35, 0.6, 0.62) > 0;
     _(this.hero.group, L);
     for (let U of this.swarm) _(U.mq.group, L);
-    let z = pe(n, 0.36, 0.38, 0.52, 0.54) > 0;
+    let z = loopWindow(n, 0.36, 0.38, 0.52, 0.54) > 0;
     if (
       (_(this.tick.group, z),
       z && this.tick.update(A),
-      _(this.colony.group, pe(n, 0.55, 0.57, 0.76, 0.78) > 0),
+      _(this.colony.group, loopWindow(n, 0.55, 0.57, 0.76, 0.78) > 0),
       this.engine.quality.mobile && this._antShadows)
     ) {
       let U = h.r < 150 && n > 0.6 && n < 0.7;
       U !== this.colony.bodies.castShadow && (this.colony.bodies.castShadow = this.colony.legs.castShadow = U);
     }
     if (q) {
-      let U = r && this._pointerActive ? this.pointerOn(jt.slab.top) : null;
+      let U = r && this._pointerActive ? this.pointerOn(SPIDER_SITE.slab.top) : null;
       this.spider.update(k, A, U, 1);
     }
-    if (pe(n, 0.14, 0.16, 0.42, 0.44) > 0) {
+    if (loopWindow(n, 0.14, 0.16, 0.42, 0.44) > 0) {
       this.waspAnchor(n, this.waspHome),
         this.wasp.home.copy(this.waspHome),
         e - (this._waspSeen ?? -10) > 0.5 && (this.wasp.prevHome?.copy(this.waspHome), this.wasp.homeVel?.set(0, 0, 0)),
@@ -8517,9 +8484,9 @@ var cn = class {
         let N = i.position.distanceTo(this.wasp.position);
         U = this._att.copy(this.ray.ray.direction).multiplyScalar(N).add(this.ray.ray.origin);
       }
-      this.wasp.update(k, A, U, 1), pe(n, 0.14, 0.16, 0.36, 0.38) > 0 && this.colony3.update(k, A, r ? 1 : 0.15);
+      this.wasp.update(k, A, U, 1), loopWindow(n, 0.14, 0.16, 0.36, 0.38) > 0 && this.colony3.update(k, A, r ? 1 : 0.15);
     }
-    if ((r && this.grounds.cellar && pe(n, 0.1, 0.115, 0.175, 0.2) > 0 && la(this.grounds.cellar, A), pe(n, 0.33, 0.35, 0.6, 0.62) > 0)) {
+    if ((r && this.grounds.cellar && loopWindow(n, 0.1, 0.115, 0.175, 0.2) > 0 && animateCellarSpider(this.grounds.cellar, A), loopWindow(n, 0.33, 0.35, 0.6, 0.62) > 0)) {
       /* At the tick stop the mosquito does not hang in the frame: after a beat it flies on along
          its route and out of the picture, and waits ahead until the film catches it up. */
       let mqp = n;
@@ -8529,16 +8496,16 @@ var cn = class {
           if (this._mqIdle > 0.7)
             (this._mqV = Math.min(0.017, (this._mqV || 0) + 0.011 * k)), (this._mqA = Math.min(0.497, Math.max(this._mqA || n, n) + this._mqV * k));
         } else this._mqIdle = 0;
-        this._mqA > n && (mqp = n + (this._mqA - n) * Rt(0.44, 0.452, n));
+        this._mqA > n && (mqp = n + (this._mqA - n) * smoothstep(0.44, 0.452, n));
       } else (this._mqA = 0), (this._mqV = 0), (this._mqIdle = 0);
-      let U = vo(mqp, this._mq || (this._mq = [0, 0, 0])),
-        N = Rt(0.524, 0.536, n),
-        j = Rt(0.512, 0.533, n),
+      let U = mosquitoAt(mqp, this._mq || (this._mq = [0, 0, 0])),
+        N = smoothstep(0.524, 0.536, n),
+        j = smoothstep(0.512, 0.533, n),
         P = 1 - j * 0.9;
       this.hero.group.position.set(
-        U[0] + (Ht(A * 0.8, 3) * 0.5 + this.pointer.x * 0.5) * P,
-        U[1] + (Ht(A * 1.1, 4) * 0.35 + Math.sin(A * 2.4) * 0.08 + this.pointer.y * 0.3) * P,
-        U[2] + Ht(A * 0.7, 5) * 0.5 * P,
+        U[0] + (noise1d(A * 0.8, 3) * 0.5 + this.pointer.x * 0.5) * P,
+        U[1] + (noise1d(A * 1.1, 4) * 0.35 + Math.sin(A * 2.4) * 0.08 + this.pointer.y * 0.3) * P,
+        U[2] + noise1d(A * 0.7, 5) * 0.5 * P,
       ),
         N > 0 && this.hero.group.position.lerp(this.landing.pos, N),
         this.hero.update(k, A, 1, N, this.landQuat),
@@ -8547,14 +8514,14 @@ var cn = class {
         this.bucket.update(A, i);
       for (let V of this.swarm)
         V.mq.group.position.set(
-          V.base.x + Ht(A * 0.35 + V.seed, 40 + V.seed) * V.amp,
-          V.base.y + Ht(A * 0.45 + V.seed, 50 + V.seed) * V.amp * 0.4,
-          V.base.z + Ht(A * 0.3 + V.seed, 60 + V.seed) * V.amp,
+          V.base.x + noise1d(A * 0.35 + V.seed, 40 + V.seed) * V.amp,
+          V.base.y + noise1d(A * 0.45 + V.seed, 50 + V.seed) * V.amp * 0.4,
+          V.base.z + noise1d(A * 0.3 + V.seed, 60 + V.seed) * V.amp,
         ),
           V.mq.update(k, A + V.seed, 1);
     }
-    if (pe(n, 0.55, 0.57, 0.76, 0.78) > 0) {
-      let U = r && this._pointerActive ? this.pointerOn(Gt.top) : null;
+    if (loopWindow(n, 0.55, 0.57, 0.76, 0.78) > 0) {
+      let U = r && this._pointerActive ? this.pointerOn(PATIO.top) : null;
       this.colony.update(k, A, U, 1);
     }
     for (let U of this.grounds.grass) U.uniforms.time.value = A;
@@ -8565,14 +8532,14 @@ var cn = class {
       O = { foundation: [0, 0.45], openings: [0.25, 0.7], eaves: [0.45, 0.85], utility: [0.6, 1] };
     for (let [U, N] of Object.entries(this.house.traces)) {
       let [j, P] = O[U],
-        V = Rt(j, P, G) * 1.05,
+        V = smoothstep(j, P, G) * 1.05,
         Z = this.hoverGroup === U ? 1 : 0;
       for (let st of N) {
         let at = st.material.uniforms;
         (at.reveal.value = V), (at.time.value = A), (at.hover.value += (Z - at.hover.value) * Math.min(1, t * 6)), (st.visible = V > 0.001);
       }
     }
-    (this.house.band.material.uniforms.reveal.value = Rt(0.1, 0.6, G)), (this.house.band.visible = G > 0.01), (this.traceLevel = G);
+    (this.house.band.material.uniforms.reveal.value = smoothstep(0.1, 0.6, G)), (this.house.band.visible = G > 0.01), (this.traceLevel = G);
   }
   applyTimeOfDay(t, e) {
     let n = this.engine,
@@ -8587,16 +8554,16 @@ var cn = class {
       (this.glow.intensity = t.sunI),
       this.glow.position.copy(t.sunDir).multiplyScalar(5e3),
       this.scene.fog.color.copy(t.fogCol),
-      (fe.sun.x = t.sunDir.x),
-      (fe.sun.y = t.sunDir.y),
-      (fe.sun.z = t.sunDir.z),
-      (fe.sunCol.x = t.hazeSunCol.r),
-      (fe.sunCol.y = t.hazeSunCol.g),
-      (fe.sunCol.z = t.hazeSunCol.b),
-      (fe.params.x = t.hazeDensity),
-      (fe.params.y = t.hazeFalloff),
-      (fe.params.z = t.hazeLobe),
-      (fe.params.w = 1),
+      (atmosphere.sun.x = t.sunDir.x),
+      (atmosphere.sun.y = t.sunDir.y),
+      (atmosphere.sun.z = t.sunDir.z),
+      (atmosphere.sunCol.x = t.hazeSunCol.r),
+      (atmosphere.sunCol.y = t.hazeSunCol.g),
+      (atmosphere.sunCol.z = t.hazeSunCol.b),
+      (atmosphere.params.x = t.hazeDensity),
+      (atmosphere.params.y = t.hazeFalloff),
+      (atmosphere.params.z = t.hazeLobe),
+      (atmosphere.params.w = 1),
       this.key.color.copy(t.keyCol);
     let a = t.lights;
     for (let u of this.practicals) u.l.intensity = u.base * a;
@@ -8608,10 +8575,10 @@ var cn = class {
     this.grounds.bulbMat.color
       .copy(this.bulbBase)
       .multiplyScalar(0.06 + 0.94 * a)
-      .add(this._glass || (this._glass = new Q.Color(0.28, 0.27, 0.25))),
+      .add(this._glass || (this._glass = new THREE.Color(0.28, 0.27, 0.25))),
       this.grounds.nbWin.color.copy(this.nbBase).multiplyScalar(0.05 + 0.95 * a);
     for (let u of this.fireflies || []) u.uniforms.opacity.value = 0.75 * Math.max(0, (t.tod - 0.7) / 0.3);
-    let i = this._sunW || (this._sunW = new Q.Vector3()),
+    let i = this._sunW || (this._sunW = new THREE.Vector3()),
       h = this._v.setFromMatrixColumn(e.matrixWorld, 2).negate(),
       l = h.dot(t.sunDir);
     i.copy(t.sunDir).multiplyScalar(2e4).add(e.position).project(e);
@@ -8619,12 +8586,12 @@ var cn = class {
     (n.shafts.x = i.x * 0.5 + 0.5),
       (n.shafts.y = i.y * 0.5 + 0.5),
       (n.shafts.strength = t.shafts * c * c * (3 - 2 * c)),
-      (this.brightView = t.shafts * Rt(0.62, 0.9, l) * Rt(-0.4, -0.08, h.y)),
+      (this.brightView = t.shafts * smoothstep(0.62, 0.9, l) * smoothstep(-0.4, -0.08, h.y)),
       n.shafts.color.copy(t.sunCol).multiplyScalar(0.22),
       (n.grade.warm = t.gradeWarm);
   }
   setPointer(t, e, n) {
-    (this._pnd = (this._pnd || new Q.Vector2()).set(t, e)), (this._pointerActive = n);
+    (this._pnd = (this._pnd || new THREE.Vector2()).set(t, e)), (this._pointerActive = n);
   }
   pointerOn(t) {
     return (
@@ -8640,15 +8607,15 @@ var cn = class {
       case "cellar":
         return n.set(-611, 40.5, -338);
       case "funnel":
-        return n.set(X.x0 + 11, 268.5, -414.3);
+        return n.set(HOUSE.x0 + 11, 268.5, -414.3);
       case "wasps":
-        return n.set(ce.pos[0], ce.pos[1] - 4, ce.pos[2]);
+        return n.set(NEST.pos[0], NEST.pos[1] - 4, NEST.pos[2]);
       case "mosquito":
         return this.hero.group.getWorldPosition(n);
       case "tick":
         return this.tick.root.getWorldPosition(n);
       case "larvae":
-        return n.set(ut.bucket[0] - 1, Be - 1.5, ut.bucket[2] - 5);
+        return n.set(YARD.bucket[0] - 1, WATER_LEVEL - 1.5, YARD.bucket[2] - 5);
       case "ants": {
         let o = [
             [0.612, 60, 1, -797],
@@ -8673,10 +8640,10 @@ var cn = class {
   }
   projectBugs(t, e, n, o, r = {}) {
     let a = this._v;
-    for (let i in Ra) {
+    for (let i in CREATURE_STOPS) {
       let h = r[i] || (r[i] = { x: 0, y: 0, on: !1 });
       (h.on = !1),
-        !(!o || !Ra[i].some((l) => Math.abs(n - l) < 0.004)) &&
+        !(!o || !CREATURE_STOPS[i].some((l) => Math.abs(n - l) < 0.004)) &&
           (this.bugPosition(i, n, a).project(this.camera),
           (h.x = (a.x * 0.5 + 0.5) * t),
           (h.y = (-a.y * 0.5 + 0.5) * e),
@@ -8702,12 +8669,12 @@ var cn = class {
     );
   }
 };
-var me = (s) => s - Math.floor(s),
-  c0 = (s, t) => {
-    let e = me(t - s);
+var wrap01 = (s) => s - Math.floor(s),
+  loopDelta = (s, t) => {
+    let e = wrap01(t - s);
     return e > 0.5 ? e - 1 : e;
   },
-  ln = class {
+  ScrollJourney = class {
     constructor({ loopPx: t = 1e4, smoothTime: e = 0.2, maxLead: n = 0.045 } = {}) {
       (this.loopPx = t),
         (this.smoothTime = e),
@@ -8832,7 +8799,7 @@ var me = (s) => s - Math.floor(s),
         this.stops.length && (this.at = this.nearestStop(t));
     }
     get phase() {
-      return me(this.current);
+      return wrap01(this.current);
     }
     get loops() {
       return Math.floor(this.current);
@@ -8857,12 +8824,12 @@ var me = (s) => s - Math.floor(s),
         return;
       }
       if (!this.stations.length) return;
-      let e = me(this.mode === "stations" ? this.current : this.target),
+      let e = wrap01(this.mode === "stations" ? this.current : this.target),
         n = this.stations,
         o = null;
       for (let a of n) {
-        let i = me(a - e);
-        t < 0 && (i = me(e - a)), !(i < 0.004) && (o === null || i < o) && (o = i);
+        let i = wrap01(a - e);
+        t < 0 && (i = wrap01(e - a)), !(i < 0.004) && (o === null || i < o) && (o = i);
       }
       if (o === null) return;
       let r = (this.mode === "stations" ? this.current : this.target) + t * o;
@@ -8876,7 +8843,7 @@ var me = (s) => s - Math.floor(s),
       (this.inertia = 0), (this.tween = { from: this.target, to: t, t: 0, dur: e });
     }
     goToPhase(t) {
-      let e = this.target + c0(this.target, t),
+      let e = this.target + loopDelta(this.target, t),
         n = Math.abs(e - this.target);
       if (this.stops.length) {
         let o = this.nearestStop(e),
@@ -9098,7 +9065,7 @@ var me = (s) => s - Math.floor(s),
         });
     }
   };
-var Ne = {
+var SITE = {
   LOGO_SRC: "",
   FORM_ENDPOINT: "",
   PORTAL_URL: "",
@@ -9107,8 +9074,8 @@ var Ne = {
   PHONE_DISPLAY: "870-919-7114",
   EMAIL: "gmail@allseasonpestllc.com",
 };
-var Sa = (s, t = document) => t.querySelector(s),
-  Ss = {
+var selectOne2 = (s, t = document) => t.querySelector(s),
+  FIELD_GUIDE = {
     recluse: [
       "Brown recluse",
       "Loxosceles reclusa",
@@ -9174,55 +9141,55 @@ var Sa = (s, t = document) => t.querySelector(s),
       "General pest (spiders, ants and more)",
     ],
   },
-  Ho = Object.keys(Ss),
-  ka = "asp-fieldguide";
-function l0() {
+  FIELD_IDS = Object.keys(FIELD_GUIDE),
+  FIELD_KEY = "asp-fieldguide";
+function loadFound() {
   try {
-    return new Set(JSON.parse(localStorage.getItem(ka) || "[]").filter((s) => Ss[s]));
+    return new Set(JSON.parse(localStorage.getItem(FIELD_KEY) || "[]").filter((s) => FIELD_GUIDE[s]));
   } catch {
     return new Set();
   }
 }
-function h0(s) {
+function saveFound(s) {
   try {
-    localStorage.setItem(ka, JSON.stringify([...s]));
+    localStorage.setItem(FIELD_KEY, JSON.stringify([...s]));
   } catch {}
 }
-function za({ open: s }) {
-  let t = Sa("#glints"),
-    e = Sa("#fieldCount"),
-    n = l0(),
+function setupFieldGuide({ open: s }) {
+  let t = selectOne2("#glints"),
+    e = selectOne2("#fieldCount"),
+    n = loadFound(),
     o = {};
-  for (let i of Ho) {
+  for (let i of FIELD_IDS) {
     let h = document.createElement("button");
     (h.type = "button"),
       (h.className = "glint"),
       (h.dataset.bug = i),
       (h.tabIndex = -1),
       h.setAttribute("aria-hidden", "true"),
-      (h.innerHTML = `<span class="glint-ring" aria-hidden="true"></span><span class="sr">Identify: ${Ss[i][0]}</span>`),
+      (h.innerHTML = `<span class="glint-ring" aria-hidden="true"></span><span class="sr">Identify: ${FIELD_GUIDE[i][0]}</span>`),
       h.addEventListener("click", () => a(i)),
       t.appendChild(h),
       (o[i] = h);
   }
   let r = () => {
     (e.querySelector("b").textContent = String(n.size)),
-      e.setAttribute("aria-label", `Pests found: ${n.size} of ${Ho.length}. Tap the glint on a creature to identify it.`),
-      e.classList.toggle("done", n.size === Ho.length),
+      e.setAttribute("aria-label", `Pests found: ${n.size} of ${FIELD_IDS.length}. Tap the glint on a creature to identify it.`),
+      e.classList.toggle("done", n.size === FIELD_IDS.length),
       (e.hidden = !1);
-    for (let i of Ho) o[i].classList.toggle("found", n.has(i));
+    for (let i of FIELD_IDS) o[i].classList.toggle("found", n.has(i));
   };
   r();
   function a(i) {
     let h = !n.has(i);
-    n.add(i), h0(n), r(), s(i, { all: h && n.size === Ho.length });
+    n.add(i), saveFound(n), r(), s(i, { all: h && n.size === FIELD_IDS.length });
   }
   return (
-    e.addEventListener("click", () => s(null, { all: n.size === Ho.length, list: !0 })),
+    e.addEventListener("click", () => s(null, { all: n.size === FIELD_IDS.length, list: !0 })),
     {
       found: n,
       update(i) {
-        for (let h of Ho) {
+        for (let h of FIELD_IDS) {
           let l = o[h],
             c = i[h],
             u = !!(c && c.on);
@@ -9238,7 +9205,7 @@ function za({ open: s }) {
     }
   );
 }
-function Ca(s, t, { all: e = !1, found: n = new Set() } = {}) {
+function fillBugCard(s, t, { all: e = !1, found: n = new Set() } = {}) {
   let o = s.querySelector(".bug-h"),
     r = s.querySelector(".bug-sci"),
     a = s.querySelector(".bug-body"),
@@ -9249,7 +9216,7 @@ function Ca(s, t, { all: e = !1, found: n = new Set() } = {}) {
     return u && (p.className = u), (p.textContent = d), a.appendChild(p), p;
   };
   if (t) {
-    let [c, u, d, p, f, m] = Ss[t];
+    let [c, u, d, p, f, m] = FIELD_GUIDE[t];
     (o.textContent = c),
       (r.textContent = u),
       (r.hidden = !1),
@@ -9273,17 +9240,17 @@ function Ca(s, t, { all: e = !1, found: n = new Set() } = {}) {
     (d.textContent = "We find them for a living."), c.append(u, d);
   }
   let l = h("ol", "bug-list", "");
-  for (let c of Ho) {
+  for (let c of FIELD_IDS) {
     let u = document.createElement("li");
     (u.className = n.has(c) ? "got" : ""),
-      (u.textContent = n.has(c) ? Ss[c][0] : "Not found yet"),
+      (u.textContent = n.has(c) ? FIELD_GUIDE[c][0] : "Not found yet"),
       c === t && u.classList.add("here"),
       l.appendChild(u);
   }
 }
-var rt = (s, t = document) => t.querySelector(s),
-  hs = (s, t = document) => Array.from(t.querySelectorAll(s)),
-  Zn = {
+var selectOne = (s, t = document) => t.querySelector(s),
+  selectAll = (s, t = document) => Array.from(t.querySelectorAll(s)),
+  HOTSPOT_INFO = {
     foundation: [
       "Foundation line",
       "Where crawling pests make first contact with the home. Cracks, expansion joints and the siding seam become highways in.",
@@ -9310,141 +9277,141 @@ var rt = (s, t = document) => t.querySelector(s),
       "We treat where lines and pipes enter the house, the gaps most often left open.",
     ],
   },
-  Ue = ["services", "about", "areas", "request"],
-  Lo = !1,
-  hn = null,
-  un = () => {},
-  pn = () => Lo;
-function _a({ onMotionChange: s, onDrawer: t } = {}) {
-  (un = t || un), d0(), u0(), p0(), f0(), m0(), E0(), w0(s);
+  PANELS = ["services", "about", "areas", "request"],
+  drawerOpen = !1,
+  lastFocus = null,
+  onDrawer = () => {},
+  isDrawerOpen = () => drawerOpen;
+function setupUi({ onMotionChange: s, onDrawer: t } = {}) {
+  (onDrawer = t || onDrawer), setupLogo(), setupPanelLinks(), setupCopyButtons(), setupForm(), setupAreaMap(), setupTestimonials(), setupMotionToggle(s);
 }
-function Cs() {
+function showFallback() {
   document.documentElement.classList.add("no-webgl");
-  let s = rt("#drawer");
+  let s = selectOne("#drawer");
   (s.hidden = !1),
     s.removeAttribute("role"),
     s.removeAttribute("aria-modal"),
-    hs(".panel").forEach((t) => {
-      t.id !== "bug" && (t.id !== "testimonials" || Ne.TESTIMONIALS.length) && (t.hidden = !1);
+    selectAll(".panel").forEach((t) => {
+      t.id !== "bug" && (t.id !== "testimonials" || SITE.TESTIMONIALS.length) && (t.hidden = !1);
     }),
-    hs(".beat").forEach((t) => t.removeAttribute("inert")),
-    rt("#loader").classList.add("done");
+    selectAll(".beat").forEach((t) => t.removeAttribute("inert")),
+    selectOne("#loader").classList.add("done");
 }
-function d0() {
-  if (Ne.LOGO_SRC) {
-    let s = rt("#brandLogo"),
+function setupLogo() {
+  if (SITE.LOGO_SRC) {
+    let s = selectOne("#brandLogo"),
       t = new Image();
     (t.alt = "All Season Pest Control"),
-      (t.src = Ne.LOGO_SRC),
+      (t.src = SITE.LOGO_SRC),
       (t.decoding = "async"),
       s.appendChild(t),
       (s.hidden = !1),
-      (rt("#brandWord").hidden = !0);
+      (selectOne("#brandWord").hidden = !0);
   }
-  Ne.PORTAL_URL &&
-    hs(".portal-link").forEach((s) => {
-      (s.href = Ne.PORTAL_URL), (s.hidden = !1), (s.target = "_blank"), (s.rel = "noopener");
+  SITE.PORTAL_URL &&
+    selectAll(".portal-link").forEach((s) => {
+      (s.href = SITE.PORTAL_URL), (s.hidden = !1), (s.target = "_blank"), (s.rel = "noopener");
     });
 }
-function Qn(s, { focusPanel: t = !1 } = {}) {
-  Jn(null);
-  for (let e of Ue) {
+function showPanel(s, { focusPanel: t = !1 } = {}) {
+  setBugMode(null);
+  for (let e of PANELS) {
     let n = e === s,
-      o = rt(`#tab-${e}`);
-    o.setAttribute("aria-selected", String(n)), (o.tabIndex = n ? 0 : -1), (rt(`#${e}`).hidden = !n);
+      o = selectOne(`#tab-${e}`);
+    o.setAttribute("aria-selected", String(n)), (o.tabIndex = n ? 0 : -1), (selectOne(`#${e}`).hidden = !n);
   }
-  (rt("#drawerBody").scrollTop = 0), (rt("#drawer").scrollTop = 0), t && rt(`#${s}`).focus({ preventScroll: !0 });
+  (selectOne("#drawerBody").scrollTop = 0), (selectOne("#drawer").scrollTop = 0), t && selectOne(`#${s}`).focus({ preventScroll: !0 });
   try {
     history.replaceState(null, "", `#${s}`);
   } catch {}
 }
-function Va() {
-  let s = rt("#drawer"),
-    t = rt("#drawerBackdrop");
-  if (!Lo) {
-    (hn = document.activeElement), (s.hidden = !1), (t.hidden = !1);
-    for (let e of [rt("#top"), rt("#hud"), rt("#hotspots"), rt("#glints"), rt("#nav"), rt(".skip")]) e?.setAttribute("inert", "");
+function openDrawer() {
+  let s = selectOne("#drawer"),
+    t = selectOne("#drawerBackdrop");
+  if (!drawerOpen) {
+    (lastFocus = document.activeElement), (s.hidden = !1), (t.hidden = !1);
+    for (let e of [selectOne("#top"), selectOne("#hud"), selectOne("#hotspots"), selectOne("#glints"), selectOne("#nav"), selectOne(".skip")]) e?.setAttribute("inert", "");
     requestAnimationFrame(() => {
       s.classList.add("on"), t.classList.add("on");
     }),
-      (Lo = !0),
-      un(!0);
+      (drawerOpen = !0),
+      onDrawer(!0);
   }
 }
-function dn(s = "services", { service: t } = {}) {
-  if ((Ue.includes(s) || (s = "services"), document.documentElement.classList.contains("no-webgl"))) {
-    rt(`#${s}`)?.scrollIntoView({ behavior: "smooth" });
+function openPanel(s = "services", { service: t } = {}) {
+  if ((PANELS.includes(s) || (s = "services"), document.documentElement.classList.contains("no-webgl"))) {
+    selectOne(`#${s}`)?.scrollIntoView({ behavior: "smooth" });
     return;
   }
-  if ((Va(), Jn(null), t)) {
-    let e = rt("#qService");
+  if ((openDrawer(), setBugMode(null), t)) {
+    let e = selectOne("#qService");
     e && (e.value = t);
   }
-  Qn(s), requestAnimationFrame(() => rt(`#tab-${s}`).focus({ preventScroll: !0 }));
+  showPanel(s), requestAnimationFrame(() => selectOne(`#tab-${s}`).focus({ preventScroll: !0 }));
 }
-var Kn = () => {};
-function Aa(s) {
-  Kn = s;
+var onBug = () => {};
+function setOnBug(s) {
+  onBug = s;
 }
-function Pa(s, { all: t = !1, found: e } = {}) {
-  Va();
-  let n = rt("#bug");
-  Ca(n, s, { all: t, found: e });
-  for (let o of Ue) {
-    let r = rt(`#tab-${o}`);
-    r.setAttribute("aria-selected", "false"), (r.tabIndex = o === "services" ? 0 : -1), (rt(`#${o}`).hidden = !0);
+function openBug(s, { all: t = !1, found: e } = {}) {
+  openDrawer();
+  let n = selectOne("#bug");
+  fillBugCard(n, s, { all: t, found: e });
+  for (let o of PANELS) {
+    let r = selectOne(`#tab-${o}`);
+    r.setAttribute("aria-selected", "false"), (r.tabIndex = o === "services" ? 0 : -1), (selectOne(`#${o}`).hidden = !0);
   }
   (n.hidden = !1),
-    (rt("#drawerBody").scrollTop = 0),
-    (rt("#drawer").scrollTop = 0),
-    Jn(s),
+    (selectOne("#drawerBody").scrollTop = 0),
+    (selectOne("#drawer").scrollTop = 0),
+    setBugMode(s),
     requestAnimationFrame(() => n.focus({ preventScroll: !0 }));
 }
-function Jn(s) {
+function setBugMode(s) {
   let t = s != null;
-  rt("#drawer").classList.toggle("bug-mode", t),
-    rt("#drawerBackdrop").classList.toggle("bug-mode", t),
-    t || (rt("#bug").hidden = !0),
-    Kn(t ? s : null);
+  selectOne("#drawer").classList.toggle("bug-mode", t),
+    selectOne("#drawerBackdrop").classList.toggle("bug-mode", t),
+    t || (selectOne("#bug").hidden = !0),
+    onBug(t ? s : null);
 }
-function zs() {
-  if (!Lo) return;
-  let s = rt("#drawer"),
-    t = rt("#drawerBackdrop");
+function closeDrawer() {
+  if (!drawerOpen) return;
+  let s = selectOne("#drawer"),
+    t = selectOne("#drawerBackdrop");
   s.classList.remove("on"), t.classList.remove("on");
-  for (let e of [rt("#top"), rt("#hud"), rt("#hotspots"), rt("#glints"), rt("#nav"), rt(".skip")]) e?.removeAttribute("inert");
-  Kn(null),
-    (Lo = !1),
-    un(!1),
+  for (let e of [selectOne("#top"), selectOne("#hud"), selectOne("#hotspots"), selectOne("#glints"), selectOne("#nav"), selectOne(".skip")]) e?.removeAttribute("inert");
+  onBug(null),
+    (drawerOpen = !1),
+    onDrawer(!1),
     setTimeout(() => {
-      Lo || ((s.hidden = !0), (t.hidden = !0));
+      drawerOpen || ((s.hidden = !0), (t.hidden = !0));
     }, 450);
   try {
     history.replaceState(null, "", location.pathname + location.search);
   } catch {}
-  (hn && document.contains(hn) ? hn : rt("#brandLink"))?.focus({ preventScroll: !0 });
+  (lastFocus && document.contains(lastFocus) ? lastFocus : selectOne("#brandLink"))?.focus({ preventScroll: !0 });
 }
-function u0() {
+function setupPanelLinks() {
   document.addEventListener("click", (s) => {
     let t = s.target.closest("[data-panel]");
-    t && (s.preventDefault(), dn(t.dataset.panel, { service: t.dataset.service }));
+    t && (s.preventDefault(), openPanel(t.dataset.panel, { service: t.dataset.service }));
   }),
-    rt(".skip").addEventListener("click", (s) => {
-      s.preventDefault(), dn("services");
+    selectOne(".skip").addEventListener("click", (s) => {
+      s.preventDefault(), openPanel("services");
     }),
-    rt("#menuBtn").addEventListener("click", () => dn("services")),
-    rt("#drawerClose").addEventListener("click", zs),
-    rt("#drawerBackdrop").addEventListener("click", zs);
-  for (let s of Ue) rt(`#tab-${s}`).addEventListener("click", () => Qn(s));
-  rt(".tabs").addEventListener("keydown", (s) => {
-    let t = Ue.findIndex((n) => rt(`#tab-${n}`) === document.activeElement);
+    selectOne("#menuBtn").addEventListener("click", () => openPanel("services")),
+    selectOne("#drawerClose").addEventListener("click", closeDrawer),
+    selectOne("#drawerBackdrop").addEventListener("click", closeDrawer);
+  for (let s of PANELS) selectOne(`#tab-${s}`).addEventListener("click", () => showPanel(s));
+  selectOne(".tabs").addEventListener("keydown", (s) => {
+    let t = PANELS.findIndex((n) => selectOne(`#tab-${n}`) === document.activeElement);
     if (t < 0) return;
     let e = null;
-    s.key === "ArrowRight" && (e = (t + 1) % Ue.length),
-      s.key === "ArrowLeft" && (e = (t - 1 + Ue.length) % Ue.length),
+    s.key === "ArrowRight" && (e = (t + 1) % PANELS.length),
+      s.key === "ArrowLeft" && (e = (t - 1 + PANELS.length) % PANELS.length),
       s.key === "Home" && (e = 0),
-      s.key === "End" && (e = Ue.length - 1),
-      e !== null && (s.preventDefault(), Qn(Ue[e]), rt(`#tab-${Ue[e]}`).focus());
+      s.key === "End" && (e = PANELS.length - 1),
+      e !== null && (s.preventDefault(), showPanel(PANELS[e]), selectOne(`#tab-${PANELS[e]}`).focus());
   }),
     document.addEventListener(
       "keydown",
@@ -9455,13 +9422,13 @@ function u0() {
     ),
     document.addEventListener("pointerdown", () => document.documentElement.classList.remove("kbd"), { capture: !0, passive: !0 }),
     document.addEventListener("keydown", (s) => {
-      if (!Lo) return;
+      if (!drawerOpen) return;
       if (s.key === "Escape") {
-        s.preventDefault(), zs();
+        s.preventDefault(), closeDrawer();
         return;
       }
       if (s.key !== "Tab") return;
-      let t = hs(
+      let t = selectAll(
         '#drawer a[href], #drawer button:not([disabled]), #drawer input, #drawer select, #drawer textarea, #drawer [tabindex="0"]',
       ).filter((o) => o.offsetParent !== null && !o.closest("[hidden]"));
       if (!t.length) return;
@@ -9471,14 +9438,14 @@ function u0() {
         ? (s.preventDefault(), n.focus())
         : !s.shiftKey && document.activeElement === n && (s.preventDefault(), e.focus());
     }),
-    window.addEventListener("hashchange", () => tr());
+    window.addEventListener("hashchange", () => openFromHash());
 }
-function tr() {
+function openFromHash() {
   let s = (location.hash || "").slice(1),
     t = s === "contact" ? "request" : s;
-  return Ue.includes(t) ? (dn(t), !0) : !1;
+  return PANELS.includes(t) ? (openPanel(t), !0) : !1;
 }
-async function Ga(s, t) {
+async function copyText(s, t) {
   let e = t.textContent;
   try {
     await navigator.clipboard.writeText(s), (t.textContent = "Copied");
@@ -9496,20 +9463,20 @@ async function Ga(s, t) {
     t.textContent = e;
   }, 1800);
 }
-function p0() {
-  hs("button.copy-btn").forEach((s) => s.addEventListener("click", () => Ga(s.dataset.copy, s)));
+function setupCopyButtons() {
+  selectAll("button.copy-btn").forEach((s) => s.addEventListener("click", () => copyText(s.dataset.copy, s)));
 }
-function f0() {
-  let s = rt("#quoteForm"),
-    t = rt("#formStatus"),
-    e = rt("#handoff"),
-    n = rt("#qSubmit"),
-    o = hs("[required]", s);
+function setupForm() {
+  let s = selectOne("#quoteForm"),
+    t = selectOne("#formStatus"),
+    e = selectOne("#handoff"),
+    n = selectOne("#qSubmit"),
+    o = selectAll("[required]", s);
   o.forEach((a) => a.addEventListener("input", () => a.removeAttribute("aria-invalid"))),
     s.addEventListener("submit", async (a) => {
       a.preventDefault(), (t.className = "form-status");
       let i = o.filter((d) => !d.value.trim()),
-        h = rt("#qEmail"),
+        h = selectOne("#qEmail"),
         l = h.value.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(h.value.trim());
       if (
         (o.forEach((d) => {
@@ -9544,10 +9511,10 @@ function f0() {
           c.details,
         ].filter((d) => d !== null).join(`
 `);
-      if (Ne.FORM_ENDPOINT) {
+      if (SITE.FORM_ENDPOINT) {
         (n.disabled = !0), (n.textContent = "Sending\u2026");
         try {
-          let d = await fetch(Ne.FORM_ENDPOINT, {
+          let d = await fetch(SITE.FORM_ENDPOINT, {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify({ ...c, _subject: `Service request: ${c.service}` }),
@@ -9567,20 +9534,20 @@ function f0() {
       (t.textContent = "Not sent yet. Choose how to send it below."), r(u);
     });
   function r(a) {
-    (rt("#handoffText").textContent = a),
-      (rt("#handoffSms").href = `sms:+1${Ne.PHONE}?&body=${encodeURIComponent(a)}`),
-      (rt("#handoffMail").href = `mailto:${Ne.EMAIL}?subject=${encodeURIComponent("Service request")}&body=${encodeURIComponent(a)}`),
+    (selectOne("#handoffText").textContent = a),
+      (selectOne("#handoffSms").href = `sms:+1${SITE.PHONE}?&body=${encodeURIComponent(a)}`),
+      (selectOne("#handoffMail").href = `mailto:${SITE.EMAIL}?subject=${encodeURIComponent("Service request")}&body=${encodeURIComponent(a)}`),
       (e.hidden = !1);
-    let i = rt("#handoffCopy");
-    (i.onclick = () => Ga(a, i)), e.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    let i = selectOne("#handoffCopy");
+    (i.onclick = () => copyText(a, i)), e.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 }
-var ks = [
+var TOWNS = [
   { name: "Jonesboro", lat: 35.8423, lon: -90.7043, hub: !0 },
   { name: "Lake City", lat: 35.8162, lon: -90.4343 },
 ];
-function m0() {
-  let s = rt("#areaMap"),
+function setupAreaMap() {
+  let s = selectOne("#areaMap"),
     t = "http://www.w3.org/2000/svg",
     e = (N, j, P = s) => {
       let V = document.createElementNS(t, N);
@@ -9611,23 +9578,23 @@ function m0() {
     let [, j] = S(N, 0);
     e("line", { x1: 0, y1: j, x2: n, y2: j }, M);
   }
-  let g = ks[0],
+  let g = TOWNS[0],
     [T, R] = S(g.lat, g.lon),
     v = e("defs", {}),
     E = e("radialGradient", { id: "cov" }, v);
   e("stop", { offset: "0%", "stop-color": "#a5121d", "stop-opacity": "0.35" }, E),
     e("stop", { offset: "100%", "stop-color": "#a5121d", "stop-opacity": "0" }, E);
-  let w = ks.map((N) => S(N.lat, N.lon)),
+  let w = TOWNS.map((N) => S(N.lat, N.lon)),
     k = w.reduce((N, j) => N + j[0], 0) / w.length,
     A = w.reduce((N, j) => N + j[1], 0) / w.length,
     _ = Math.max(...w.map((N) => Math.hypot(N[0] - k, N[1] - A))) + 60;
   e("circle", { cx: k, cy: A, r: _, fill: "url(#cov)" });
   let q = e("g", { stroke: "rgba(239,74,83,0.5)", "stroke-width": 1, "stroke-dasharray": "3 5", fill: "none" });
-  for (let N of ks.slice(1)) {
+  for (let N of TOWNS.slice(1)) {
     let [j, P] = S(N.lat, N.lon);
     e("line", { x1: T, y1: R, x2: j, y2: P }, q);
   }
-  for (let N of ks) {
+  for (let N of TOWNS) {
     let [j, P] = S(N.lat, N.lon);
     N.hub
       ? (e("circle", { cx: j, cy: P, r: 14, fill: "none", stroke: "#ef4a53", "stroke-width": 1 }),
@@ -9661,12 +9628,12 @@ function m0() {
   let U = e("text", { x: n - 34, y: 34, fill: "#a39992", "font-family": "JetBrains Mono, monospace", "font-size": 12 });
   (U.textContent = "N"),
     e("line", { x1: n - 30, y1: 42, x2: n - 30, y2: 66, stroke: "#a39992" }),
-    (rt("#townList").innerHTML = ks.map((N) => `<li>${N.name}</li>`).join("") + "<li>Surrounding areas</li>");
+    (selectOne("#townList").innerHTML = TOWNS.map((N) => `<li>${N.name}</li>`).join("") + "<li>Surrounding areas</li>");
 }
-function E0() {
-  if (!Ne.TESTIMONIALS.length) return;
-  let s = rt("#testiGrid");
-  for (let t of Ne.TESTIMONIALS) {
+function setupTestimonials() {
+  if (!SITE.TESTIMONIALS.length) return;
+  let s = selectOne("#testiGrid");
+  for (let t of SITE.TESTIMONIALS) {
     let e = document.createElement("figure");
     e.className = "founder";
     let n = document.createElement("blockquote");
@@ -9674,21 +9641,21 @@ function E0() {
     let o = document.createElement("figcaption");
     (o.className = "founder-role"), (o.textContent = [t.name, t.town].filter(Boolean).join(" \xB7 ")), e.append(n, o), s.appendChild(e);
   }
-  rt("#testimonials").hidden = !1;
+  selectOne("#testimonials").hidden = !1;
 }
-function Da() {
+function readReducedMotion() {
   try {
     let s = localStorage.getItem("asp-reduce-motion");
     if (s !== null) return s === "1";
   } catch {}
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
-function w0(s) {
-  let t = rt("#motionToggle"),
+function setupMotionToggle(s) {
+  let t = selectOne("#motionToggle"),
     e = (n) => {
       t.setAttribute("aria-pressed", String(n)), (t.textContent = n ? "Motion reduced" : "Reduce motion"), s?.(n);
     };
-  e(Da()),
+  e(readReducedMotion()),
     t.addEventListener("click", () => {
       let n = t.getAttribute("aria-pressed") !== "true";
       try {
@@ -9697,70 +9664,70 @@ function w0(s) {
       e(n);
     });
 }
-var Fa = Da;
-var qe = (s) => document.querySelector(s),
-  vn = (s) => Array.from(document.querySelectorAll(s)),
-  Oa = Math.PI * 2,
-  g0 = qe("#scene"),
-  fn = qe("#loader"),
-  La = qe("#loaderBar"),
-  mn = qe("#loaderText"),
-  xn = qe("#scrollHint"),
-  _s = vn(".hs"),
-  Io = qe("#hud"),
-  $a = vn("#hud button"),
-  Ba = qe("#hudPos"),
-  x0 = qe("#hudTicks"),
-  y0 = qe("#hudCurrent"),
-  v0 = Fr(),
-  us = vn(".beat").map((s) => {
-    let t = Vo.findIndex((e) => e[1] === s.dataset.stop);
-    return { el: s, w: v0[t], station: Vo[t][0], o: -1, on: !1, inert: s.hasAttribute("inert") };
+var readReducedMotion2 = readReducedMotion;
+var selectOne3 = (s) => document.querySelector(s),
+  selectAll2 = (s) => Array.from(document.querySelectorAll(s)),
+  TAU = Math.PI * 2,
+  sceneEl = selectOne3("#scene"),
+  loaderEl = selectOne3("#loader"),
+  loaderBar = selectOne3("#loaderBar"),
+  loaderText = selectOne3("#loaderText"),
+  scrollHint = selectOne3("#scrollHint"),
+  hotspotEls = selectAll2(".hs"),
+  hudEl = selectOne3("#hud"),
+  hudButtons = selectAll2("#hud button"),
+  hudPos = selectOne3("#hudPos"),
+  hudTicks = selectOne3("#hudTicks"),
+  hudCurrent = selectOne3("#hudCurrent"),
+  cardWin = cardWindows(),
+  storyCards = selectAll2(".beat").map((s) => {
+    let t = STOPS.findIndex((e) => e[1] === s.dataset.stop);
+    return { el: s, w: cardWin[t], station: STOPS[t][0], o: -1, on: !1, inert: s.hasAttribute("inert") };
   }),
-  As = Fa(),
-  kt = null,
-  Wt = null,
-  It = null,
-  Pe = null,
-  So = { x: 0, y: 0 },
-  Ke = null,
-  wn = !1,
-  yn = null,
-  T0 = {},
-  er = !1,
-  ja = !1,
-  Ya = performance.now();
+  reduceMotion = readReducedMotion2(),
+  engine = null,
+  world = null,
+  journey = null,
+  pacing = null,
+  pointer = { x: 0, y: 0 },
+  activeHotspot = null,
+  hasScrolled = !1,
+  fieldGuide = null,
+  bugScratch = {},
+  brightBg = !1,
+  hintLocked = !1,
+  startTime = performance.now();
 for (let s of ["wheel", "touchstart", "keydown", "pointerdown"])
   addEventListener(
     s,
     () => {
-      (Ya = performance.now()), wn && xn.classList.add("gone");
+      (startTime = performance.now()), hasScrolled && scrollHint.classList.add("gone");
     },
     { passive: !0 },
   );
-var No = 0;
+var startScroll = 0;
 document.documentElement.classList.add("js");
-_a({
+setupUi({
   onMotionChange: (s) => {
-    (As = s), It && (It.mode = s ? "stations" : "smooth");
+    (reduceMotion = s), journey && (journey.mode = s ? "stations" : "smooth");
   },
   onDrawer: (s) => {
-    (ja = s), It && (It.locked = s), s && xn.classList.add("gone");
+    (hintLocked = s), journey && (journey.locked = s), s && scrollHint.classList.add("gone");
   },
 });
-tr();
-window.matchMedia("(pointer: coarse)").matches && (qe("#scrollHintText").textContent = "Swipe to explore");
-function b0() {
+openFromHash();
+window.matchMedia("(pointer: coarse)").matches && (selectOne3("#scrollHintText").textContent = "Swipe to explore");
+function hasWebgl() {
   try {
     return !!document.createElement("canvas").getContext("webgl2");
   } catch {
     return !1;
   }
 }
-function Xa(s) {
-  for (let t of us) {
+function updateCards(s) {
+  for (let t of storyCards) {
     let [e, n, o, r] = t.w,
-      a = pe(s, e, n, o, r);
+      a = loopWindow(s, e, n, o, r);
     if (Math.abs(a - t.o) > 0.002 || (a === 0) != (t.o === 0)) {
       t.o = a;
       let l = t.kids || (t.kids = Array.from(t.el.children)),
@@ -9769,7 +9736,7 @@ function Xa(s) {
       (t.el.style.opacity = a > 0 ? "1" : "0"),
         l.forEach((d, p) => {
           let f = Math.min(1, Math.max(0, a * (1 + (c - 1) * u) - p * u));
-          (d.style.opacity = f.toFixed(3)), (d.style.transform = As ? "none" : `translate3d(0, ${((1 - f) * 12).toFixed(1)}px, 0)`);
+          (d.style.opacity = f.toFixed(3)), (d.style.transform = reduceMotion ? "none" : `translate3d(0, ${((1 - f) * 12).toFixed(1)}px, 0)`);
         });
     }
     let i = a > 0.01;
@@ -9778,22 +9745,22 @@ function Xa(s) {
     h !== t.inert && ((t.inert = h), t.el.toggleAttribute("inert", h));
   }
 }
-var Ia = -1;
-function M0(s) {
+var lastChapter = -1;
+function chapterAt(s) {
   let t = 0,
     e = 1 / 0;
   return (
-    Xo.forEach((n, o) => {
-      let r = me(s - n.start);
+    CHAPTERS.forEach((n, o) => {
+      let r = wrap01(s - n.start);
       r < e && ((e = r), (t = o));
     }),
     t
   );
 }
-function R0() {
+function drawHudTicks() {
   let s = "http://www.w3.org/2000/svg";
-  Xo.forEach((t, e) => {
-    let n = Pe.toScroll(t.start) * Oa,
+  CHAPTERS.forEach((t, e) => {
+    let n = pacing.toScroll(t.start) * TAU,
       o = document.createElementNS(s, "line");
     o.setAttribute("x1", (Math.sin(n) * 18).toFixed(2)),
       o.setAttribute("y1", (-Math.cos(n) * 18).toFixed(2)),
@@ -9801,40 +9768,40 @@ function R0() {
       o.setAttribute("y2", (-Math.cos(n) * 26).toFixed(2)),
       o.setAttribute("class", "tick"),
       (o.dataset.i = e),
-      x0.appendChild(o);
+      hudTicks.appendChild(o);
   });
 }
-function Qa(s, t) {
-  let e = me(t) * Oa;
-  Ba.setAttribute("cx", (Math.sin(e) * 22).toFixed(2)), Ba.setAttribute("cy", (-Math.cos(e) * 22).toFixed(2));
-  let n = M0(s);
-  n !== Ia &&
-    ((Ia = n),
-    $a.forEach((o, r) => o.setAttribute("aria-current", String(r === n))),
-    vn("#hudTicks .tick").forEach((o, r) => o.classList.toggle("on", r === n)),
-    (y0.textContent = `${String(n + 1).padStart(2, "0")} ${Xo[n].label}`));
+function updateHud(s, t) {
+  let e = wrap01(t) * TAU;
+  hudPos.setAttribute("cx", (Math.sin(e) * 22).toFixed(2)), hudPos.setAttribute("cy", (-Math.cos(e) * 22).toFixed(2));
+  let n = chapterAt(s);
+  n !== lastChapter &&
+    ((lastChapter = n),
+    hudButtons.forEach((o, r) => o.setAttribute("aria-current", String(r === n))),
+    selectAll2("#hudTicks .tick").forEach((o, r) => o.classList.toggle("on", r === n)),
+    (hudCurrent.textContent = `${String(n + 1).padStart(2, "0")} ${CHAPTERS[n].label}`));
 }
-var Bo = [],
-  Za = [],
-  Ka = [],
-  Na = !1,
-  Ja = [];
-function S0(s) {
-  let t = !pn() && pe(s, 0.79, 0.805, 0.905, 0.92) > 0.5;
-  t !== Na && ((Na = t), Io.classList.toggle("quiet", t)), t && Wt.projectHotspots(kt.width, kt.height, Bo);
+var hotspotScreen = [],
+  hudObstaclesIdle = [],
+  hudObstaclesQuiet = [],
+  hudQuiet = !1,
+  hotspotObstacles = [];
+function updateHotspots(s) {
+  let t = !isDrawerOpen() && loopWindow(s, 0.79, 0.805, 0.905, 0.92) > 0.5;
+  t !== hudQuiet && ((hudQuiet = t), hudEl.classList.toggle("quiet", t)), t && world.projectHotspots(engine.width, engine.height, hotspotScreen);
   let e = [];
-  for (let i of us) i.o > 0.3 && i.rects && e.push(...i.rects);
-  e.push(...(t ? Ka : Za)), (Ja = e);
-  let n = Ke && Vs && ro && !ro.hidden ? ro.getBoundingClientRect() : null,
+  for (let i of storyCards) i.o > 0.3 && i.rects && e.push(...i.rects);
+  e.push(...(t ? hudObstaclesQuiet : hudObstaclesIdle)), (hotspotObstacles = e);
+  let n = activeHotspot && touchOnly && hotspotSheet && !hotspotSheet.hidden ? hotspotSheet.getBoundingClientRect() : null,
     o = 14,
-    r = _s.map((i, h) => (t && Bo[h]?.visible ? { left: Bo[h].x - o, right: Bo[h].x + o, top: Bo[h].y - o, bottom: Bo[h].y + o } : null)),
+    r = hotspotEls.map((i, h) => (t && hotspotScreen[h]?.visible ? { left: hotspotScreen[h].x - o, right: hotspotScreen[h].x + o, top: hotspotScreen[h].y - o, bottom: hotspotScreen[h].y + o } : null)),
     a = [];
-  _s.forEach((i, h) => {
-    let l = Bo[h],
+  hotspotEls.forEach((i, h) => {
+    let l = hotspotScreen[h],
       c = t && l && l.visible;
     if (c) {
-      i._off || k0(i);
-      let u = kt.width,
+      i._off || measureHotspot(i);
+      let u = engine.width,
         d = (v, E) => (w) => w && v[0] < w.right + E && v[2] > w.left - E && v[1] < w.bottom + E && v[3] > w.top - E,
         p = (v, E) => e.some(d(v, E)),
         f = (v) => v[0] < 8 || v[2] > u - 8 || p(v, 8) || a.some(d(v, 4)) || r.some((E, w) => w !== h && d(v, 2)(E)),
@@ -9870,9 +9837,9 @@ function S0(s) {
         let v = g[T];
         a.push({ left: v[0], top: v[1], right: v[2], bottom: v[3] });
       }
-      let R = l.y > kt.height * 0.52;
+      let R = l.y > engine.height * 0.52;
       c && R !== i._up && ((i._up = R), i.classList.toggle("up", R)),
-        c && n && i.dataset.id !== Ke && m[0] < n.right && m[2] > n.left && m[1] < n.bottom && m[3] > n.top && (c = !1);
+        c && n && i.dataset.id !== activeHotspot && m[0] < n.right && m[2] > n.left && m[1] < n.bottom && m[3] > n.top && (c = !1);
     }
     if (
       (c !== i._on &&
@@ -9880,16 +9847,16 @@ function S0(s) {
         i.classList.toggle("on", c),
         (i.tabIndex = c ? 0 : -1),
         i.setAttribute("aria-hidden", String(!c)),
-        !c && Ke === i.dataset.id && ko(null)),
+        !c && activeHotspot === i.dataset.id && setActiveHotspot(null)),
       c)
     ) {
       let u = i._place === "left" ? (i._w || (i._w = i.offsetWidth)) - i._off : i._off;
       i.style.transform = `translate3d(${(l.x - u).toFixed(1)}px, ${(l.y - i._off).toFixed(1)}px, 0)`;
     }
   }),
-    !t && Ke && ko(null);
+    !t && activeHotspot && setActiveHotspot(null);
 }
-function k0(s) {
+function measureHotspot(s) {
   s._off = s.offsetHeight / 2 || 13;
   let t = s.querySelector(".hs-label"),
     e = s.classList.contains("bare");
@@ -9899,37 +9866,37 @@ function k0(s) {
     e && s.classList.add("bare"),
     (s._w = 0);
 }
-var ro = qe("#hsSheet");
-function ko(s) {
+var hotspotSheet = selectOne3("#hsSheet");
+function setActiveHotspot(s) {
   if (
-    s !== Ke &&
-    ((Ke = s),
-    _s.forEach((t) => t.classList.toggle("active", t.dataset.id === s)),
-    Wt && (Wt.hoverGroup = s ? Wt.house.hotspots.find((t) => t.id === s)?.group : null),
-    ro)
+    s !== activeHotspot &&
+    ((activeHotspot = s),
+    hotspotEls.forEach((t) => t.classList.toggle("active", t.dataset.id === s)),
+    world && (world.hoverGroup = s ? world.house.hotspots.find((t) => t.id === s)?.group : null),
+    hotspotSheet)
   ) {
-    if (s && Vs) {
-      let [t, e, n] = Zn[s];
-      (ro.querySelector("strong").textContent = t),
-        (ro.querySelector(".hs-sheet-why").textContent = e),
-        (ro.querySelector(".hs-sheet-how").textContent = n || ""),
-        (ro.hidden = !1);
-    } else ro.hidden = !0;
-    document.documentElement.classList.toggle("hs-open", !ro.hidden);
+    if (s && touchOnly) {
+      let [t, e, n] = HOTSPOT_INFO[s];
+      (hotspotSheet.querySelector("strong").textContent = t),
+        (hotspotSheet.querySelector(".hs-sheet-why").textContent = e),
+        (hotspotSheet.querySelector(".hs-sheet-how").textContent = n || ""),
+        (hotspotSheet.hidden = !1);
+    } else hotspotSheet.hidden = !0;
+    document.documentElement.classList.toggle("hs-open", !hotspotSheet.hidden);
   }
 }
-var Vs = !!window.matchMedia?.("(hover: none) and (pointer: coarse)").matches;
-Vs && document.documentElement.classList.add("touch");
+var touchOnly = !!window.matchMedia?.("(hover: none) and (pointer: coarse)").matches;
+touchOnly && document.documentElement.classList.add("touch");
 document.addEventListener(
   "pointerdown",
   (s) => {
-    s.pointerType !== "mouse" && !Vs && ((Vs = !0), document.documentElement.classList.add("touch"), Wt && gn()),
-      Ke && s.pointerType !== "mouse" && !(s.target.closest && (s.target.closest(".hs") || s.target.closest("#hsSheet"))) && ko(null);
+    s.pointerType !== "mouse" && !touchOnly && ((touchOnly = !0), document.documentElement.classList.add("touch"), world && onResize()),
+      activeHotspot && s.pointerType !== "mouse" && !(s.target.closest && (s.target.closest(".hs") || s.target.closest("#hsSheet"))) && setActiveHotspot(null);
   },
   { capture: !0 },
 );
-_s.forEach((s) => {
-  let [t, e, n] = Zn[s.dataset.id],
+hotspotEls.forEach((s) => {
+  let [t, e, n] = HOTSPOT_INFO[s.dataset.id],
     o = document.createElement("span");
   (o.className = "hs-tip"),
     (o.id = `tip-${s.dataset.id}`),
@@ -9941,45 +9908,45 @@ _s.forEach((s) => {
     s.appendChild(o),
     s.setAttribute("aria-describedby", o.id),
     s.addEventListener("pointerenter", (r) => {
-      r.pointerType === "mouse" && ko(s.dataset.id);
+      r.pointerType === "mouse" && setActiveHotspot(s.dataset.id);
     }),
     s.addEventListener("pointerleave", (r) => {
-      r.pointerType === "mouse" && Ke === s.dataset.id && ko(null);
+      r.pointerType === "mouse" && activeHotspot === s.dataset.id && setActiveHotspot(null);
     }),
     s.addEventListener("pointerdown", (r) => {
-      r.pointerType !== "mouse" && ko(Ke === s.dataset.id ? null : s.dataset.id);
+      r.pointerType !== "mouse" && setActiveHotspot(activeHotspot === s.dataset.id ? null : s.dataset.id);
     }),
-    s.addEventListener("focus", () => ko(s.dataset.id)),
+    s.addEventListener("focus", () => setActiveHotspot(s.dataset.id)),
     s.addEventListener("blur", () => {
-      Ke === s.dataset.id && ko(null);
+      activeHotspot === s.dataset.id && setActiveHotspot(null);
     }),
     s.addEventListener("click", (r) => r.preventDefault());
 });
-var Eo = 0;
-function z0(s, t) {
-  let e = It.current;
-  It.update(s);
-  let n = It.current;
-  (Eo = me(Pe.toFilm(n))),
-    Wt.update(s, t, Eo, So, As ? 0 : 1),
-    Xa(Eo),
-    Qa(Eo, n),
-    S0(Eo),
-    !wn && Math.abs(n - No) > 0.004 && ((wn = !0), xn.classList.add("gone")),
-    (Wt.moving = Math.abs(n - e) > 1e-6);
+var filmPos = 0;
+function onFrame(s, t) {
+  let e = journey.current;
+  journey.update(s);
+  let n = journey.current;
+  (filmPos = wrap01(pacing.toFilm(n))),
+    world.update(s, t, filmPos, pointer, reduceMotion ? 0 : 1),
+    updateCards(filmPos),
+    updateHud(filmPos, n),
+    updateHotspots(filmPos),
+    !hasScrolled && Math.abs(n - startScroll) > 0.004 && ((hasScrolled = !0), scrollHint.classList.add("gone")),
+    (world.moving = Math.abs(n - e) > 1e-6);
   {
-    let o = (Wt.brightView || 0) > (er ? 0.12 : 0.25);
-    o !== er && ((er = o), document.documentElement.classList.toggle("bright-bg", o));
+    let o = (world.brightView || 0) > (brightBg ? 0.12 : 0.25);
+    o !== brightBg && ((brightBg = o), document.documentElement.classList.toggle("bright-bg", o));
   }
-  Ee && !Wt.moving && A0(),
-    !Ee && !Wt.moving && WQ(),
-    (kt.adaptHold = (!!Ee || !wq || wq.length > 0) && !Wt.moving),
-    ds && _0(s),
-    yn &&
-      yn.update(Wt.projectBugs(kt.width, kt.height, Eo, !pn() && Math.abs(n - e) < 1e-6 && !document.body.classList.contains("dip"), T0)),
-    wn && !ja && Math.abs(n - e) < 1e-6 && performance.now() - Ya > 14e3 && xn.classList.remove("gone");
+  warmList && !world.moving && warmStep(),
+    !warmList && !world.moving && drawNextAhead(),
+    (engine.adaptHold = (!!warmList || !aheadQueue || aheadQueue.length > 0) && !world.moving),
+    statsEl && updateStats(s),
+    fieldGuide &&
+      fieldGuide.update(world.projectBugs(engine.width, engine.height, filmPos, !isDrawerOpen() && Math.abs(n - e) < 1e-6 && !document.body.classList.contains("dip"), bugScratch)),
+    hasScrolled && !hintLocked && Math.abs(n - e) < 1e-6 && performance.now() - startTime > 14e3 && scrollHint.classList.remove("gone");
 }
-function C0(s) {
+function cardRects(s) {
   let t = [],
     e = 0,
     n = (r) => {
@@ -10009,203 +9976,203 @@ function C0(s) {
   }
   return t;
 }
-function gn() {
-  It && (It.viewH = window.innerHeight);
+function onResize() {
+  journey && (journey.viewH = window.innerHeight);
   let s = window.matchMedia("(max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px)").matches;
-  for (let a of us) a.rects = C0(a);
-  for (let a of _s) (a._off = 0), (a._w = 0);
+  for (let a of storyCards) a.rects = cardRects(a);
+  for (let a of hotspotEls) (a._off = 0), (a._w = 0);
   let t = (a) => {
       let i = a?.getBoundingClientRect();
       return i && i.width && i.height ? i : null;
     },
     e = [t(document.querySelector(".nav"))];
-  Za = e.concat([t(Io)]).filter(Boolean);
-  let n = Io.classList.contains("quiet");
-  Io.classList.add("quiet");
-  let o = t(Io.querySelector(".hud-current"));
-  (Ka = e
-    .concat([t(Io.querySelector(".hud-dial")), o && { left: o.right - 150, right: o.right, top: o.top, bottom: o.bottom }])
+  hudObstaclesIdle = e.concat([t(hudEl)]).filter(Boolean);
+  let n = hudEl.classList.contains("quiet");
+  hudEl.classList.add("quiet");
+  let o = t(hudEl.querySelector(".hud-current"));
+  (hudObstaclesQuiet = e
+    .concat([t(hudEl.querySelector(".hud-dial")), o && { left: o.right - 150, right: o.right, top: o.top, bottom: o.bottom }])
     .filter(Boolean)),
-    Io.classList.toggle("quiet", n);
-  s ? Wt.setShift(0, 0.2) : Wt.setShift(window.innerWidth < 1150 ? 0.21 : 0.15, 0);
+    hudEl.classList.toggle("quiet", n);
+  s ? world.setShift(0, 0.2) : world.setShift(window.innerWidth < 1150 ? 0.21 : 0.15, 0);
 }
-var Ua = !1,
-  Ee = null,
-  qa = 0,
-  ds = null,
-  En = 0,
-  or = 0,
-  sr = 0;
-function _0(s) {
-  (En += s),
-    or++,
-    s > 1 / 40 && sr++,
-    !(En < 0.5) &&
-      ((ds.textContent = `${Math.round(or / En)} fps \xB7 slow ${sr} \xB7 res ${kt.pixelRatio.toFixed(2)} \xB7 q${kt.degradeLevel} \xB7 prep ${Ee ? Ee.length : 0} \xB7 ${kt.quality.tier}`),
-      (En = 0),
-      (or = 0),
-      (sr = 0));
+var fallbackShown = !1,
+  warmList = null,
+  lastWarm = 0,
+  statsEl = null,
+  statTime = 0,
+  statFrames = 0,
+  statSlow = 0;
+function updateStats(s) {
+  (statTime += s),
+    statFrames++,
+    s > 1 / 40 && statSlow++,
+    !(statTime < 0.5) &&
+      ((statsEl.textContent = `${Math.round(statFrames / statTime)} fps \xB7 slow ${statSlow} \xB7 res ${engine.pixelRatio.toFixed(2)} \xB7 q${engine.degradeLevel} \xB7 prep ${warmList ? warmList.length : 0} \xB7 ${engine.quality.tier}`),
+      (statTime = 0),
+      (statFrames = 0),
+      (statSlow = 0));
 }
-function V0() {
+function listDrawables() {
   let s = [];
   return (
-    kt.scene.traverse((t) => {
+    engine.scene.traverse((t) => {
       (t.isMesh || t.isPoints || t.isLine) && t.material && s.push(t);
     }),
     s
   );
 }
-var Wa = ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap", "bumpMap"];
+var TEXTURE_SLOTS = ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap", "bumpMap"];
 /* Scenes ahead, drawn before they are reached. Compiling shaders is not enough on a phone: the
    first real draw of a scene still has to upload its meshes and build its pipelines, which is the
    stutter on a first pass that is gone on the second. So while the picture is still (and during
    loading, for the first few), each stop and the stretch between is drawn once, unseen, from its
    own camera, nearest ahead first. */
-var wq = null,
-  wcam = null,
-  wlast = 0,
-  wn4 = 0;
-function WV(s) {
-  let t = kt.renderer,
-    e = Wt.path.sample(me(s), { pos: [0, 0, 0], look: [0, 0, 0], params: {} });
-  wcam || (wcam = kt.camera.clone()),
-    wcam.copy(kt.camera),
-    wcam.position.fromArray(e.pos),
-    wcam.up.set(0, 1, 0),
-    wcam.lookAt(e.look[0], e.look[1], e.look[2]),
-    (wcam.fov = Math.min(75, e.fov * 1.7)),
-    wcam.clearViewOffset(),
-    wcam.updateProjectionMatrix(),
-    wcam.updateMatrixWorld();
+var aheadQueue = null,
+  aheadCamera = null,
+  aheadLast = 0,
+  aheadCount = 0;
+function drawAhead(s) {
+  let t = engine.renderer,
+    e = world.path.sample(wrap01(s), { pos: [0, 0, 0], look: [0, 0, 0], params: {} });
+  aheadCamera || (aheadCamera = engine.camera.clone()),
+    aheadCamera.copy(engine.camera),
+    aheadCamera.position.fromArray(e.pos),
+    aheadCamera.up.set(0, 1, 0),
+    aheadCamera.lookAt(e.look[0], e.look[1], e.look[2]),
+    (aheadCamera.fov = Math.min(75, e.fov * 1.7)),
+    aheadCamera.clearViewOffset(),
+    aheadCamera.updateProjectionMatrix(),
+    aheadCamera.updateMatrixWorld();
   let n = t.shadowMap.autoUpdate;
   t.shadowMap.autoUpdate = !1;
   try {
-    t.setRenderTarget(kt.mainTarget || null), t.render(kt.scene, wcam);
+    t.setRenderTarget(engine.mainTarget || null), t.render(engine.scene, aheadCamera);
   } catch {}
   (t.shadowMap.autoUpdate = n), t.setRenderTarget(null);
 }
-function WQ() {
-  if (!wq) {
-    wq = [];
-    for (let e = 0; e < Vo.length; e++) {
-      let n = Vo[e][0],
-        o = me(Vo[(e + 1) % Vo.length][0] - n);
-      wq.push(n, me(n + o / 3), me(n + (2 * o) / 3));
+function drawNextAhead() {
+  if (!aheadQueue) {
+    aheadQueue = [];
+    for (let e = 0; e < STOPS.length; e++) {
+      let n = STOPS[e][0],
+        o = wrap01(STOPS[(e + 1) % STOPS.length][0] - n);
+      aheadQueue.push(n, wrap01(n + o / 3), wrap01(n + (2 * o) / 3));
     }
   }
   let s = performance.now();
-  if (!wq.length || s - wlast < 140 || document.body.classList.contains("dip")) return;
-  wlast = s;
+  if (!aheadQueue.length || s - aheadLast < 140 || document.body.classList.contains("dip")) return;
+  aheadLast = s;
   let t = 0,
     e = 9,
-    n = wn4++ % 4 === 3;
-  for (let o = 0; o < wq.length; o++) {
-    let r = n ? me(Eo - wq[o]) : me(wq[o] - Eo);
+    n = aheadCount++ % 4 === 3;
+  for (let o = 0; o < aheadQueue.length; o++) {
+    let r = n ? wrap01(filmPos - aheadQueue[o]) : wrap01(aheadQueue[o] - filmPos);
     r < e && ((e = r), (t = o));
   }
-  WV(wq.splice(t, 1)[0]);
+  drawAhead(aheadQueue.splice(t, 1)[0]);
 }
-function A0() {
-  let s = kt.renderer,
+function warmStep() {
+  let s = engine.renderer,
     t = performance.now();
-  if (t - qa < 70 || document.body.classList.contains("dip")) return;
-  qa = t;
+  if (t - lastWarm < 70 || document.body.classList.contains("dip")) return;
+  lastWarm = t;
   let e = s.extensions.has("KHR_parallel_shader_compile"),
-    n = kt.mainTarget;
+    n = engine.mainTarget;
   s.setRenderTarget(n || null);
   try {
     if (e) {
-      s.compile(kt.scene, kt.camera);
-      for (let o of Ee) for (let r of [].concat(o.material)) for (let a of Wa) r[a]?.isTexture && s.initTexture(r[a]);
-      Ee = null;
+      s.compile(engine.scene, engine.camera);
+      for (let o of warmList) for (let r of [].concat(o.material)) for (let a of TEXTURE_SLOTS) r[a]?.isTexture && s.initTexture(r[a]);
+      warmList = null;
     } else {
-      for (; Ee.length; ) {
-        let o = Ee.shift(),
+      for (; warmList.length; ) {
+        let o = warmList.shift(),
           r = [].concat(o.material),
           a = r.some((i) => !s.properties.get(i).currentProgram);
-        for (let i of r) for (let h of Wa) i[h]?.isTexture && s.initTexture(i[h]);
+        for (let i of r) for (let h of TEXTURE_SLOTS) i[h]?.isTexture && s.initTexture(i[h]);
         if (a) {
-          s.compile(o, kt.camera, kt.scene);
+          s.compile(o, engine.camera, engine.scene);
           break;
         }
       }
-      Ee.length || (Ee = null);
+      warmList.length || (warmList = null);
     }
   } catch {
-    Ee = null;
+    warmList = null;
   }
   s.setRenderTarget(null);
 }
-function P0() {
-  let s = fn.querySelector(".logo-loader"),
+function logoHandoff() {
+  let s = loaderEl.querySelector(".logo-loader"),
     t = document.querySelector(".logo-nav"),
     e = s?.getBoundingClientRect(),
     n = t?.getBoundingClientRect();
-  if (As || !e?.width || !n?.width) {
-    fn.classList.add("done");
+  if (reduceMotion || !e?.width || !n?.width) {
+    loaderEl.classList.add("done");
     return;
   }
   let o = n.left + n.width / 2 - (e.left + e.width / 2),
     r = n.top + n.height / 2 - (e.top + e.height / 2);
   document.documentElement.classList.add("handoff"),
-    fn.classList.add("leaving"),
+    loaderEl.classList.add("leaving"),
     (s.style.transform = `translate(${o}px, ${r}px) scale(${n.width / e.width})`),
     setTimeout(() => {
-      document.documentElement.classList.remove("handoff"), fn.classList.add("done");
+      document.documentElement.classList.remove("handoff"), loaderEl.classList.add("done");
     }, 1250);
 }
-async function G0() {
-  if (!b0()) {
-    Cs();
+async function main() {
+  if (!hasWebgl()) {
+    showFallback();
     return;
   }
   let s = new URLSearchParams(location.search).get("tier");
-  (mn.textContent = "Tuning for this device"), await new Promise((l) => requestAnimationFrame(l));
-  let t = Cn({ tier: ["high", "mid", "low"].includes(s) ? s : null, gpu: s ? null : xr() });
+  (loaderText.textContent = "Tuning for this device"), await new Promise((l) => requestAnimationFrame(l));
+  let t = chooseQuality({ tier: ["high", "mid", "low"].includes(s) ? s : null, gpu: s ? null : measureGpu() });
   try {
-    kt = new Bs(g0, { quality: t });
+    engine = new Engine(sceneEl, { quality: t });
   } catch (l) {
-    console.warn("WebGL unavailable, showing the static page.", l), Cs();
+    console.warn("WebGL unavailable, showing the static page.", l), showFallback();
     return;
   }
   document.documentElement.classList.add("film");
   let e = (l, c) => {
-      (La.style.transform = `scaleX(${Math.min(1, l).toFixed(3)})`), (document.getElementById("loaderPct").textContent = `${Math.round(Math.min(1, l) * 100)}%`), c && (mn.textContent = c);
+      (loaderBar.style.transform = `scaleX(${Math.min(1, l).toFixed(3)})`), (document.getElementById("loaderPct").textContent = `${Math.round(Math.min(1, l) * 100)}%`), c && (loaderText.textContent = c);
     },
     n = new URLSearchParams(location.search),
-    o = n.get("bake") === "0" ? null : Cr();
+    o = n.get("bake") === "0" ? null : loadLightBake();
   t.tier !== "low" &&
     n.get("photos") !== "0" &&
-    (await Rr({ aniso: Math.min(8, kt.renderer.capabilities.getMaxAnisotropy()), onProgress: (l) => e(l * 0.25, "Materials") })),
+    (await loadTextures({ aniso: Math.min(8, engine.renderer.capabilities.getMaxAnisotropy()), onProgress: (l) => e(l * 0.25, "Materials") })),
     await o,
-    (Wt = new cn(kt));
+    (world = new World(engine));
   let r = (l, c) => {
-    (La.style.transform = `scaleX(${Math.min(1, l).toFixed(3)})`), (document.getElementById("loaderPct").textContent = `${Math.round(Math.min(1, l) * 100)}%`), c && (mn.textContent = c);
+    (loaderBar.style.transform = `scaleX(${Math.min(1, l).toFixed(3)})`), (document.getElementById("loaderPct").textContent = `${Math.round(Math.min(1, l) * 100)}%`), c && (loaderText.textContent = c);
   };
   try {
-    await Wt.build((l, c) => r(0.25 + l * 0.5, c === "Done" ? "Lighting" : c));
+    await world.build((l, c) => r(0.25 + l * 0.5, c === "Done" ? "Lighting" : c));
   } catch (l) {
-    console.error(l), Cs();
+    console.error(l), showFallback();
     return;
   }
-  let a = us.map((l) => [l.w[0], l.w[3], Ao.hold]);
-  (Pe = new qs(Wt.path, { holds: a, floor: Ao.floor, blur: Ao.blur, regions: Ao.regions, plateaus: us.map((l) => [l.w[1], l.w[2]]) })),
-    (It = new ln({ loopPx: Ao.loopPx })),
-    (It.stops = Vo.map(([l]) => me(Pe.toScroll(l)))),
-    (It.durFor = Ur(Wt.path, Pe, Ir(Wt.path, Pe, { shotsPerSec: Ao.shotsPerSec }))),
-    (It.moveFor = Nr(Wt.path, Pe, Lr)),
-    (It.stations = It.stops.slice()),
-    (It.mode = As ? "stations" : "smooth"),
-    (No = It.stops[Vo.findIndex((l) => l[1] === "landing")]),
-    It.reset(No);
+  let a = storyCards.map((l) => [l.w[0], l.w[3], PACING.hold]);
+  (pacing = new Pacing(world.path, { holds: a, floor: PACING.floor, blur: PACING.blur, regions: PACING.regions, plateaus: storyCards.map((l) => [l.w[1], l.w[2]]) })),
+    (journey = new ScrollJourney({ loopPx: PACING.loopPx })),
+    (journey.stops = STOPS.map(([l]) => wrap01(pacing.toScroll(l)))),
+    (journey.durFor = makeDurFor(world.path, pacing, makeShotRate(world.path, pacing, { shotsPerSec: PACING.shotsPerSec }))),
+    (journey.moveFor = makeMoveFor(world.path, pacing, MOVE)),
+    (journey.stations = journey.stops.slice()),
+    (journey.mode = reduceMotion ? "stations" : "smooth"),
+    (startScroll = journey.stops[STOPS.findIndex((l) => l[1] === "landing")]),
+    journey.reset(startScroll);
   let i = !1;
-  (It.onDip = (l) => {
+  (journey.onDip = (l) => {
     i ||
       ((i = !0),
       document.body.classList.add("dip"),
       setTimeout(() => {
-        (It.at = l),
-          It.cutTo(It.stopU(l)),
+        (journey.at = l),
+          journey.cutTo(journey.stopU(l)),
           requestAnimationFrame(() =>
             requestAnimationFrame(() => {
               document.body.classList.remove("dip"), (i = !1);
@@ -10213,101 +10180,101 @@ async function G0() {
           );
       }, 420));
   }),
-    It.attach(document.body, { isBlocked: (l) => Ua || pn() || !!(l.target && l.target.closest && l.target.closest(".drawer")) }),
-    R0(),
-    gn(),
-    window.addEventListener("resize", gn),
+    journey.attach(document.body, { isBlocked: (l) => fallbackShown || isDrawerOpen() || !!(l.target && l.target.closest && l.target.closest(".drawer")) }),
+    drawHudTicks(),
+    onResize(),
+    window.addEventListener("resize", onResize),
     (() => {
       let l = document.getElementById("scene"), c = 0, u = screen.orientation?.type ?? window.orientation;
       let d = () => { let p = screen.orientation?.type ?? window.orientation; p !== u && ((u = p), l.classList.add("cut"), clearTimeout(c), (c = setTimeout(() => l.classList.remove("cut"), 380))); };
       window.addEventListener("orientationchange", d), window.addEventListener("resize", d);
     })(),
-    document.fonts?.ready.then(gn),
+    document.fonts?.ready.then(onResize),
     window.addEventListener(
       "pointermove",
       (l) => {
         l.pointerType === "mouse" &&
-          (Ke ||
-            ((So.x = (l.clientX / window.innerWidth) * 2 - 1),
-            (So.y = -((l.clientY / window.innerHeight) * 2 - 1)),
-            Wt.setPointer(So.x, So.y, !0)));
+          (activeHotspot ||
+            ((pointer.x = (l.clientX / window.innerWidth) * 2 - 1),
+            (pointer.y = -((l.clientY / window.innerHeight) * 2 - 1)),
+            world.setPointer(pointer.x, pointer.y, !0)));
       },
       { passive: !0 },
     ),
     document.addEventListener("pointerleave", () => {
-      (So.x = So.y = 0), Wt.setPointer(0, 0, !1);
+      (pointer.x = pointer.y = 0), world.setPointer(0, 0, !1);
     }),
-    (yn = za({ open: (l, c) => Pa(l, { ...c, found: yn.found }) })),
-    Aa((l) => {
-      let c = Wt.inspect || (Wt.inspect = { id: null, amt: 0, sx: 0, sy: 0, p: new nr.Vector3() });
+    (fieldGuide = setupFieldGuide({ open: (l, c) => openBug(l, { ...c, found: fieldGuide.found }) })),
+    setOnBug((l) => {
+      let c = world.inspect || (world.inspect = { id: null, amt: 0, sx: 0, sy: 0, p: new THREE.Vector3() });
       if (((c.id = l), document.documentElement.classList.toggle("bug-open", !!l), !l)) return;
       let u = window.innerWidth,
         d = u <= 760 && window.innerHeight > u * 0.9;
       (c.sx = d ? 0 : -Math.min(600, u) / 2 / u), (c.sy = d ? 0.3 : 0);
     }),
-    $a.forEach((l, c) => l.addEventListener("click", () => It.goToPhase(me(Pe.toScroll(Xo[c].land))))),
-    qe("#brandLink").addEventListener("click", (l) => {
-      l.preventDefault(), zs(), It.goToPhase(me(Pe.toScroll(Xo[0].land)));
+    hudButtons.forEach((l, c) => l.addEventListener("click", () => journey.goToPhase(wrap01(pacing.toScroll(CHAPTERS[c].land))))),
+    selectOne3("#brandLink").addEventListener("click", (l) => {
+      l.preventDefault(), closeDrawer(), journey.goToPhase(wrap01(pacing.toScroll(CHAPTERS[0].land)));
     }),
     r(0.78, "Lighting"),
     await new Promise((l) => requestAnimationFrame(l));
-  let h = me(Pe.toFilm(No));
+  let h = wrap01(pacing.toFilm(startScroll));
   for (let l = 0; l < 2; l++)
-    Wt.update(1 / 60, l / 60, h, So, 1),
-      l === 0 && (kt.shafts.strength = Math.max(kt.shafts.strength, 0.5)),
-      kt.composer.render(1 / 60),
+    world.update(1 / 60, l / 60, h, pointer, 1),
+      l === 0 && (engine.shafts.strength = Math.max(engine.shafts.strength, 0.5)),
+      engine.composer.render(1 / 60),
       r(0.8 + 0.03 * (l + 1), "Lighting"),
       await new Promise((c) => requestAnimationFrame(c));
   {
     let l = [0.096, 0.112, 0.126, 0.14, 0.153, 0.192, 0.923, 0.966];
     for (let c = 0; c < l.length; c++)
-      WV(l[c]), r(0.86 + (0.14 * (c + 1)) / l.length, "Getting the first scenes ready"), await new Promise((u) => requestAnimationFrame(u));
+      drawAhead(l[c]), r(0.86 + (0.14 * (c + 1)) / l.length, "Getting the first scenes ready"), await new Promise((u) => requestAnimationFrame(u));
   }
   if (
-    ((Ee = V0()),
-    (kt.dof.enabled = !1),
-    kt.composer.render(1 / 60),
-    (kt.dof.enabled = !0),
-    Xa(me(Pe.toFilm(No))),
-    Qa(me(Pe.toFilm(No)), No),
-    kt.onLost(() => {
-      (Ua = !0), document.documentElement.classList.remove("film"), Cs();
+    ((warmList = listDrawables()),
+    (engine.dof.enabled = !1),
+    engine.composer.render(1 / 60),
+    (engine.dof.enabled = !0),
+    updateCards(wrap01(pacing.toFilm(startScroll))),
+    updateHud(wrap01(pacing.toFilm(startScroll)), startScroll),
+    engine.onLost(() => {
+      (fallbackShown = !0), document.documentElement.classList.remove("film"), showFallback();
       let l = document.getElementById("lostNote");
       l && (l.hidden = !1);
     }),
     new URLSearchParams(location.search).has("stats") &&
-      ((ds = document.createElement("div")),
-      ds.setAttribute("aria-hidden", "true"),
-      (ds.style.cssText =
+      ((statsEl = document.createElement("div")),
+      statsEl.setAttribute("aria-hidden", "true"),
+      (statsEl.style.cssText =
         "position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:99;font:10px/1 ui-monospace,Menlo,monospace;color:#fff;opacity:.55;pointer-events:none;text-shadow:0 0 3px #000"),
-      document.body.appendChild(ds)),
-    kt.onFrame(z0),
-    (kt.adaptiveDelay = 3),
-    kt.start(),
-    (mn.textContent = "Ready"),
-    requestAnimationFrame(P0),
-    (window.__THREE = nr),
-    (window.__engine = kt),
-    (window.__world = Wt),
-    (window.__journey = It),
-    (window.__pacing = Pe),
-    (window.__phase = () => Eo),
-    (window.__stops = Vo),
-    (window.__hsObstacles = () => Ja),
-    (window.__stats = () => kt.summary()),
-    (window.__warmLeft = (l) => (l && (Ee = null), Ee ? Ee.length : 0)),
-    (window.__viewsLeft = () => (wq ? wq.length : -1)),
-    (window.__manual = () => kt.stop()),
+      document.body.appendChild(statsEl)),
+    engine.onFrame(onFrame),
+    (engine.adaptiveDelay = 3),
+    engine.start(),
+    (loaderText.textContent = "Ready"),
+    requestAnimationFrame(logoHandoff),
+    (window.__THREE = THREE),
+    (window.__engine = engine),
+    (window.__world = world),
+    (window.__journey = journey),
+    (window.__pacing = pacing),
+    (window.__phase = () => filmPos),
+    (window.__stops = STOPS),
+    (window.__hsObstacles = () => hotspotObstacles),
+    (window.__stats = () => engine.summary()),
+    (window.__warmLeft = (l) => (l && (warmList = null), warmList ? warmList.length : 0)),
+    (window.__viewsLeft = () => (aheadQueue ? aheadQueue.length : -1)),
+    (window.__manual = () => engine.stop()),
     (window.__place = (l, c = 12, u = 1 / 30) => {
-      It.reset(l);
-      for (let d = 0; d < c; d++) kt.frame(u);
-      return Eo;
+      journey.reset(l);
+      for (let d = 0; d < c; d++) engine.frame(u);
+      return filmPos;
     }),
     (window.__scroll = (l, c = 1, u = 1 / 60) => {
-      It.scrollBy(l);
+      journey.scrollBy(l);
       let d = Math.round(c / u);
-      for (let p = 0; p < d; p++) kt.frame(u);
-      return Eo;
+      for (let p = 0; p < d; p++) engine.frame(u);
+      return filmPos;
     }),
     (window.__ready = !0),
     location.hash === "#perf")
@@ -10317,11 +10284,11 @@ async function G0() {
       "position:fixed;left:8px;bottom:8px;z-index:200;font:12px/1.4 ui-monospace,monospace;background:rgba(0,0,0,.75);color:#fff;padding:6px 8px;pointer-events:none;white-space:pre"),
       document.body.appendChild(l),
       setInterval(() => {
-        let c = kt.summary();
+        let c = engine.summary();
         l.textContent = `tier ${c.tier} (${c.device})  gpu test ${c.gpuTestMs ?? "-"} ms
 ${c.fpsMean.toFixed(0)} fps  p95 ${c.frameMs.p95.toFixed(1)} ms  res ${c.pixelRatio.toFixed(2)}x  step-down ${c.degradeLevel}
-${c.drawCalls} draws  ${(c.triangles / 1e3).toFixed(0)}k tris  baked light ${Wt.bakedMaterials ? "on" : "off"}`;
+${c.drawCalls} draws  ${(c.triangles / 1e3).toFixed(0)}k tris  baked light ${world.bakedMaterials ? "on" : "off"}`;
       }, 1e3);
   }
 }
-G0();
+main();
