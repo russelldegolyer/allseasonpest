@@ -3861,3 +3861,14 @@ html {
   .swipe-go, .swipe-go.dragging { cursor: pointer; }
   .swipe-go:not(.opened):not(.springing):hover .slide-knob { transform: translateX(6px); transition: transform .25s var(--ease); }
 }
+/* swipe control, calmer: the name stays readable while you swipe, a gentle return, a small nudge, a soft finish */
+.swipe-go .slide-text { opacity: calc(1 - var(--p) * .45); }
+.swipe-go::before { background: linear-gradient(90deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015)); opacity: calc(var(--p) * 1.1); }
+.swipe-go.springing .slide-knob { transition: transform .6s cubic-bezier(.22, 1, .36, 1); }
+.swipe-go.springing { transition: --p .6s cubic-bezier(.22, 1, .36, 1); }
+@keyframes slide-nudge { 0%, 100% { transform: translateX(0); } 45% { transform: translateX(10px); } }
+.swipe-go.nudge .slide-knob { animation: slide-nudge .9s cubic-bezier(.45, 0, .25, 1); }
+.swipe-go.opened { border-color: rgba(255, 255, 255, .18); box-shadow: inset 0 2px 6px rgba(0, 0, 0, .55), 0 0 14px -6px rgba(255, 255, 255, .22); }
+@media (hover: hover) and (pointer: fine) {
+  .swipe-go:not(.opened):not(.springing):hover .slide-knob { transform: translateX(4px); }
+}

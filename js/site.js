@@ -171,10 +171,20 @@
     var knob = el.querySelector(".slide-knob"), arrow = knob.innerHTML;
     var x0 = 0, y0 = 0, dx = 0, max = 0, active = false, horiz = false, done = false, id = null, mouse = false, lx = 0, lt = 0, v = 0;
     function measure() { max = el.clientWidth - knob.offsetWidth - 2 * knob.offsetLeft; }
+    // the knob eases toward the finger each frame, so it glides instead of twitching
+    var cur = 0, target = 0, raf = 0;
+    function paint(val) { knob.style.transform = "translateX(" + val.toFixed(1) + "px)"; el.style.setProperty("--p", max ? (val / max).toFixed(3) : 0); }
+    function follow() {
+      cur += (target - cur) * .32;
+      if (Math.abs(target - cur) < .3) cur = target;
+      paint(cur);
+      raf = cur === target ? 0 : requestAnimationFrame(follow);
+    }
     function set(val, anim) {
+      cancelAnimationFrame(raf); raf = 0;
+      if (anim === "follow") { el.classList.remove("springing"); target = val; raf = requestAnimationFrame(follow); return; }
       el.classList.toggle("springing", !!anim);
-      knob.style.transform = "translateX(" + val + "px)";
-      el.style.setProperty("--p", max ? (val / max).toFixed(3) : 0);
+      cur = target = val; paint(val);
     }
     function reset() { done = false; el.classList.remove("opened"); knob.innerHTML = arrow; set(0); }
     function open(wait) {
@@ -200,7 +210,7 @@
       }
       var dt = e.timeStamp - lt;
       if (dt > 0) { v = .6 * v + .4 * ((e.clientX - lx) / dt); lx = e.clientX; lt = e.timeStamp; }
-      dx = Math.max(0, Math.min(max, mx)); set(dx);
+      dx = Math.max(0, Math.min(max, mx)); set(dx, "follow");
     });
     function end() {
       if (!active) return; active = false; el.classList.remove("dragging");
