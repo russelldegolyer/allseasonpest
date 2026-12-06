@@ -308,7 +308,7 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
       </div>
       <div class="hero-body">
         <h1 class="hero-title" id="hero-title">{hero_lines}</h1>
-        <p class="lead">Mobile pest service for homes in Jonesboro, Lake City and the surrounding area. We treat the foundation, the eaves and the full yard.</p>
+        <p class="lead">Mobile pest service for homes in Jonesboro, Lake City and the surrounding area. We treat the foundation, the eaves and the full yard. <a href="/demo">See how, in 3D</a>.</p>
         <div class="btn-row hero-btns">
           <a class="btn btn-primary" href="{SMS}">Text {PHONE_DISPLAY} {I['sms']}</a>
           <a class="btn" href="{MAILTO}">Email us {I['mail']}</a>
@@ -527,8 +527,19 @@ nf = """    <section class="page-hero plain" aria-labelledby="page-title">
 
 
 # ======================= SERVICE PAGES =======================
+# Pest pages that have a scene in the 3D demo: the stop to open it at, and the link text.
+DEMO_AT = {
+    "spider-control": ("spider", "See where they hide, in 3D"),
+    "ant-control": ("anthill", "Follow an ant trail in 3D"),
+    "wasp-control": ("nest", "See a nest under the eaves in 3D"),
+    "tick-and-flea-control": ("ticks", "See where ticks wait, in 3D"),
+}
+
+
 def spage_body(p):
     sv = SVC_BY_ID[p["svc"]]
+    demo = DEMO_AT.get(p["slug"])
+    demo_link = f' <a href="/demo?at={demo[0]}">{demo[1]}</a>.' if demo else ""
     name, alt, widths, w, h = p["photo"]
     others = "".join(f'<li><a href="/{o["slug"]}">{o["nav"]}</a></li>' for o in SPAGES if o is not p and not o.get("town"))
     intro = (sv["intro"] + " We serve homes in Jonesboro, Lake City, Brookland, Paragould, Bono and the surrounding area. "
@@ -545,7 +556,7 @@ def spage_body(p):
       <div class="page-hero-body">"""
     return head + f"""
         <h1 class="h1" id="page-title">{big_h1(p['h1']) if not p.get('town') else p['h1']}</h1>
-        <p class="lead">{p['lead']}</p>
+        <p class="lead">{p['lead']}{demo_link}</p>
       </div>
     </section>
 
