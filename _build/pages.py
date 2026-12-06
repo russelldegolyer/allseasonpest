@@ -562,17 +562,14 @@ def spage_body(p):
     intro = (sv["intro"] + " We serve homes in Jonesboro, Lake City, Brookland, Paragould, Bono and the surrounding area. "
              "Most services run $60 to $200, depending on your home and what we’re treating.")
     art = svc_article(sv, aid="details", name="How it works", intro=intro, facts=p["sections"] or sv["facts"], link=False)
-    if not p.get("town"):
-        head = f"""    <section class="page-hero type-hero" aria-labelledby="page-title">
+    head = f"""    <section class="page-hero type-hero" aria-labelledby="page-title">
       <div class="page-hero-body">"""
-    else:
-        head = f"""    <section class="page-hero has-photo" aria-labelledby="page-title">
-      <div class="hero-media">
-        {pic(name, alt, "(max-width: 899px) 100vw, 48vw", widths, w, h, lazy=False)}
-      </div>
-      <div class="page-hero-body">"""
+    h1 = big_h1(p['h1'])
+    if p.get("town"):
+        # keep "in Lake City" together so the town never splits across lines
+        h1 = h1.replace(" in " + p["town"], " in&nbsp;" + p["town"].replace(" ", "&nbsp;"))
     return head + f"""
-        <h1 class="h1" id="page-title">{big_h1(p['h1']) if not p.get('town') else p['h1']}</h1>
+        <h1 class="h1" id="page-title">{h1}</h1>
         <p class="lead">{p['lead']}{demo_link}</p>
       </div>
     </section>
