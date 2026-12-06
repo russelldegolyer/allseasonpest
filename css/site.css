@@ -2712,3 +2712,9 @@ html { background: var(--bg); }
   .hero-body { min-height: calc(100svh - 6px); }
 }
 @media (max-width: 860px) { .svc-head::before { inset: -14px 0 -18px; background: linear-gradient(180deg, rgba(20, 20, 20, .97) 0, rgba(20, 20, 20, .97) 84%, rgba(20, 20, 20, 0) 100%); } }
+/* Email / Text bar, 10% smaller */
+@media (max-width: 899px) {
+  .mobile-bar { width: min(299px, calc(100% - 40px)); padding: 4.5px; gap: 4.5px; }
+  .mobile-bar a { min-height: 45px; gap: 9px; font-size: .9rem; }
+  .mobile-bar svg { width: 29px; height: 29px; padding: 6.75px; }
+}
