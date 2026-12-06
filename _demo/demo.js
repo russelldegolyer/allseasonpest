@@ -1080,24 +1080,33 @@ var Vn = "/demo/textures/",
     fence: { size: [117, 117] },
   },
   Is = null;
+/* The dusk sky for reflections, as an RGBE image: the top half holds the colour, the bottom half
+   the shared exponent (grey). A lossless image instead of the old JSON text: the same pixels, a
+   third of the download. It is opaque and read with colour management off, so the bytes come back
+   exactly as stored. */
 async function ui(s) {
   try {
-    let t = await (await fetch(s)).json(),
-      e = atob(t.rgbe),
-      n = t.w,
-      o = t.h,
+    let t = await createImageBitmap(await (await fetch(s)).blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" }),
+      n = t.width,
+      o = t.height / 2,
+      g = document.createElement("canvas");
+    (g.width = n), (g.height = o * 2);
+    let k = g.getContext("2d", { willReadFrequently: !0 });
+    k.drawImage(t, 0, 0), t.close?.();
+    let e = k.getImageData(0, 0, n, o * 2).data,
       r = new Uint16Array(n * o * 4);
     for (let i = 0; i < o; i++) {
       let h = i * n * 4,
-        l = (o - 1 - i) * n * 4;
+        l = (o - 1 - i) * n * 4,
+        m = (i + o) * n * 4;
       for (let c = 0; c < n; c++) {
         let u = h + c * 4,
-          d = e.charCodeAt(u + 3),
+          d = e[m + c * 4],
           p = l + c * 4,
           f = d ? Math.pow(2, d - 136) : 0;
-        (r[p] = Ut.DataUtils.toHalfFloat(e.charCodeAt(u) * f)),
-          (r[p + 1] = Ut.DataUtils.toHalfFloat(e.charCodeAt(u + 1) * f)),
-          (r[p + 2] = Ut.DataUtils.toHalfFloat(e.charCodeAt(u + 2) * f)),
+        (r[p] = Ut.DataUtils.toHalfFloat(e[u] * f)),
+          (r[p + 1] = Ut.DataUtils.toHalfFloat(e[u + 1] * f)),
+          (r[p + 2] = Ut.DataUtils.toHalfFloat(e[u + 2] * f)),
           (r[p + 3] = Ut.DataUtils.toHalfFloat(1));
       }
     }
@@ -1153,7 +1162,7 @@ async function Rr({ onProgress: s = () => {}, aniso: t = 8, timeout: e = 15e3 } 
     }),
   ),
     o.push(
-      ui(Vn + "dusk_env.json").then((l) => {
+      ui(Vn + "dusk_env.webp").then((l) => {
         (r.sky = l), i();
       }),
     );
