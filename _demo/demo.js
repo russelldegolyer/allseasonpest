@@ -4195,7 +4195,7 @@ function deadLeafAtlas() {
     palette = [
       ["#64483a", "#3a2a20", "#7a5c48"],
       ["#665642", "#3f3528", "#7c6b55"],
-      ["#5e3a2a", "#38231a", "#744a36"],
+      ["#4f3a2e", "#2f231b", "#62493a"],
       ["#5c5442", "#383328", "#706752"],
     ];
   for (let k = 0; k < 4; k++) {
@@ -8370,8 +8370,11 @@ function buildGrounds(s) {
             new THREE.Vector3(sc, sc * (o() < 0.2 ? -1 : 1), sc),
           );
           im.setMatrixAt(D, _);
-          let t0 = o();
-          im.setColorAt(D, lc.setRGB(0.6, 0.58, 0.56).lerp(new THREE.Color(0.42, 0.4, 0.38), t0).multiplyScalar(0.8 + o() * 0.3));
+          let t0 = o(),
+            /* leaves inside the pool of light round the spider are toned down, so the brightest
+               thing in the opening shot stays the spider */
+            lit = Math.hypot(ct[0] - 10 + Math.cos(F) * B - ct[0], (ct[2] + Math.sin(F) * B * 1.2 - ct[2]) * 0.8) < 46 ? 0.62 : 1;
+          im.setColorAt(D, lc.setRGB(0.6, 0.58, 0.56).lerp(new THREE.Color(0.42, 0.4, 0.38), t0).multiplyScalar((0.8 + o() * 0.3) * lit));
         }
         im.castShadow = true;
         im.receiveShadow = true;

@@ -96,6 +96,10 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .site-header::before { opacity: .85; }
 .handoff .site-header .brand img { opacity: 0; }
 .handoff .site-header .brand { transition: none; }
+/* "Serving [town]": the site slides the old town out, then the new one in, on a timer. The film
+   keeps the main thread busy, which can stretch the gap between those two steps, so here the old
+   town stays put until the new one is ready to slide in: the line is never left blank. */
+.site-header .locs-w.out { transform: none; opacity: 1; transition: none; }
 
 /* ---------- buttons: the site's pills (.btn, .btn-primary, .btn-sm from site.css) ---------- */
 .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
