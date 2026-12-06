@@ -14682,11 +14682,7 @@ async function main() {
     c.sy = d ? 0.3 : 0;
   });
   hudButtons.forEach((l, c) => l.addEventListener("click", () => journey.goToPhase(wrap01(pacing.toScroll(CHAPTERS[c].land)))));
-  selectOne("#brandLink").addEventListener("click", (l) => {
-    l.preventDefault();
-    closeDrawer();
-    journey.goToPhase(wrap01(pacing.toScroll(CHAPTERS[0].land)));
-  });
+  /* The logo leaves the demo for the main site, like the logo on every other page. */
   r(0.78, "Lighting");
   await new Promise((l) => requestAnimationFrame(l));
   let h = wrap01(pacing.toFilm(startScroll));

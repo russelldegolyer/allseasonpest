@@ -268,6 +268,9 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .drawer-title { margin: 0; font: 900 1.1rem/1 var(--f-display); text-transform: uppercase; letter-spacing: .02em; }
 .drawer-close { background: none; border: 1px solid var(--line); min-height: 40px; padding: 0 14px; cursor: pointer; font: 500 .72rem/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--bone); }
 .drawer-close:hover { border-color: var(--bone); }
+.drawer-actions { display: flex; gap: 8px; align-items: center; flex: none; }
+.drawer-home { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); font: 500 .72rem/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--bone); text-decoration: none; white-space: nowrap; }
+.drawer-home:hover, .drawer-home:focus-visible { border-color: var(--bone); }
 .tabs { display: flex; gap: 2px; padding: 0 var(--gutter-r) 0 28px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 12px 12px 10px; margin-bottom: -1px; cursor: pointer; color: var(--ash); font: 500 .74rem/1 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
 .tabs button:first-child { padding-left: 0; }

@@ -72,12 +72,12 @@
 <a class="skip" href="#services">Skip the demo: services, contact and request service</a>
 
 <header class="nav" id="nav">
-  <a class="brand" href="#top" id="brandLink" aria-label="All Season Pest Control, back to the start of the demo">
+  <a class="brand" href="/" id="brandLink" aria-label="All Season Pest Control home page">
     <span class="brand-logo" id="brandLogo" hidden></span>
     <span class="brand-word" id="brandWord"><svg class="logo-nav" viewBox="0 0 2288 980" aria-hidden="true" focusable="false"><use href="#logo"></use></svg></span>
   </a>
   <nav class="nav-links" aria-label="Business information">
-    <a href="/">Main site</a>
+    <a href="/" class="home-link">&larr; Back to main site</a>
     <a href="#services" data-panel="services">Services</a>
     <a href="#about" data-panel="about">About</a>
     <a href="#areas" data-panel="areas">Service area</a>
@@ -240,7 +240,8 @@
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
   <div class="drawer-head">
     <p class="drawer-title" id="drawerTitle">All Season Pest Control</p>
-    <button class="drawer-close" id="drawerClose" type="button"><span class="sr">Close and return to the demo</span><span aria-hidden="true">Close</span></button>
+    <div class="drawer-actions"><a class="drawer-home" href="/">&larr; Main site</a>
+    <button class="drawer-close" id="drawerClose" type="button"><span class="sr">Close and return to the demo</span><span aria-hidden="true">Close</span></button></div>
   </div>
   <div class="tabs" role="tablist" aria-label="Information">
     <button role="tab" id="tab-services" aria-controls="services" aria-selected="false" type="button">Services</button>
