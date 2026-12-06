@@ -3895,3 +3895,15 @@ html {
   body::after { display: none; }
   .mobile-bar { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 10px 24px -14px rgba(0, 0, 0, .8); }
 }
+/* Email / Text bar: a clean, even hairline edge, lit along the top and following the dark-to-light flow */
+@media (max-width: 899px) {
+  .mobile-bar { border: 0; padding: 5.5px; isolation: isolate; }
+  .mobile-bar::before {
+    content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit; padding: 1px;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .34) 0%, rgba(255, 255, 255, .08) 45%, rgba(255, 255, 255, .05) 70%, rgba(255, 255, 255, .14) 100%),
+      linear-gradient(90deg, rgba(255, 255, 255, .06) 0%, rgba(255, 255, 255, .2) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+}
