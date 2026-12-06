@@ -1882,7 +1882,7 @@ function addFineDetail(s, { mean: t, scale: e = 5.3, near: n = 40, far: o = 260,
    toward its own average (contrast), cools it toward grey, lifts it a little, then adds the
    fine broom striations running across the pour (broom: world axis the broom was pulled
    along, 'x' or 'z'; off for walls) and a few broad, faint stains. */
-function addConcreteFinish(s, { contrast: t = 0.45, desat: e = 0.55, lift: n = 1.12, broom: o = "x", broomAmt: r = 0.07, stain: a = 0.08, ties: ti = false, key: k = "" } = {}) {
+function addConcreteFinish(s, { contrast: t = 0.45, desat: e = 0.55, lift: n = 1.12, broom: o = "x", broomAmt: r = 0.07, stain: a = 0.08, ties: ti = false, pores: po = false, key: k = "" } = {}) {
   let i = s.onBeforeCompile;
   s.onBeforeCompile = (h, l) => {
     i?.call(s, h, l);
@@ -1931,11 +1931,23 @@ float cfN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     c *= 1. - tie - seam; }`
       : ""
   }
+  ${
+    po
+      ? `{ vec2 pq = vCfW.xz * 3.4; float pw = fwidth(pq.x) + fwidth(pq.y);
+    vec2 cell = floor(pq), fr = fract(pq) - 0.5;
+    vec2 jit = vec2(cfH(cell), cfH(cell + 17.3)) - 0.5;
+    float pd = length(fr - jit * 0.7), ps = 0.035 + 0.07 * cfH(cell + 3.1);
+    float pit = (1. - smoothstep(ps, ps + 0.04 + pw, pd)) * step(0.8, cfH(cell + 9.7)) * (0.5 + 0.5 * cfH(cell + 5.5));
+    float sp = cfN(vCfW.xz * 9.) * cfN(vCfW.xz * 4.3 + 2.);
+    float fade = 1. - smoothstep(0.35, 1.1, pw);
+    c *= 1. - fade * (0.32 * pit - 0.16 * (sp - 0.25)); }`
+      : ""
+  }
   diffuseColor.rgb = c; }`,
       );
   };
   let m = s.customProgramCacheKey?.() || "";
-  s.customProgramCacheKey = () => `${m}|cf${t}${e}${n}${o}${r}${a}${ti}${k}`;
+  s.customProgramCacheKey = () => `${m}|cf${t}${e}${n}${o}${r}${a}${ti}${po}${k}`;
   return s;
 }
 function addMacroVariation(s, { period: t = 6, amount: e = 0.22 } = {}) {
@@ -4157,6 +4169,147 @@ function doorGlowMap() {
   doorGlowTex = new THREE.CanvasTexture(c);
   doorGlowTex.colorSpace = THREE.SRGBColorSpace;
   return doorGlowTex;
+}
+/* Painted dead leaves for the slab, four to a texture: oak (lobed), elm (toothed oval),
+   maple (five points) and willow (narrow). Each has a midrib and side veins, blotches,
+   darker curled edges and the odd hole; transparent outside the leaf. */
+var deadLeafTex = null;
+function deadLeafAtlas() {
+  if (deadLeafTex) return deadLeafTex;
+  let S = 512,
+    H = 256,
+    cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  let x = cv.getContext("2d"),
+    rnd = seededRandom(404),
+    /* half-width of each leaf at s (0 = stem end, 1 = tip), as a fraction of the cell */
+    half = [
+      (s, sd) => {
+        let lobe = Math.pow(0.5 + 0.5 * Math.cos(Math.PI * 2 * (s * 3.6 - 0.15)), 0.55);
+        return 0.3 * Math.pow(Math.sin(Math.PI * Math.min(1, s * 1.02)), 0.75) * (0.5 + 0.5 * lobe) * (s > 0.86 ? 1 - (s - 0.86) * 2.4 : 1);
+      },
+      (s, sd) => 0.25 * Math.pow(Math.sin(Math.PI * s), 0.85) * (1 - 0.3 * s) * (sd > 0 && s < 0.25 ? 0.85 : 1) * (1 + 0.035 * Math.abs(Math.sin(s * 95))),
+      null,
+      (s) => 0.075 * Math.pow(Math.sin(Math.PI * s), 0.6) * (1 - 0.35 * s),
+    ],
+    palette = [
+      ["#64483a", "#3a2a20", "#7a5c48"],
+      ["#665642", "#3f3528", "#7c6b55"],
+      ["#5e3a2a", "#38231a", "#744a36"],
+      ["#5c5442", "#383328", "#706752"],
+    ];
+  for (let k = 0; k < 4; k++) {
+    let ox = (k % 2) * H,
+      oy = Math.floor(k / 2) * H,
+      cx = ox + H / 2,
+      L = H * 0.84,
+      baseY = oy + H * 0.92,
+      tipY = baseY - L,
+      [base, dark, light] = palette[k],
+      path = new Path2D(),
+      pts = [];
+    if (k === 2) {
+      /* maple: five pointed, toothed lobes round the stem */
+      let cy = oy + H * 0.54;
+      for (let i = 0; i <= 240; i++) {
+        let t = (i / 240) * Math.PI * 2,
+          a = Math.abs(((t + Math.PI) % (Math.PI * 2)) - Math.PI),
+          f = (a * 5) / (Math.PI * 2),
+          lobe = Math.pow(1 - 2 * Math.abs(f - Math.round(f)), 1.25),
+          r = H * (0.16 + 0.29 * lobe + 0.022 * Math.abs(Math.sin(t * 27)) * lobe) * (a > 2.75 ? 0.6 + (Math.PI - a) * 1.2 : 1);
+        pts.push([cx + Math.sin(t) * r, cy - Math.cos(t) * r]);
+      }
+      baseY = cy + H * 0.06;
+      tipY = cy - H * 0.44;
+    } else {
+      for (let i = 0; i <= 120; i++) {
+        let s = i / 120;
+        pts.push([cx + half[k](s, 1) * H, baseY - s * L]);
+      }
+      for (let i = 120; i >= 0; i--) {
+        let s = i / 120;
+        pts.push([cx - half[k](s, -1) * H, baseY - s * L]);
+      }
+    }
+    pts.forEach(([px, py], i) => (i ? path.lineTo(px, py) : path.moveTo(px, py)));
+    path.closePath();
+    x.save();
+    x.clip(path);
+    let g = x.createLinearGradient(cx - H * 0.3, 0, cx + H * 0.3, 0);
+    g.addColorStop(0, dark);
+    g.addColorStop(0.35, base);
+    g.addColorStop(0.5, light);
+    g.addColorStop(0.65, base);
+    g.addColorStop(1, dark);
+    x.fillStyle = g;
+    x.fillRect(ox, oy, H, H);
+    for (let i = 0; i < 60; i++) {
+      x.fillStyle = `rgba(${rnd() < 0.6 ? "40,24,12" : "150,115,70"},${0.05 + rnd() * 0.13})`;
+      x.beginPath();
+      x.ellipse(ox + rnd() * H, oy + rnd() * H, 3 + rnd() * 14, 2 + rnd() * 8, rnd() * 3, 0, Math.PI * 2);
+      x.fill();
+    }
+    for (let i = 0; i < 1400; i++) {
+      x.fillStyle = `rgba(25,14,6,${rnd() * 0.14})`;
+      x.fillRect(ox + rnd() * H, oy + rnd() * H, 1, 1);
+    }
+    x.strokeStyle = "rgba(190,155,105,0.5)";
+    x.lineWidth = k === 3 ? 1.4 : 2.4;
+    x.beginPath();
+    x.moveTo(cx, baseY);
+    x.lineTo(cx, tipY + 4);
+    x.stroke();
+    x.lineWidth = 1;
+    x.strokeStyle = "rgba(180,145,95,0.3)";
+    if (k === 2)
+      for (let a of [-2.1, -1.05, 0, 1.05, 2.1]) {
+        x.beginPath();
+        x.moveTo(cx, baseY);
+        x.lineTo(cx + Math.sin(a) * H * 0.42, baseY - Math.cos(a) * H * 0.42 - H * 0.06);
+        x.stroke();
+      }
+    else {
+      let nv = k === 3 ? 14 : 9;
+      for (let i = 1; i <= nv; i++) {
+        let s = i / (nv + 1),
+          fy = baseY - s * L;
+        for (let sd of [-1, 1]) {
+          let w = half[k](Math.min(1, s + 0.08), sd) * H * 0.95;
+          x.beginPath();
+          x.moveTo(cx, fy);
+          x.quadraticCurveTo(cx + sd * w * 0.5, fy - w * 0.25, cx + sd * w, fy - w * 0.62);
+          x.stroke();
+        }
+      }
+    }
+    x.lineWidth = 10;
+    x.strokeStyle = "rgba(30,17,8,0.4)";
+    x.stroke(path);
+    x.lineWidth = 3.5;
+    x.strokeStyle = "rgba(25,14,6,0.55)";
+    x.stroke(path);
+    x.restore();
+    if (k !== 3) {
+      x.save();
+      x.globalCompositeOperation = "destination-out";
+      for (let i = 0; i < 2; i++) {
+        x.beginPath();
+        x.arc(cx + (rnd() - 0.5) * H * 0.25, baseY - L * (0.3 + rnd() * 0.4), 1.5 + rnd() * 3.5, 0, Math.PI * 2);
+        x.fill();
+      }
+      x.restore();
+    }
+    x.strokeStyle = "rgba(55,35,18,1)";
+    x.lineWidth = k === 3 ? 2 : 3.5;
+    x.beginPath();
+    x.moveTo(cx, baseY - 3);
+    x.lineTo(cx + 1.5, Math.min(oy + H - 2, baseY + 16));
+    x.stroke();
+  }
+  deadLeafTex = new THREE.CanvasTexture(cv);
+  deadLeafTex.colorSpace = THREE.SRGBColorSpace;
+  deadLeafTex.anisotropy = 4;
+  return deadLeafTex;
 }
 /* A K-style gutter run of length L along x from x0, its back at z, bottom at y, facing
    out toward side (+1: +z, -1: -z). Thin-walled profile, capped at both ends. */
@@ -7297,7 +7450,7 @@ function buildGrounds(s) {
             {
               mean: [0.1469, 0.1271, 0.0992],
             },
-          ), { broom: D > F ? "z" : "x" })
+          ), { broom: D > F ? "z" : "x", pores: true })
         : new THREE.MeshStandardMaterial({
             ...repeatTextures(d, D / 36, F / 36),
             roughness: 0.94,
@@ -8100,54 +8253,133 @@ function buildGrounds(s) {
       ),
     );
   }
-  let wt = new THREE.InstancedMesh(
-    new THREE.DodecahedronGeometry(1, 0),
-    new THREE.MeshStandardMaterial({
-      color: 4867392,
-      roughness: 0.9,
-      flatShading: true,
-    }),
-    260,
-  );
-  for (let D = 0; D < 260; D++) {
-    let F = 0.08 + Math.pow(o(), 3) * 0.5;
-    _.compose(
-      new THREE.Vector3(ct[0] + (o() - 0.5) * 70, SPIDER_SITE.slab.top + F * 0.4, ct[2] + (o() - 0.5) * 90),
-      q.setFromEuler(new THREE.Euler(o() * 6, o() * 6, o() * 6)),
-      new THREE.Vector3(F, F * 0.6, F),
+  /* Grit on the slab: rounded, uneven pebbles and chips in greys and browns, mostly small,
+     a few bigger, with a dusting of sand between them. */
+  {
+    let pg = new THREE.IcosahedronGeometry(1, 1),
+      pp = pg.attributes.position;
+    for (let D = 0; D < pp.count; D++) {
+      let v = new THREE.Vector3().fromBufferAttribute(pp, D);
+      v.multiplyScalar(0.78 + 0.45 * fbm3(v.x * 1.7 + 3, v.y * 1.7, v.z * 1.7, 2, 31));
+      pp.setXYZ(D, v.x, v.y, v.z);
+    }
+    pg = mergeVertices(pg.deleteAttribute("normal").deleteAttribute("uv"));
+    pg.computeVertexNormals();
+    let wt = new THREE.InstancedMesh(
+        pg,
+        new THREE.MeshStandardMaterial({
+          color: 16777215,
+          roughness: 0.86,
+        }),
+        300,
+      ),
+      gc = new THREE.Color();
+    for (let D = 0; D < 300; D++) {
+      let F = 0.06 + Math.pow(o(), 3.2) * 0.42,
+        tone = o();
+      _.compose(
+        new THREE.Vector3(ct[0] + (o() - 0.5) * 70, SPIDER_SITE.slab.top + F * 0.3, ct[2] + (o() - 0.5) * 90),
+        q.setFromEuler(new THREE.Euler(o() * 6, o() * 6, o() * 6)),
+        new THREE.Vector3(F * (0.8 + o() * 0.5), F * (0.45 + o() * 0.3), F * (0.8 + o() * 0.5)),
+      );
+      wt.setMatrixAt(D, _);
+      gc.setRGB(0.34, 0.32, 0.3)
+        .lerp(new THREE.Color(0.42, 0.33, 0.24), tone < 0.35 ? 0.8 : 0)
+        .lerp(new THREE.Color(0.16, 0.15, 0.15), tone > 0.8 ? 0.7 : 0)
+        .multiplyScalar(0.8 + o() * 0.45);
+      wt.setColorAt(D, gc.convertSRGBToLinear());
+    }
+    wt.castShadow = true;
+    wt.receiveShadow = true;
+    wt.userData.noOcclude = true;
+    e.add(wt);
+    let sand = new THREE.InstancedMesh(
+      new THREE.TetrahedronGeometry(1, 0),
+      new THREE.MeshStandardMaterial({
+        color: 16777215,
+        roughness: 0.9,
+      }),
+      700,
     );
-    wt.setMatrixAt(D, _);
+    for (let D = 0; D < 700; D++) {
+      let F = 0.018 + o() * 0.035,
+        a0 = o() * 6.28,
+        r0 = Math.pow(o(), 0.7) * 48;
+      _.compose(
+        new THREE.Vector3(ct[0] + Math.cos(a0) * r0 * 0.8, SPIDER_SITE.slab.top + F * 0.25, ct[2] + Math.sin(a0) * r0),
+        q.setFromEuler(new THREE.Euler(o() * 6, o() * 6, o() * 6)),
+        new THREE.Vector3(F, F * 0.6, F),
+      );
+      sand.setMatrixAt(D, _);
+      sand.setColorAt(D, gc.setScalar(0.25 + o() * 0.35).convertSRGBToLinear());
+    }
+    sand.receiveShadow = true;
+    sand.userData.noOcclude = true;
+    e.add(sand);
   }
-  wt.castShadow = true;
-  wt.receiveShadow = true;
-  wt.userData.noOcclude = true;
-  e.add(wt);
-  let vt = new THREE.Shape();
-  vt.moveTo(0, 0);
-  vt.bezierCurveTo(1.2, 1.2, 1.4, 3, 0, 4.4);
-  vt.bezierCurveTo(-1.4, 3, -1.2, 1.2, 0, 0);
-  let Pt = new THREE.InstancedMesh(
-    new THREE.ShapeGeometry(vt, 6),
-    new THREE.MeshStandardMaterial({
-      color: 3876887,
-      roughness: 0.85,
-      side: THREE.DoubleSide,
-    }),
-    14,
-  );
-  for (let D = 0; D < 14; D++) {
-    let F = o() * 6.28,
-      B = 14 + o() * 40;
-    _.compose(
-      new THREE.Vector3(ct[0] - 10 + Math.cos(F) * B, SPIDER_SITE.slab.top + 0.15, ct[2] + Math.sin(F) * B),
-      q.setFromEuler(new THREE.Euler(-Math.PI / 2 + (o() - 0.5) * 0.3, 0, o() * 6)),
-      new THREE.Vector3(0.6 + o() * 0.5, 0.6 + o() * 0.5, 1),
-    );
-    Pt.setMatrixAt(D, _);
+  /* Dead leaves blown in against the slab: four kinds (oak, elm, maple, willow), each its
+     own painted leaf with veins, mottling and darker, dried edges, cut out of the texture,
+     then cupped across the midrib and curled up at the tip the way a dry leaf lies. */
+  {
+    let atlas = deadLeafAtlas(),
+      lm = new THREE.MeshStandardMaterial({
+        map: atlas,
+        alphaTest: 0.5,
+        side: THREE.DoubleSide,
+        roughness: 0.82,
+        color: 16777215,
+      }),
+      kinds = [
+        { cell: 0, len: 15, wid: 15, cup: 0.035, curl: 0.3 },
+        { cell: 1, len: 12, wid: 12, cup: 0.06, curl: 0.25 },
+        { cell: 2, len: 14, wid: 14, cup: 0.025, curl: 0.3 },
+        { cell: 3, len: 12, wid: 12, cup: 0.25, curl: 0.12 },
+      ],
+      counts = [9, 7, 5, 6],
+      lc = new THREE.Color();
+    kinds.forEach((k, ki) => {
+      for (let variant = 0; variant < 2; variant++) {
+        let g = new THREE.PlaneGeometry(1, 1, 10, 14),
+          P = g.attributes.position,
+          U = g.attributes.uv,
+          cup = k.cup * (variant ? 1.6 : 0.8),
+          curl = k.curl * (variant ? 1.3 : 0.6);
+        for (let D = 0; D < P.count; D++) {
+          let x = P.getX(D),
+            y = P.getY(D),
+            lift = cup * (2 * x) ** 2 * k.wid + curl * Math.max(0, Math.abs(y) - 0.25) ** 2 * k.len + 0.08 * Math.sin(x * 9 + y * 7) * (variant + 0.5);
+          P.setXYZ(D, x * k.wid, y * k.len, lift);
+        }
+        /* atlas: cell 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right */
+        for (let D = 0; D < U.count; D++) {
+          let u = (P.getX(D) / k.wid + 0.5),
+            v = (P.getY(D) / k.len + 0.5);
+          U.setXY(D, ((k.cell % 2) + u) / 2, (1 - Math.floor(k.cell / 2)) / 2 + v / 2);
+        }
+        g.rotateX(-Math.PI / 2);
+        g.computeVertexNormals();
+        let n0 = Math.ceil(counts[ki] / 2),
+          im = new THREE.InstancedMesh(g, lm, n0);
+        for (let D = 0; D < n0; D++) {
+          let F = o() * 6.28,
+            B = 12 + Math.pow(o(), 0.8) * 46,
+            sc = 0.75 + o() * 0.5;
+          _.compose(
+            new THREE.Vector3(ct[0] - 10 + Math.cos(F) * B, SPIDER_SITE.slab.top + 0.06, ct[2] + Math.sin(F) * B * 1.2),
+            q.setFromEuler(new THREE.Euler((o() - 0.5) * 0.12, o() * 6.28, (o() - 0.5) * 0.12, "YXZ")),
+            new THREE.Vector3(sc, sc * (o() < 0.2 ? -1 : 1), sc),
+          );
+          im.setMatrixAt(D, _);
+          let t0 = o();
+          im.setColorAt(D, lc.setRGB(0.6, 0.58, 0.56).lerp(new THREE.Color(0.42, 0.4, 0.38), t0).multiplyScalar(0.8 + o() * 0.3));
+        }
+        im.castShadow = true;
+        im.receiveShadow = true;
+        im.userData.noOcclude = true;
+        e.add(im);
+      }
+    });
   }
-  Pt.receiveShadow = true;
-  Pt.userData.noOcclude = true;
-  e.add(Pt);
   let [Dt, , qt] = YARD.bucket,
     te = (() => {
       let B = document.createElement("canvas");
@@ -9313,10 +9545,24 @@ function furOver(
     M = new THREE.Vector3(),
     g = new THREE.Vector3(),
     T = new THREE.Vector3();
+  /* Each hair sits at a random point inside a random triangle (not on a vertex), so the
+     coat has no rows or grid in it. */
+  let ix = s.index,
+    tri = ix ? ix.count / 3 : l.count / 3,
+    vi = (k) => (ix ? ix.getX(k) : k),
+    P0 = new THREE.Vector3(),
+    P1 = new THREE.Vector3(),
+    N1 = new THREE.Vector3();
   for (let R = 0; R < t; R++) {
-    let v = Math.floor(m() * l.count);
-    M.fromBufferAttribute(l, v);
-    g.fromBufferAttribute(c, v);
+    let tr = Math.floor(m() * tri) * 3,
+      a0 = vi(tr),
+      a1 = vi(tr + 1),
+      a2 = vi(tr + 2),
+      w1 = m(),
+      w2 = m();
+    if (w1 + w2 > 1) (w1 = 1 - w1), (w2 = 1 - w2);
+    M.fromBufferAttribute(l, a0).multiplyScalar(1 - w1 - w2).addScaledVector(P0.fromBufferAttribute(l, a1), w1).addScaledVector(P1.fromBufferAttribute(l, a2), w2);
+    g.fromBufferAttribute(c, a0).multiplyScalar(1 - w1 - w2).addScaledVector(N1.fromBufferAttribute(c, a1), w1).addScaledVector(P0.fromBufferAttribute(c, a2), w2).normalize();
     let E = g
       .clone()
       .multiplyScalar(1 - i)
@@ -10159,7 +10405,7 @@ var SIDES = [1, -1],
     _build(t) {
       let o = blob({
         rx: 0.5,
-        ry: 0.17,
+        ry: 0.23,
         rz: 0.62,
         w: 64,
         h: 40,
@@ -10180,9 +10426,9 @@ var SIDES = [1, -1],
       }
       let r = recluseTexture(),
         a = insectMaterial({
-          color: 16777215,
-          roughness: 0.58,
-          clearcoat: 0.12,
+          color: 0xe6dccf,
+          roughness: 0.5,
+          clearcoat: 0.3,
           clearcoatRoughness: 0.5,
           hair: 0.25,
           sheenColor: 11569760,
@@ -10234,15 +10480,15 @@ var SIDES = [1, -1],
       paintVerticesSrgb(c, (z, G) => {
         let O = 0.6 + 0.4 * smoothstep(-0.4, 0.35, z.y),
           U = 0.92 + 0.16 * noise1d(z.x * 9 + z.z * 5, 3) * noise1d(z.z * 8 - z.y * 6, 7);
-        G.setRGB(0.33 * O * U, 0.265 * O * U, 0.2 * O * U);
+        G.setRGB(0.3 * O * U, 0.25 * O * U, 0.205 * O * U);
       });
       let u = insectMaterial({
           color: 16777215,
           vertexColors: true,
           roughness: 0.88,
           clearcoat: 0,
-          hair: 0.55,
-          sheenColor: 9074532,
+          hair: 0.5,
+          sheenColor: 0xa89a86,
           relief: {
             mode: "fur",
             scale: 70,
@@ -10256,10 +10502,10 @@ var SIDES = [1, -1],
       this.body.add(d);
       this.abdomen = d;
       d.add(
-        furOver(c, 6500, {
-          length: 0.02,
-          thickness: 0.0013,
-          color: 5653556,
+        furOver(c, 13000, {
+          length: 0.026,
+          thickness: 0.0012,
+          color: 0x76634f,
           comb: 0.88,
           combDir: new THREE.Vector3(0, -0.2, -1).normalize(),
         }),
@@ -10345,11 +10591,11 @@ var SIDES = [1, -1],
       let w = insectMaterial({
           color: 16777215,
           vertexColors: true,
-          roughness: 0.62,
-          clearcoat: 0.08,
-          clearcoatRoughness: 0.5,
-          hair: 0.55,
-          sheenColor: 13214330,
+          roughness: 0.66,
+          clearcoat: 0.16,
+          clearcoatRoughness: 0.45,
+          hair: 0.7,
+          sheenColor: 14205849,
           relief: {
             mode: "hair",
             scale: 60,
@@ -10366,9 +10612,9 @@ var SIDES = [1, -1],
         radial: 12,
       });
       this.limbs.mesh.castShadow = t;
-      let _ = new THREE.Color(9333318),
-        q = new THREE.Color(10254418),
-        L = new THREE.Color(4862496);
+      let _ = new THREE.Color(0x8c7151),
+        q = new THREE.Color(0x9b8061),
+        L = new THREE.Color(0x4e3b2a);
       this.legColors = [q, q, _, _, _.clone().lerp(L, 0.25), L];
       this.palpColors = [q, _, _, _.clone().lerp(L, 0.35)];
       this.legs = [];
@@ -10410,10 +10656,10 @@ var SIDES = [1, -1],
         m: new THREE.Vector3(),
         t: new THREE.Vector3(),
       }));
-      this.setae = new Setae(38, 34, {
-        length: 0.075,
-        thickness: 0.0042,
-        color: 9071178,
+      this.setae = new Setae(38, 64, {
+        length: 0.06,
+        thickness: 0.0028,
+        color: 0xa58d70,
         seed: 11,
         tilt: [0.18, 0.45],
       });
@@ -10587,7 +10833,7 @@ var SIDES = [1, -1],
           .addScaledVector(g, 0.16 * v)
           .addScaledVector(M, 0.06 * v);
         E.tip.copy(R);
-        this.limbs.limb(E.pts, [0.045 * v, 0.041 * v, 0.033 * v, 0.024 * v, 0.016 * v, 0.007 * v], {
+        this.limbs.limb(E.pts, [0.037 * v, 0.033 * v, 0.026 * v, 0.019 * v, 0.0125 * v, 0.0055 * v], {
           swell: 0.1,
           pinch: 0.16,
           colors: this.legColors,
@@ -10640,10 +10886,10 @@ function recluseTexture() {
     o = (u) => (u * 0.5 + 0.5) * s,
     r = (u) => (1 - (u * 0.5 + 0.5)) * s,
     a = e.createRadialGradient(s / 2, s / 2, s * 0.05, s / 2, s / 2, s * 0.5);
-  a.addColorStop(0, "#9c7244");
-  a.addColorStop(0.75, "#8e653b");
-  a.addColorStop(0.93, "#6c4a2a");
-  a.addColorStop(1, "#4a301a");
+  a.addColorStop(0, "#b08a5c");
+  a.addColorStop(0.7, "#a17b4e");
+  a.addColorStop(0.9, "#7a5634");
+  a.addColorStop(1, "#4f3420");
   e.fillStyle = a;
   e.fillRect(0, 0, s, s);
   {
@@ -10675,14 +10921,14 @@ function recluseTexture() {
     let u = document.createElement("canvas");
     u.width = u.height = s;
     let d = u.getContext("2d");
-    d.fillStyle = "#2c180b";
+    d.fillStyle = "#24140a";
     d.beginPath();
-    d.moveTo(o(0), r(0.88));
-    d.bezierCurveTo(o(0.34), r(0.88), o(0.4), r(0.58), o(0.22), r(0.4));
-    d.bezierCurveTo(o(0.09), r(0.3), o(0.055), r(0.18), o(0.045), r(-0.1));
-    d.lineTo(o(-0.045), r(-0.1));
-    d.bezierCurveTo(o(-0.055), r(0.18), o(-0.09), r(0.3), o(-0.22), r(0.4));
-    d.bezierCurveTo(o(-0.4), r(0.58), o(-0.34), r(0.88), o(0), r(0.88));
+    d.moveTo(o(0), r(0.9));
+    d.bezierCurveTo(o(0.3), r(0.9), o(0.36), r(0.62), o(0.2), r(0.44));
+    d.bezierCurveTo(o(0.08), r(0.32), o(0.05), r(0.12), o(0.04), r(-0.32));
+    d.lineTo(o(-0.04), r(-0.32));
+    d.bezierCurveTo(o(-0.05), r(0.12), o(-0.08), r(0.32), o(-0.2), r(0.44));
+    d.bezierCurveTo(o(-0.36), r(0.62), o(-0.3), r(0.9), o(0), r(0.9));
     d.fill();
     for (let p = 0; p < 160; p++) {
       d.fillStyle = `rgba(120,80,45,${0.15 + n() * 0.2})`;
@@ -10690,7 +10936,7 @@ function recluseTexture() {
       d.arc(o((n() - 0.5) * 0.5), r(0.45 + n() * 0.4), 1 + n() * 2.5, 0, Math.PI * 2);
       d.fill();
     }
-    e.filter = "blur(1.5px)";
+    e.filter = "blur(0.8px)";
     e.drawImage(u, 0, 0);
     e.filter = "none";
   }
