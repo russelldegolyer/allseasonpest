@@ -2634,3 +2634,19 @@ body {
   }
   .hero .hero-media::after, .page-hero .hero-media::after { background: none; }
 }
+/* polish: the pinned service name gets a fuller backing, so text sliding underneath never shows through between the name and its tag */
+@media (max-width: 860px) {
+  .svc-head::before {
+    inset: -10px 0 -26px;
+    background: linear-gradient(180deg, rgba(20, 20, 20, .97) 0, rgba(20, 20, 20, .96) 76%, rgba(20, 20, 20, 0) 100%);
+    -webkit-mask-image: none; mask-image: none;
+  }
+}
+/* polish: as you scroll off the top, the heading and its text ease back and dim a little, so they hand off to the page instead of being cut off */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-body, .page-hero.has-photo .page-hero-body, .type-hero .page-hero-body { animation: recede linear both; animation-timeline: scroll(root); animation-range: 0 85svh; }
+  }
+}
+@keyframes recede { to { opacity: .35; transform: translateY(-6%); } }
+@media (max-width: 899px) { .hero + .section { padding-top: 0; } }
