@@ -574,3 +574,10 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
     background: radial-gradient(farthest-corner, rgba(10,10,11,.48) 0%, rgba(10,10,11,.4) 48%, rgba(10,10,11,.16) 80%, rgba(10,10,11,0) 100%); }
   .beat-home > p:not(.eyebrow):not(.specimen):not(.tagline):not(.hint) { max-width: 416px; }
 }
+
+/* Dec 6 2026: when the scene list folds away on a computer, the "Found" count moves up under the
+   dial instead of floating where the list was (it sat on the house window at the home stop). */
+@media (min-width: 761px) {
+  .hud.quiet .hud-dial { order: -2; }
+  .hud.quiet .field-count { order: -1; }
+}
