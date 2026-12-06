@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261207f"
+CSS_V = "20261207g"
 JS_V = "30"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -582,16 +582,16 @@ _priv = [
  ("Removing your information", f"Text {PHONE_DISPLAY} or email {EMAIL} and we’ll delete your contact details and messages, apart from service records we’re required to keep."),
  ("Changes", "If this policy changes, the new version will be posted on this page. Last updated December 2026."),
 ]
-privacy = f"""    <section class="page-hero plain" aria-labelledby="page-title">
-      <div class="page-hero-body">
-        <h1 class="h1" id="page-title">Privacy</h1>
-        <p class="lead">The short version: this site doesn’t collect anything about you.</p>
-      </div>
-    </section>
-    <section class="section" aria-label="Privacy policy">
+privacy = f"""    <section class="privacy-page" aria-labelledby="page-title">
       <div class="wrap">
-        <dl class="facts">
-""" + "\n".join(f'          <div class="fact"><dt class="label">{k}</dt><dd>{v}</dd></div>' for k, v in _priv) + """
+        <a class="back-link" href="/">{I['next']}<span>Back to the website</span></a>
+        <div class="privacy-head">
+          <h1 class="h1" id="page-title">Privacy</h1>
+          <p class="lead">The short version: this site doesn’t collect anything about you.</p>
+          <p class="privacy-note">If this policy changes, the new version will be posted here. Last updated December 2026.</p>
+        </div>
+        <dl class="privacy-list">
+""" + "\n".join(f'          <div><dt class="label">{k}</dt><dd>{v}</dd></div>' for k, v in _priv if k != "Changes") + """
         </dl>
       </div>
     </section>
