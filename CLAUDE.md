@@ -24,7 +24,10 @@ Only the exact word "deploy" counts. Then, in order:
 - **Fonts:** Geist (body), Geist Mono (labels), Barlow 700 (slanted headlines), self-hosted. "Geist Fallback" / "Barlow Fallback" are Arial with measured size/ascent overrides so nothing shifts when the fonts load.
 - **Motion:** everyday buttons settle in .16s with no overshoot; the phone menu opens in ~.3s (rows 20ms apart) and closes ~30% faster; moving things ease in-out. Only the swipe-to-log-in knob springs. Reduced motion is respected.
 - **Privacy page** must fit one screen on phones and laptops (check 375×557 up to 1920×1080). It lists Microsoft 365, Supabase, Resend, push service, backups, Vercel, Google Fonts/jsDelivr (demo).
-- **Town pages** (Lake City, Brookland, Paragould, Bono) use the same slanted headline hero as the service pages; the town name never splits across lines.
+- **Town pages** (Lake City, Brookland, Paragould, Bono) use the same slanted headline hero as the service pages; the town name never splits across lines. Content lives in `TOWNS` in `data.py`: own description and lead, an "Around <town>" block (location, landscape, what to watch for), three FAQs, links to the other towns. Keep it to checkable facts about the town and general pest behavior; no claims about how often we're there or what we've found there (Russell had nothing town-specific to add, Dec 2026). The header "Serving" pill shows that town and holds still on its own page; elsewhere it cycles.
+- **FAQs:** home (`FAQ` in pages.py), each service page (`SERVICE_FAQ` in data.py) and each town page; all get FAQPage schema. Answers only use facts already stated on the site.
+- **Share images:** `img/og/<slug>.jpg`, 1200×630. `python3 tools/og.py [slug…]` makes new ones in the house style (needs Playwright); ant control and the town pages have their own.
+- **Service/town hero on computers** sizes to its content (Phase 6 block at the end of site.css), not the full screen.
 - **Security:** headers and CSP in `vercel.json` (script-src hash-pinned; the demo has its own CSP). `.vercelignore` keeps `_build`, `_demo`, `tools`, `.githooks`, `.github` and test screenshots (`fit_*.png`, `x-*.png`) off the site. `tools/audit_security.py` + `tools/verify_deploy.sh <url>` (live check); CI runs the audit.
 - **Booking** is by text or email only — the site collects nothing (no forms, cookies or tracking).
 
