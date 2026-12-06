@@ -1,3 +1,6 @@
 _build
 README.md
 _demo
+tools
+.githooks
+.github

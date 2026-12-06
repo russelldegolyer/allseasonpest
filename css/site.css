@@ -4163,3 +4163,7 @@ body:has(.privacy-page) { padding-bottom: 0; }
 .person-desk .label::before { background: #2f8cff; box-shadow: 0 0 8px rgba(47, 140, 255, .8); }
 .person .roster-text { margin: 0; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, .07); color: #c8c8cd; font-size: 1.02rem; line-height: 1.6; text-wrap: pretty; max-width: 36em; }
 @media (max-width: 759px) { .person .roster-text { font-size: .98rem; } .avatar { width: 56px; height: 56px; } }
+@media (min-width: 760px) and (max-height: 760px) {
+  .privacy-list > div { padding: 11px 0 12px; }
+  .privacy-page { padding-bottom: 12px; }
+}

@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261207h"
+CSS_V = "20261207j"
 JS_V = "30"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -580,20 +580,21 @@ def spage_body(p):
 
 # ======================= PRIVACY =======================
 _priv = [
- ("What we collect", "Nothing. This website has no forms, no accounts, no cookies and no tracking or advertising tools."),
- ("When you text or email us", "We get your phone number or email address and whatever you send us, such as your address and photos. We use it only to reply, quote, schedule and carry out your service."),
- ("Who we share it with", "No one. We don’t sell, rent or trade customer information, and we don’t use it for advertising."),
- ("Hosting", "The site is hosted by Vercel. Like any web host, it keeps standard server records, such as IP address and browser type, to keep the site running and secure."),
- ("3D Demo", "The demo page loads fonts from Google and its 3D engine from jsDelivr, so those services see a standard request from your browser when you open it."),
- ("Removing your information", f"Text {PHONE_DISPLAY} or email {EMAIL} and we’ll delete your contact details and messages, apart from service records we’re required to keep."),
- ("Changes", "If this policy changes, the new version will be posted on this page. Last updated December 2026."),
+ ("This website", "Collects nothing. No forms, cookies, tracking or ads."),
+ ("Texts and email", "We use your number, email and what you send only to reply, quote and service you. Email runs on Microsoft 365."),
+ ("Customer accounts", "Accounts at app.allseasonpestllc.com are stored with Supabase; account emails go through Resend. Sign-in is kept in your browser’s local storage."),
+ ("Sharing", "We never sell, rent or trade your information. The services named here handle it only to run the site, app and email."),
+ ("Hosting", "Site and app are hosted by Vercel, which keeps standard server logs (IP address, browser type)."),
+ ("3D Demo", "Loads fonts from Google and its 3D engine from jsDelivr."),
+ ("Removing your info", f"Text {PHONE_DISPLAY} or email {EMAIL} and we’ll delete it, except service records we must keep."),
+ ("Changes", "x"),
 ]
 privacy = f"""    <section class="privacy-page" aria-labelledby="page-title">
       <div class="wrap">
         <a class="back-link" href="/">{I['next']}<span>Back to the website</span></a>
         <div class="privacy-head">
           <h1 class="h1" id="page-title">Privacy</h1>
-          <p class="lead">The short version: this site doesn’t collect anything about you.</p>
+          <p class="lead">The short version: we only keep what you send us, and we never sell it.</p>
           <p class="privacy-note">If this policy changes, the new version will be posted here. Last updated December 2026.</p>
         </div>
         <dl class="privacy-list">
@@ -615,7 +616,7 @@ pages = {
     "contact.html": page("/contact", "Contact and booking | All Season Pest Control",
                          f"Book pest control in Jonesboro and Lake City, AR. Text {PHONE_DISPLAY} or email {EMAIL}.", contact, cta=None),
     "privacy.html": page("/privacy", "Privacy Policy | All Season Pest Control",
-                         "All Season Pest Control’s privacy policy. This website collects no personal information and uses no cookies or tracking.", privacy, cta=None),
+                         "All Season Pest Control’s privacy policy: what the website, the customer app and our email collect, and who handles it.", privacy, cta=None),
     "404.html": page("/404", "Page not found | All Season Pest Control", "Page not found.", nf, cta=None),
 }
 for p in SPAGES:

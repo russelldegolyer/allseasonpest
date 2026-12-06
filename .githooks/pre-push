@@ -1,0 +1,9 @@
+#!/bin/bash
+# Blocks a push when the security audit finds a problem. CRIT = something private would publish,
+# a secret would reach the browser, or a protection the CSP depends on is lost.
+# Turn on once per machine:  git config core.hooksPath .githooks
+# Skip only knowingly:       git push --no-verify
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if ! python3 -I tools/audit_security.py; then
+  echo; echo "Push blocked by tools/audit_security.py. Fix the site, not the policy."; exit 1
+fi
