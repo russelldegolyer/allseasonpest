@@ -4178,8 +4178,38 @@ body:has(.privacy-page) { padding-bottom: 0; }
 @media (max-width: 759px) and (max-height: 760px) { .privacy-page .back-link { margin-top: 6px; } .privacy-page { padding-bottom: 10px; } }
 @media (max-width: 759px) { .privacy-page .back-link { margin-top: 8px; } .privacy-page { padding-bottom: 8px; } }
 .privacy-page .wrap > .back-link { margin-left: auto; margin-right: 0; display: flex; }
-/* mobile header: logo gets the same breathing room from the rounded edge as the menu button */
+/* mobile header, on a 4/8 grid: 64 pill, 48 button, 8 inset all round, radii nest (16 + 8 = 24) */
 @media (max-width:899px) {
-  .header-inner > .brand, .header-inner > .brand:hover { padding: 0 12px 0 4px; }
-  .header-inner > .brand img { height: 36px; }
+  .site-header { padding: 16px 0 8px; }
+  .header-inner {
+    box-sizing: border-box;
+    height: 64px;
+    margin: 0 8px;
+    padding: 0 7px;            /* 7 + 1px border = 8 from the outer edge */
+    gap: 16px;
+    border-radius: 24px;
+    box-shadow: 0 16px 40px -16px rgba(0, 0, 0, .9);
+  }
+  .menu-toggle, .menu-toggle:hover {
+    box-sizing: border-box;
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+    box-shadow: none;
+  }
+  .menu-toggle .burger { width: 24px; height: 24px; }
+  .menu-toggle .burger > span { left: 4px; width: 16px; height: 2px; border-radius: 1px; }
+  .menu-toggle .burger > span:nth-child(1) { top: 7px; }
+  .menu-toggle .burger > span:nth-child(2) { top: 11px; }
+  .menu-toggle .burger > span:nth-child(3) { top: 15px; }
+  .menu-toggle[aria-expanded=true] .burger > span:nth-child(1) { transform: translateY(4px) rotate(45deg); }
+  .menu-toggle[aria-expanded=true] .burger > span:nth-child(3) { transform: translateY(-4px) rotate(-45deg); }
+  .header-inner > .brand, .header-inner > .brand:hover {
+    height: 48px;
+    margin: 0;
+    padding: 0 8px 0 0;        /* logo ends 16 from the outer edge */
+    border-radius: 16px;
+  }
+  .locs, .locs-t { gap: 8px; }
+  .header-inner > .brand img { height: 32px; }   /* 16 above, below and to the right */
 }
