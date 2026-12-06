@@ -2923,3 +2923,14 @@ html { background: var(--bg); }
 }
 /* keyboard focus */
 .pest-list a:focus-visible, .season-cta:focus-visible { outline: 2px solid rgb(var(--tint)); outline-offset: 4px; border-radius: 8px; }
+/* ---------- service pages on desktop: headline, intro and the first section share one screen ---------- */
+@media (min-width: 900px) {
+  .type-hero .page-hero-body {
+    display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: end; gap: 24px clamp(40px, 5vw, 88px);
+    padding-top: calc(var(--hdr) + clamp(40px, 5vw, 72px)); padding-bottom: clamp(24px, 3vw, 40px);
+  }
+  .type-hero .h1 { font-size: clamp(2.8rem, 1rem + 4.4vw, 5rem); max-width: 14ch; }
+  .type-hero .lead { margin-top: 0; max-width: 30em; padding-bottom: .35em; }
+  .type-hero .page-hero-body > :not(.h1):not(.lead) { grid-column: 1 / -1; }
+  .page-hero.type-hero + .section { padding-top: clamp(40px, 4vw, 64px); }
+}
