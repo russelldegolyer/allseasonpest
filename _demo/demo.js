@@ -2518,6 +2518,7 @@ var CAMERA_KEYS = [
   {
     p: 0.228,
     look: [-560, 258, -432],
+    tilt: 5,
     pos: [-700, 205, -505],
     fov: 31,
     exposure: 1.03,
@@ -2529,6 +2530,7 @@ var CAMERA_KEYS = [
   {
     p: 0.262,
     look: add3(nestBelow, [0, -2, -3]),
+    tilt: 5,
     pos: [-575, 236, -412],
     fov: 30,
     exposure: 1.04,
@@ -2821,6 +2823,8 @@ var CAMERA_KEYS = [
     rim: 0.06,
     trace: 0.6,
     pull: 1.35,
+    /* the house sits further right on a computer so the story text clears the roof */
+    shift: 1.9,
   },
   {
     p: 0.832,
@@ -2833,6 +2837,7 @@ var CAMERA_KEYS = [
     rim: 0.06,
     trace: 1,
     pull: 1.7,
+    shift: 1.9,
   },
   {
     p: 0.88,
@@ -12601,7 +12606,7 @@ var World = class {
     }
     i.lookAt(d);
     let m = Math.min(40, Math.max(0.18, h.r * 0.035)),
-      b = this.shift.x * (l.shift ?? 1) * (1 - p.amt) + p.sx * p.amt,
+      b = Math.min(0.3, this.shift.x * (l.shift ?? 1)) * (1 - p.amt) + p.sx * p.amt,
       S = this.shift.y * (1 - p.amt) + p.sy * p.amt,
       M = portraitFov(h.fov, a.width / a.height) * (1 - 0.14 * p.amt);
     if (
