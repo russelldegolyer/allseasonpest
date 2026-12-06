@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261207k"
+CSS_V = "20261207l"
 JS_V = "30"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -580,26 +580,27 @@ def spage_body(p):
 
 # ======================= PRIVACY =======================
 _priv = [
- ("This website", "Collects nothing. No forms, cookies, tracking or ads."),
- ("Texts and email", "We use your number, email and what you send only to reply, quote and service you. Email runs on Microsoft 365."),
- ("Customer accounts", "Accounts at app.allseasonpestllc.com are stored with Supabase; account emails go through Resend. Sign-in is kept in your browser’s local storage."),
- ("Sharing", "We never sell, rent or trade your information. The services named here handle it only to run the site, app and email."),
- ("Hosting", "Site and app are hosted by Vercel, which keeps standard server logs (IP address, browser type)."),
- ("3D Demo", "Loads fonts from Google and its 3D engine from jsDelivr."),
- ("Removing your info", f"Text {PHONE_DISPLAY} or email {EMAIL} and we’ll delete it, except service records we must keep."),
+ ("This website", "Collects nothing: no forms, cookies, tracking or ads."),
+ ("Texts and email", "Used only to reply, quote and service you. Email runs on Microsoft 365."),
+ ("Customer accounts", "Stored with Supabase. Emails go through Resend, alerts through your browser’s push service."),
+ ("Backups", "Backed up every 8 hours to Supabase and GitHub, kept 30 days. Only our team sees your records."),
+ ("Sharing", "Never sold, rented or traded. Only the services named here handle it, or as the law requires."),
+ ("Hosting", "Vercel hosts the site and app and keeps standard server logs. The 3D Demo loads files from Google Fonts and jsDelivr."),
+ ("Children", "Our services are for adults; we don’t knowingly collect data from children under 13."),
+ ("Removing your info", f"Text {PHONE_DISPLAY} or <a href=\"mailto:{EMAIL}\">email us</a> and we’ll delete it, except records the law requires."),
  ("Changes", "x"),
 ]
 privacy = f"""    <section class="privacy-page" aria-labelledby="page-title">
       <div class="wrap">
-        <a class="back-link" href="/">{I['next']}<span>Back to the website</span></a>
         <div class="privacy-head">
           <h1 class="h1" id="page-title">Privacy</h1>
           <p class="lead">The short version: we only keep what you send us, and we never sell it.</p>
-          <p class="privacy-note">If this policy changes, the new version will be posted here. Last updated December 2026.</p>
+          <p class="privacy-note">Updated December 2026. Changes are posted here.</p>
         </div>
         <dl class="privacy-list">
-""" + "\n".join(f'          <div><dt class="label">{k}</dt><dd>{v}</dd></div>' for k, v in _priv if k != "Changes") + """
+""" + "\n".join(f'          <div><dt class="label">{k}</dt><dd>{v}</dd></div>' for k, v in _priv if k != "Changes") + f"""
         </dl>
+        <a class="back-link" href="/">{I['next']}<span>Back to the website</span></a>
       </div>
     </section>
 """
