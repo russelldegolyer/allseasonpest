@@ -3,7 +3,7 @@
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
 CSS_V = "20261207y"
-JS_V = "31"
+JS_V = "32"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -106,6 +106,9 @@ def head(title, desc, path, preload_hero=False):
 
 
 def header(path):
+    # on a town page the "Serving" pill shows that town and holds still; everywhere else it cycles through the towns
+    here = next((x["town"] for x in SPAGES if x.get("town") and "/" + x["slug"] == path), None)
+    loc = f'<span class="locs-w" data-still>{here}</span>' if here else '<span class="locs-w">Jonesboro</span>'
     links = "\n".join(
         f'        <a class="nav-link" href="{h}"{" aria-current=\"page\"" if h == path else ""}>{n}</a>' for h, n in NAV)
     return f"""  <a class="skip" href="#main">Skip to content</a>
@@ -123,7 +126,7 @@ def header(path):
         </div>
       </nav>
       <p class="locs"><span class="vh">Serving Jonesboro, Lake City, Brookland, Paragould and Bono</span>
-        <span class="locs-t" aria-hidden="true"><span class="locs-k">Serving</span><span class="locs-v"><span class="locs-w">Jonesboro</span></span></span>
+        <span class="locs-t" aria-hidden="true"><span class="locs-k">Serving</span><span class="locs-v">{loc}</span></span>
       </p>
       <a class="brand" href="/" aria-label="All Season Pest Control, home">
         <img src="/img/logo.svg" alt="All Season Pest Control" width="2288" height="980">

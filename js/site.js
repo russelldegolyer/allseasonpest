@@ -126,7 +126,7 @@
 
   // Header: the towns we serve, one at a time
   var locW = document.querySelector(".locs-w");
-  if (locW) {
+  if (locW && !locW.hasAttribute("data-still")) {
     var towns = ["Jonesboro", "Lake City", "Brookland", "Paragould", "Bono"], ti = 0;
     var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setInterval(function () {
