@@ -3395,8 +3395,8 @@ html {
 }
 .season-panel {
   grid-template-columns: minmax(0, 1.25fr) minmax(0, .9fr) !important;
-  gap: 28px clamp(32px, 4vw, 64px) !important;
-  padding: clamp(26px, 3vw, 40px)0 0 !important;
+  gap: 32px 56px !important;
+  padding: 32px 0 0 !important;
   align-items: start
 }
 .season-head {
@@ -3489,7 +3489,7 @@ html {
 }
 @media (min-width:900px) {
   .season-stage {
-    padding: 14px clamp(32px, 4vw, 56px) clamp(32px, 4vw, 48px) !important
+    padding: 16px 48px 48px !important
   }
 }
 @media (max-width:700px) {
@@ -4342,7 +4342,7 @@ body:has(.privacy-page) { padding-bottom: 0; }
 @media (max-width:899px) {
   /* page heroes */
   body .page-hero:not(.type-hero) h1.h1 { font-size: 44px; line-height: 48px; padding-bottom: 4px; }
-  body .about-hero h1.h1 { font-size: 48px; line-height: 52px; }
+  body .page-hero.about-hero h1.h1 { font-size: 48px; line-height: 52px; }
   body .page-hero .lead { margin-top: 24px; }
   body .page-hero .not-treat { margin-top: 24px; padding-top: 16px; font-size: 15px; line-height: 24px; }
   body .type-hero h1.h1 { padding-bottom: 4px; }   /* size is set by the fit script; line height stays proportional */
@@ -4389,7 +4389,7 @@ body:has(.privacy-page) { padding-bottom: 0; }
   body .stat dd { padding-bottom: 4px; }
   body .stat dt { font-size: 14px; line-height: 20px; }
   /* About: how we work */
-  body .section .lit { font-size: 26px; line-height: 32px; }
+  body .statement .lit { font-size: 26px; line-height: 32px; }
   body .checklist li, body .how .checklist li { padding: 24px 0; }
   /* About: team cards */
   body .roster { gap: 16px; }
@@ -4410,5 +4410,183 @@ body:has(.privacy-page) { padding-bottom: 0; }
 /* tablets: bigger page titles, line height kept 4 above the size */
 @media (min-width:701px) and (max-width:899px) {
   body .page-hero:not(.type-hero) h1.h1 { font-size: 60px; line-height: 64px; }
-  body .about-hero h1.h1 { font-size: 72px; line-height: 76px; }
+  body .page-hero.about-hero h1.h1 { font-size: 76px; line-height: 80px; }
+  body .h2 { font-size: 44px; line-height: 48px; }
+  body .price-fig { font-size: 52px; line-height: 56px; }
+  body .statement .lit { font-size: 36px; line-height: 44px; }
+  body .person .roster-name { font-size: 28px; line-height: 32px; }
+  body .contact-text .v { font-size: 44px; line-height: 48px; }
+}
+
+/* ===================================================================
+   Phase 4 grid pass: computers and landscape tablets (900+).
+   Two type tiers (900–1279, 1280+); every space on the 4/8 scale.
+   =================================================================== */
+@media (min-width:900px) {
+  /* header: 80 tall; nav pill 56 sits 12 from top and bottom; links 40 */
+  body .header-inner { height: 80px; }
+  body .header-inner > .nav { padding: 7px; gap: 4px; }
+  body .nav-link { box-sizing: border-box; height: 40px; padding: 8px 16px; font-size: 15px; line-height: 24px; }
+  body .login-top { box-sizing: border-box; height: 40px; padding: 0 4px 0 16px; margin-left: 4px; gap: 8px; }
+  body .brand img { height: 48px; }
+
+  /* type that doesn't change between tiers */
+  body { line-height: 28px; }
+  body .lead { font-size: 20px; line-height: 32px; }
+  body .label { font-size: 12px; line-height: 16px; }
+  body .hero-rating .stars, body .review .stars { font-size: 14px; line-height: 24px; }
+  body .season-text { font-size: 17px; line-height: 28px; margin-top: 16px; }
+  body .season-do { margin-top: 16px; }
+  body .checklist strong { font-size: 18px; line-height: 28px; }
+  body .person .roster-text { padding-top: 16px; font-size: 16px; line-height: 24px; }
+  body .link-list a { display: inline-block; font-size: 16px; line-height: 24px; padding-bottom: 3px; }
+  body .slide-text { font-size: 16px; line-height: 24px; }
+  body .svc-intro { font-size: 18px; line-height: 28px; }
+
+  /* sections */
+  body .section { padding-top: 64px; padding-bottom: 56px; }
+  body .section-head { gap: 16px; margin-bottom: 48px; }
+  body .hero-body { padding-bottom: 96px; }
+  body .hero-title { margin-top: 24px; }
+  body .hero .lead { margin-top: 24px; }
+  body .hero-rating { margin-top: 24px; }
+  body .hero-rating a { gap: 8px; }
+  body .btn { gap: 16px; }
+  body .btn-row .btn { padding-right: 8px; }
+  body .page-hero-body { padding-top: 96px; padding-bottom: 96px; }
+  body .about-hero .page-hero-body { padding-top: 56px; }
+
+  /* season card */
+  body .season-stage { padding-top: 16px; }
+  body .season-stage .year { margin-top: 8px; }
+  body .season-stage .ym { padding-bottom: 8px; }
+  body .season-panel { column-gap: 56px; }
+  body .season-cta { padding-top: 24px; }
+  body .season-side { padding: 24px 24px 16px; }
+  body .pest-list { margin-top: 8px; column-gap: 24px; }
+  body .pest-list li { gap: 16px; }
+  body .pest-list a { padding: 12px 0; gap: 16px; line-height: 24px; }
+
+  /* what we treat */
+  body .svc-rows a { padding: 24px 0; }
+  body .go svg { width: 16px; height: 16px; }
+  body .price { gap: 8px 48px; }
+  body .price .label, body .not-treat .label { margin-bottom: 8px; }
+  body .not-treat { margin-top: 24px; }
+
+  /* service blocks */
+  body .svc-head .label { margin-top: 8px; }
+  body .facts dt.label { padding-top: 4px; }
+  body .svc-link { margin-top: 32px; }
+  body .svc-link .swipe-go { box-sizing: border-box; height: 64px; padding: 0 24px 0 72px; }
+  body .svc-link .slide-knob { left: 7px; top: 7px; width: 48px; height: 48px; }
+  body .link-list { margin-top: 16px; gap: 12px 24px; }
+  body main h2.h3 { margin-bottom: 16px; }
+
+  /* About */
+  body .stat { padding-left: 32px; padding-right: 32px; }
+  body .stat dt { font-size: 15px; line-height: 24px; }
+  body .checklist li, body .how .checklist li { padding: 24px 0; }
+  body .roster { gap: 16px; }
+  body .person { gap: 16px; border-radius: 24px; }
+  body .person-id { gap: 8px; }
+
+  /* Contact */
+  body .contact-grid { gap: 16px; }
+  body .contact-block { gap: 8px; }
+
+  /* Privacy */
+  body .privacy-note { margin-top: 16px; font-size: 13px; line-height: 20px; }
+  body .privacy-list dt { margin-bottom: 8px; }
+  body .privacy-list dd { font-size: 15px; line-height: 24px; }
+  body .privacy-page .back-link { padding-left: 8px; margin-top: 16px; }
+  body .privacy-page .back-link svg { width: 16px; height: 16px; }
+  body .privacy-page .back-link span { font-size: 15px; line-height: 24px; }
+
+  /* closing card */
+  body .closing-number { margin-top: 16px; padding-bottom: 4px; }
+  body .closing-btns .btn { padding: 0 8px 0 24px; gap: 16px; }
+
+  /* footer */
+  body .site-footer { padding: 48px 0 32px; }
+  body .ft-col ul { gap: 8px; }
+  body .ft-col li { line-height: 24px; height: 24px; }
+  body .ft-col li a { display: inline-block; vertical-align: top; font-size: 15px; line-height: 24px; }
+  body .ft-col .label { margin-bottom: 16px; }
+  body .ft-brand img { height: 72px; width: auto; }
+  body .ft-tag { margin-top: 16px; font-size: 15px; line-height: 24px; }
+  body .ft-bottom { margin-top: 48px; padding-top: 24px; gap: 8px 24px; font-size: 14px; line-height: 24px; }
+}
+
+/* tier A: 900–1279 */
+@media (min-width:900px) and (max-width:1279px) {
+  body .page-hero:not(.type-hero):not(.about-hero) h1.h1 { font-size: 68px; line-height: 72px; padding-bottom: 4px; }
+  body .about-hero h1.h1 { font-size: 68px; line-height: 72px; }
+  body .privacy-page h1.h1 { font-size: 56px; line-height: 60px; }
+  body .h2 { font-size: 48px; line-height: 52px; padding-bottom: 4px; }
+  body .svc-name { font-size: 40px; line-height: 44px; padding-bottom: 4px; }
+  body h2.h3 { font-size: 28px; line-height: 32px; }
+  body .season-head { font-size: 36px; line-height: 40px; }
+  body .row-name { font-size: 28px; line-height: 32px; }
+  body .price-fig { font-size: 56px; line-height: 60px; padding-bottom: 4px; }
+  body .statement .lit { font-size: 40px; line-height: 48px; }
+  body .stat dd { font-size: 32px; line-height: 36px; padding-bottom: 4px; }
+  body .contact-text .v { font-size: 48px; line-height: 52px; padding-bottom: 4px; }
+  body .person .roster-name { font-size: 28px; line-height: 32px; }
+  body .closing-body { padding-top: 64px; padding-bottom: 64px; column-gap: 64px; }
+  body .closing-number { font-size: 64px; line-height: 64px; }
+}
+
+/* tier B: 1280+ */
+@media (min-width:1280px) {
+  body .page-hero:not(.type-hero):not(.about-hero) h1.h1 { font-size: 84px; line-height: 88px; padding-bottom: 4px; }
+  body .about-hero h1.h1 { font-size: 84px; line-height: 88px; }
+  body .privacy-page h1.h1 { font-size: 68px; line-height: 72px; }
+  body .h2 { font-size: 56px; line-height: 60px; padding-bottom: 4px; }
+  body .svc-name { font-size: 40px; line-height: 44px; padding-bottom: 4px; }
+  body h2.h3 { font-size: 32px; line-height: 36px; }
+  body .season-head { font-size: 40px; line-height: 44px; }
+  body .row-name { font-size: 32px; line-height: 36px; }
+  body .price-fig { font-size: 60px; line-height: 64px; padding-bottom: 4px; }
+  body .statement .lit { font-size: 48px; line-height: 56px; }
+  body .stat dd { font-size: 40px; line-height: 44px; padding-bottom: 4px; }
+  body .contact-text .v { font-size: 56px; line-height: 60px; padding-bottom: 4px; }
+  body .person .roster-name { font-size: 32px; line-height: 36px; }
+  body .closing-body { padding-top: 96px; padding-bottom: 96px; column-gap: 96px; }
+  body .closing-number { font-size: 96px; line-height: 96px; }
+}
+/* privacy on phones stays one screen: its labels keep their small size */
+@media (max-width:759px) {
+  body .privacy-list dt.label { font-size: 10px; line-height: 12px; }
+}
+/* phase 4, second pass: same values, stronger selectors where older rules won */
+@media (min-width:900px) {
+  body .season-stage.season-stage { padding-top: 16px; }
+  body .season-stage .season-panel.season-panel { column-gap: 56px; }
+  body .shot.shot figcaption { padding: 12px 16px; }
+  body .shot.shot figcaption strong { font-size: 15px; line-height: 20px; }
+  body .shot.shot figcaption span { font-size: 14px; line-height: 20px; }
+  body .car-nav.car-nav { gap: 8px; }
+  body .head-btn.head-btn { padding: 0 8px 0 16px; gap: 8px; }
+  body .review.review { padding: 32px 24px; gap: 16px; }
+  body .review.review blockquote { font-size: 17px; line-height: 28px; }
+  body .review.review .more { box-sizing: border-box; height: 40px; padding: 0 16px; font-size: 14px; line-height: 20px; }
+  body .faq-item.faq-item summary { padding: 24px 0; gap: 16px; }
+  body .faq-item.faq-item h3 { font-size: 20px; line-height: 28px; }
+  body .about-hero .stat.stat { padding-left: 32px; padding-right: 32px; gap: 16px; }
+  body .privacy-list.privacy-list > div { padding-bottom: 16px; }
+  body .page-hero .btn-row .btn.btn { padding: 0 24px; gap: 16px; }
+  body main h2.h3.h3 { margin-bottom: 16px; }
+  body .type-hero .lead.lead { margin-top: 40px; }
+  body .avatar > span { font-size: 28px; line-height: 28px; }
+}
+@media (min-width:1000px) { body .faq-wrap.faq-wrap { column-gap: 96px; } }
+@media (min-width:1100px) { body .privacy-page .wrap.wrap { column-gap: 96px; } }
+/* large phones / small tablets in portrait: one step up */
+@media (min-width:560px) and (max-width:700px) {
+  body .page-hero:not(.type-hero) h1.h1 { font-size: 52px; line-height: 56px; }
+  body .page-hero.about-hero h1.h1 { font-size: 64px; line-height: 68px; }
+  body .h2 { font-size: 36px; line-height: 40px; }
+  body .price-fig { font-size: 44px; line-height: 48px; }
+  body .statement .lit { font-size: 30px; line-height: 36px; }
 }
