@@ -27,7 +27,43 @@
 <style>/*__DEMO_CSS__*/
 </style>
 <noscript><style>body{overflow:auto!important;touch-action:auto!important}#bug,.glints,.field-count{display:none!important}#scene,.hud,.scroll-hint,.hotspots,.loader,.drawer-backdrop,.tabs,.drawer-close{display:none!important}.story{position:relative!important;padding:110px 16px 40px;display:grid;gap:64px}.beat{position:static!important;opacity:1!important;visibility:visible!important;width:auto!important}.drawer{position:relative!important;transform:none!important;width:auto!important}.drawer[hidden],.panel[hidden]{display:block!important}</style></noscript>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<!-- Start every download the moment the page arrives, instead of one after another once the
+     script is running: the 3D engine and all the modules it pulls in, then the lighting and
+     surface images at low priority so they never hold up the engine. -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/Pass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/MaskPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/CopyShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/FXAAShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="preload" href="/demo/textures/bake.json" as="fetch" crossorigin>
+<link rel="preload" href="/demo/textures/bake_a.webp" as="image" type="image/webp" crossorigin>
+<link rel="preload" href="/demo/textures/bake_b.webp" as="image" type="image/webp" crossorigin>
+<script>
+/* The surface photos and the sky start downloading now too, unless this device is likely to
+   skip them: very little memory, data saver on, or the page asked for the low setting. */
+(() => {
+  const q = new URLSearchParams(location.search), net = navigator.connection;
+  if (q.get("tier") === "low" || q.get("photos") === "0" || (navigator.deviceMemory && navigator.deviceMemory <= 2) || (net && net.saveData)) return;
+  const add = (file, as) => {
+    const link = document.createElement("link");
+    link.rel = "preload";
+    link.href = "/demo/textures/" + file;
+    link.as = as;
+    link.crossOrigin = "anonymous";
+    if (as === "image") { link.type = "image/webp"; link.fetchPriority = "low"; }
+    document.head.appendChild(link);
+  };
+  add("dusk_env.webp", "fetch");
+  for (const file of ["siding_c.webp", "siding_n.webp", "siding_orm.webp", "roof_c.webp", "roof_n.webp", "roof_orm.webp", "concrete_c.webp", "concrete_n.webp", "concrete_orm.webp", "bark_c.webp", "bark_n.webp", "bark_orm.webp", "lawn_c.webp", "lawn_n.webp", "lawn_orm.webp", "mulch_c.webp", "mulch_n.webp", "mulch_orm.webp", "fence_c.webp", "fence_n.webp", "fence_orm.webp", "leaf_clusters.webp"]) add(file, "image");
+})();
+</script>
 
 </head>
 <body>
@@ -283,8 +319,8 @@
           <p class="form-status" id="formStatus" role="status" aria-live="polite"></p>
         </div>
         <div class="handoff field-wide" id="handoff" hidden>
-          <p class="handoff-title">Your request hasn’t been sent yet.</p>
-          <p>Send these details by text or email.</p>
+          <p class="handoff-title" id="handoffTitle">Your request hasn’t been sent yet.</p>
+          <p id="handoffNote">Send these details by text or email.</p>
           <pre class="handoff-text" id="handoffText"></pre>
           <div class="cta-row">
             <a class="btn btn-solid btn-sm" id="handoffSms" href="#">Send as text</a>

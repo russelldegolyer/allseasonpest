@@ -4,7 +4,7 @@ import { FullScreenQuad, Pass } from "three/addons/postprocessing/Pass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 function seededRandom(s) {
   let t = s >>> 0;
   return function () {
@@ -113,47 +113,77 @@ function makeDataTexture(s, t, e, n = [1, 1]) {
   o.needsUpdate = true;
   return o;
 }
-function proceduralMaps(s, { heightFn: t, colorFn: e, roughFn: n, normalStrength: o = 2, repeat: r = [1, 1] }) {
-  let a = s * s,
-    i = new Float32Array(a);
-  for (let u = 0; u < s; u++) for (let d = 0; d < s; d++) i[u * s + d] = t(d / s, u / s);
-  let h = new Uint8Array(a * 4),
-    l = new Uint8Array(a * 4),
-    c = new Uint8Array(a * 4);
-  for (let u = 0; u < s; u++)
-    for (let d = 0; d < s; d++) {
-      let p = u * s + d,
-        f = d / s,
-        m = u / s,
-        b = i[p],
-        S = e(f, m, b);
-      h[p * 4] = clamp(S[0]) * 255;
-      h[p * 4 + 1] = clamp(S[1]) * 255;
-      h[p * 4 + 2] = clamp(S[2]) * 255;
-      h[p * 4 + 3] = 255;
-      let M = n ? n(f, m, b) : 0.8;
-      l[p * 4] = l[p * 4 + 1] = l[p * 4 + 2] = clamp(M) * 255;
-      l[p * 4 + 3] = 255;
-      let g = i[u * s + ((d - 1 + s) % s)],
-        T = i[u * s + ((d + 1) % s)],
-        R = i[((u - 1 + s) % s) * s + d],
-        v = i[((u + 1) % s) * s + d],
-        E = ((g - T) * o * s) / 256,
-        w = ((v - R) * o * s) / 256,
-        k = 1,
-        A = Math.hypot(E, w, k);
-      E /= A;
-      w /= A;
-      k /= A;
-      c[p * 4] = (E * 0.5 + 0.5) * 255;
-      c[p * 4 + 1] = (w * 0.5 + 0.5) * 255;
-      c[p * 4 + 2] = (k * 0.5 + 0.5) * 255;
-      c[p * 4 + 3] = 255;
-    }
+/* Colour, roughness and bump (normal) maps generated from noise functions. Nothing is computed
+   until a map is first asked for, and the colour and roughness only if they are: with the photo
+   textures loaded, most of these are never needed (they are the fallback), or only for their bump
+   map, and generating them was the slowest part of starting up. The pixels are the same either
+   way. */
+function proceduralMaps(size, { heightFn, colorFn, roughFn, normalStrength = 2, repeat = [1, 1] }) {
+  let count = size * size,
+    heights = null,
+    normalMap = null,
+    surface = null,
+    heightField = () => {
+      if (!heights) {
+        heights = new Float32Array(count);
+        for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) heights[y * size + x] = heightFn(x / size, y / size);
+      }
+      return heights;
+    },
+    makeNormal = () => {
+      let h = heightField(),
+        pixels = new Uint8Array(count * 4);
+      for (let y = 0; y < size; y++)
+        for (let x = 0; x < size; x++) {
+          let p = y * size + x,
+            left = h[y * size + ((x - 1 + size) % size)],
+            right = h[y * size + ((x + 1) % size)],
+            up = h[((y - 1 + size) % size) * size + x],
+            down = h[((y + 1) % size) * size + x],
+            nx = ((left - right) * normalStrength * size) / 256,
+            ny = ((down - up) * normalStrength * size) / 256,
+            nz = 1,
+            length = Math.hypot(nx, ny, nz);
+          nx /= length;
+          ny /= length;
+          nz /= length;
+          pixels[p * 4] = (nx * 0.5 + 0.5) * 255;
+          pixels[p * 4 + 1] = (ny * 0.5 + 0.5) * 255;
+          pixels[p * 4 + 2] = (nz * 0.5 + 0.5) * 255;
+          pixels[p * 4 + 3] = 255;
+        }
+      return makeDataTexture(pixels, size, false, repeat);
+    },
+    makeSurface = () => {
+      let h = heightField(),
+        color = new Uint8Array(count * 4),
+        rough = new Uint8Array(count * 4);
+      for (let y = 0; y < size; y++)
+        for (let x = 0; x < size; x++) {
+          let p = y * size + x,
+            u = x / size,
+            v = y / size,
+            c = colorFn(u, v, h[p]);
+          color[p * 4] = clamp(c[0]) * 255;
+          color[p * 4 + 1] = clamp(c[1]) * 255;
+          color[p * 4 + 2] = clamp(c[2]) * 255;
+          color[p * 4 + 3] = 255;
+          let r = roughFn ? roughFn(u, v, h[p]) : 0.8;
+          rough[p * 4] = rough[p * 4 + 1] = rough[p * 4 + 2] = clamp(r) * 255;
+          rough[p * 4 + 3] = 255;
+        }
+      return { map: makeDataTexture(color, size, true, repeat), roughnessMap: makeDataTexture(rough, size, false, repeat) };
+    };
   return {
-    map: makeDataTexture(h, s, true, r),
-    roughnessMap: makeDataTexture(l, s, false, r),
-    normalMap: makeDataTexture(c, s, false, r),
+    get map() {
+      return (surface || (surface = makeSurface())).map;
+    },
+    get roughnessMap() {
+      return (surface || (surface = makeSurface())).roughnessMap;
+    },
+    get normalMap() {
+      return normalMap || (normalMap = makeNormal());
+    },
   };
 }
 var proceduralCache = new Map();
@@ -996,6 +1026,10 @@ var Engine = class {
       stencil: false,
     });
     let n = this.renderer;
+    /* Checking every shader for errors as it compiles makes the browser finish each compile before
+       starting the next, which stalls the first frames on phones. The demo's shaders are tested;
+       add ?debug to the address to turn the checks back on. */
+    n.debug.checkShaderErrors = new URLSearchParams(location.search).has("debug");
     n.toneMapping = THREE.NeutralToneMapping;
     this.exposureScale = 0.88;
     n.toneMappingExposure = 1;
@@ -1428,7 +1462,7 @@ function mosquitoAt(s, t = [0, 0, 0]) {
 }
 var TREES = [
     [-1700, -700, 1.3],
-    [-1500, 900, 1.1],
+    [-1760, 860, 1.1],
     [2350, -1450, 1.85],
     [2700, 1500, 1.2],
     [-2700, -1750, 1.7],
@@ -2554,7 +2588,8 @@ var CAMERA_KEYS = [
     aperture: 0.5,
     rim: 0.14,
     trace: 0,
-    pull: 1.25,
+    pull: 1.7,
+    tilt: 1.5,
   },
   {
     p: 0.566,
@@ -2588,6 +2623,7 @@ var CAMERA_KEYS = [
     aperture: 0.2,
     rim: 0.12,
     trace: 0,
+    pull: 1.4,
     tangent: {
       px: 0,
       py: 0,
@@ -2842,7 +2878,10 @@ var TIME_OF_DAY_KEYS = [
   };
 for (let s of CAMERA_KEYS) s.tod ?? (s.tod = +timeOfDayAt(s.p).toFixed(3));
 for (let s of CAMERA_KEYS) s.pull ?? (s.pull = 1);
-var PARAM_CHANNELS = ["exposure", "key", "aperture", "rim", "trace", "shift", "keyY", "amb", "pull", "tod"];
+/* `tilt` (degrees) aims the camera up on upright phones only, where the header covers the top of
+   the picture; 0 everywhere else. */
+for (let s of CAMERA_KEYS) s.tilt ?? (s.tilt = 0);
+var PARAM_CHANNELS = ["exposure", "key", "aperture", "rim", "trace", "shift", "keyY", "amb", "pull", "tod", "tilt"];
 function monotoneSlope(s, t, e, n) {
   let o = s / e,
     r = t / n;
@@ -6203,6 +6242,8 @@ function slabBox(s, t, e, n, o, r) {
   return a;
 }
 var ANTHILL_POS = [ANT_TRAIL[0][0] - 2.5, 0, ANT_TRAIL[0][2] - 7];
+/* The mound mesh, kept so the ant path can be laid over its surface. */
+var anthillMound = null;
 function nearAntTrail(s, t, hw = 1.8) {
   for (let e = 0; e < ANT_TRAIL.length - 1; e++) {
     let [n, , o] = ANT_TRAIL[e],
@@ -7560,6 +7601,7 @@ function buildGrounds(s) {
     pt.position.set(ANTHILL_POS[0], -0.3, ANTHILL_POS[2]);
     pt.receiveShadow = pt.castShadow = true;
     e.add(pt);
+    anthillMound = pt;
     let bt = new THREE.Mesh(
       new THREE.CircleGeometry(1.05, 20),
       new THREE.MeshBasicMaterial({
@@ -7567,8 +7609,17 @@ function buildGrounds(s) {
       }),
     );
     bt.rotation.x = -Math.PI / 2;
-    bt.position.set(ANTHILL_POS[0], mH * 0.8 - 0.3 + 0.1, ANTHILL_POS[2]);
+    bt.position.set(ANTHILL_POS[0], 1.9, ANTHILL_POS[2]);
+    bt.scale.setScalar(0.6);
     e.add(bt);
+    {
+      let thr = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.06, 0.55, 2.9, 20, 1, true),
+        new THREE.MeshStandardMaterial({ color: 2363920, roughness: 1, side: THREE.BackSide }),
+      );
+      thr.position.set(ANTHILL_POS[0], 1.9 + 1.45, ANTHILL_POS[2]);
+      e.add(thr);
+    }
     {
       let cr = new THREE.InstancedMesh(
           new THREE.IcosahedronGeometry(1, 0),
@@ -10298,239 +10349,367 @@ var Mosquito = class {
     this.legTubes.end();
   }
 };
+/* Lone star tick (Amblyomma americanum), adult female, unfed. Built to match close-up photos:
+   - a flat, egg-shaped body, broadest behind the middle, squared off at the front;
+   - the scutum, the hard dark shield over the front, raised as its own plate and glossier than
+     the rest, with a pale eye at each side, two faint grooves, and at its tip the silver spot
+     the species is named for;
+   - behind it the leathery body: fine wrinkles, a groove just inside the margin, three grooves
+     running back, and eleven festoons (the scalloped panels along the rear edge);
+   - underneath, the four pairs of coxae (the plates the legs grow from);
+   - a squared mouthpart base with long, segmented palps either side of the barbed hypostome;
+   - legs in six segments, brown with pale joints, ending in two claws and a pad.
+   Units: body length 0.38, +z forward, +y up; the Tick class scales it. Colours are sRGB hex. */
 var TICK_COLORS = {
-  body: 8010786,
-  bodyDark: 4858900,
-  scutum: 4925978,
-  spot: 15260868,
-  leg: 6961698,
-  legDark: 3808786,
-  mouth: 5911074,
+  body: 0x7a3d23,
+  bodyDark: 0x4a2213,
+  scutum: 0x522f19,
+  scutumLight: 0x7c4b2b,
+  spot: 0xdcd0b6,
+  eye: 0xd0ad80,
+  belly: 0x96664a,
+  coxa: 0x6e4129,
+  leg: 0x6a3a21,
+  legJoint: 0xc4a07a,
+  mouth: 0x5a321e,
+  claw: 0x24160d,
 };
-function tickGeometry({ seed: s = 3, legs: t = true } = {}) {
-  let e = seededRandom(s),
-    n = [],
-    o = 0.38,
-    r = 0.24,
-    a = 0.08,
-    i = new THREE.SphereGeometry(1, 28, 16),
-    h = i.attributes.position;
-  for (let p = 0; p < h.count; p++) {
-    let f = h.getX(p),
-      m = h.getY(p),
-      b = h.getZ(p),
-      S = 1 + 0.12 * -b;
-    f *= (r / 2) * S;
-    b *= o / 2;
-    m *= m > 0 ? a * 0.55 : a * 0.45;
-    let M = Math.atan2(f, -b);
-    if (b < -o * 0.18) {
-      let g = 0.5 + 0.5 * Math.cos(M * 11),
-        T = Math.min(1, (-b - o * 0.18) / (o * 0.3));
-      f *= 1 - 0.04 * g * T;
-      b *= 1 - 0.04 * g * T;
-    }
-    h.setXYZ(p, f, m, b);
+var TICK_LENGTH = 0.38,
+  TICK_WIDTH = 0.25,
+  TICK_GROUND = -0.085;
+/* Where the legs leave the body, which way each one points, and how far out its foot lands. */
+var TICK_HIPS = [];
+for (let side of [-1, 1])
+  [
+    [0.55, 0.27],
+    [1.15, 0.22],
+    [1.85, 0.22],
+    [2.4, 0.26],
+  ].forEach(([angle, reach], index) =>
+    TICK_HIPS.push({
+      hip: new THREE.Vector3(side * 0.055 * Math.sin(angle), -0.02, TICK_LENGTH * 0.2 - index * 0.04),
+      out: new THREE.Vector3(side * Math.sin(angle), 0, Math.cos(angle)),
+      reach,
+      front: index === 0,
+      side,
+      index,
+    }),
+  );
+/* Per-vertex gloss (0 = the material's own roughness, 1 = much shinier): the scutum and the
+   joints of a tick catch the light, the leathery body doesn't. */
+function setGloss(geometry, gloss) {
+  let position = geometry.attributes.position,
+    values = new Float32Array(position.count);
+  for (let i = 0; i < position.count; i++)
+    values[i] = typeof gloss == "function" ? gloss(position.getX(i), position.getY(i), position.getZ(i)) : gloss;
+  geometry.setAttribute("aGloss", new THREE.BufferAttribute(values, 1));
+  return geometry;
+}
+function addGlossAttribute(material) {
+  let previous = material.onBeforeCompile,
+    key = material.customProgramCacheKey?.() || "";
+  material.onBeforeCompile = (shader, renderer) => {
+    previous?.call(material, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float aGloss;\nvarying float vGloss;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGloss = aGloss;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vGloss;")
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, roughnessFactor * 0.55, vGloss);");
+  };
+  material.customProgramCacheKey = () => key + "|gloss";
+  return material;
+}
+/* A rounded box: a sphere pushed out toward its bounding box (squareness < 1 is boxier). */
+function roundedBlob(halfX, halfY, halfZ, squareness = 0.55, widthSegments = 16, heightSegments = 12) {
+  let geometry = new THREE.SphereGeometry(1, widthSegments, heightSegments),
+    position = geometry.attributes.position,
+    shape = (v) => Math.sign(v) * Math.abs(v) ** squareness;
+  for (let i = 0; i < position.count; i++)
+    position.setXYZ(i, shape(position.getX(i)) * halfX, shape(position.getY(i)) * halfY, shape(position.getZ(i)) * halfZ);
+  geometry.deleteAttribute("uv");
+  geometry.computeVertexNormals();
+  return geometry;
+}
+/* Move a geometry built along +Y from the origin so it runs from point `from` toward `to`. */
+function alongSegment(geometry, from, to) {
+  let turn = new THREE.Quaternion().setFromUnitVectors(UP, to.clone().sub(from).normalize());
+  geometry.applyMatrix4(new THREE.Matrix4().compose(from, turn, new THREE.Vector3(1, 1, 1)));
+  return geometry;
+}
+/* One leg segment: a tube, a touch fuller in the middle, with rounded ends that tuck into the
+   neighbouring segments so each joint shows as a slight waist. */
+function legSegment(from, to, startRadius, endRadius, radial = 8, steps = 10) {
+  let length = from.distanceTo(to),
+    tuck = Math.min(startRadius, endRadius) * 0.6,
+    profile = [new THREE.Vector2(1e-4, -tuck), new THREE.Vector2(startRadius * 0.8, -tuck * 0.45)];
+  for (let i = 0; i <= steps; i++) {
+    let t = i / steps,
+      radius = (startRadius + (endRadius - startRadius) * t) * (0.95 + 0.05 * Math.sin(Math.PI * t)) * (0.9 + 0.1 * smoothstep(0, 0.12, t) * smoothstep(1, 0.88, t));
+    profile.push(new THREE.Vector2(radius, t * length));
   }
-  paintVertices(i, (p, f, m, b) => {
-    let S = m > 0 && b > -o * 0.04 && Math.abs(f) < r * 0.42 * (0.6 + 0.4 * Math.min(1, (b + o * 0.04) / (o * 0.2))),
-      M = m > 0 && Math.hypot(f / 0.019, (b + o * 0.01) / 0.021) < 1,
-      g = m > 0 && b < -o * 0.2 && Math.abs(Math.sin(Math.atan2(f, -b) * 5.5)) < 0.12;
-    p.set(M ? TICK_COLORS.spot : S ? TICK_COLORS.scutum : g ? TICK_COLORS.bodyDark : TICK_COLORS.body);
-    if (!S && !M) p.lerp(new THREE.Color(TICK_COLORS.bodyDark), 0.15 + (e() - 0.5) * 0.1 + (m < 0 ? 0.25 : 0));
-  });
-  n.push(i);
-  let l = new THREE.SphereGeometry(1, 12, 8);
-  l.scale(0.038, 0.017, 0.03);
-  l.translate(0, 0.006, o / 2 + 0.012);
-  n.push(paintVertices(l, (p) => p.set(TICK_COLORS.mouth)));
-  for (let p of [-1, 1]) {
-    let f = new THREE.CapsuleGeometry(0.011, 0.07, 3, 6);
-    f.rotateX(Math.PI / 2);
-    f.translate(p * 0.018, 0.004, o / 2 + 0.07);
-    n.push(paintVertices(f, (m) => m.set(TICK_COLORS.mouth)));
-  }
-  let c = new THREE.CapsuleGeometry(0.008, 0.06, 3, 5);
-  c.rotateX(Math.PI / 2);
-  c.translate(0, -0.004, o / 2 + 0.07);
-  n.push(paintVertices(c, (p) => p.set(TICK_COLORS.legDark)));
-  let u = [
-    {
-      a: 0.42,
-      len: 0.4,
-      path: [
-        [0.3, 0.06, 0.25],
-        [0.55, 0.16, 0.55],
-        [0.75, 0.24, 0.95],
-      ],
-    },
-    {
-      a: 1.05,
-      len: 0.3,
-      path: [
-        [0.5, 0.08, 0.15],
-        [0.8, -0.02, 0.1],
-        [0.7, -0.16, -0.05],
-      ],
-    },
-    {
-      a: 1.75,
-      len: 0.3,
-      path: [
-        [0.5, 0.08, -0.05],
-        [0.75, -0.04, -0.12],
-        [0.45, -0.18, -0.15],
-      ],
-    },
-    {
-      a: 2.35,
-      len: 0.34,
-      path: [
-        [0.45, 0.07, -0.2],
-        [0.6, -0.04, -0.45],
-        [0.3, -0.18, -0.55],
-      ],
-    },
-  ];
-  for (let p of t ? [-1, 1] : [])
-    u.forEach(({ a: f, len: m, path: b }, S) => {
-      let M = new THREE.Vector3(p * 0.06 * Math.sin(f), -0.025, o * 0.2 - S * 0.04),
-        g = [M, ...b.map(([k, A, _]) => new THREE.Vector3(M.x + p * k * m, M.y + A * m, M.z + _ * m))],
-        T = new THREE.CatmullRomCurve3(g, false, "catmullrom", 0.15),
-        R = 18,
-        v = 6,
-        E = new THREE.TubeGeometry(T, R, 0.017, 5, false),
-        w = E.attributes.position;
-      for (let k = 0; k <= R; k++) {
-        let A = k / R,
-          _ = T.getPoint(A),
-          q = (1 - A * 0.45) * (1 + 0.12 * Math.sin(A * Math.PI * 3)) * (Math.abs(A - 0.34) < 0.03 || Math.abs(A - 0.67) < 0.03 ? 0.8 : 1);
-        for (let L = 0; L < v; L++) {
-          let z = k * v + L,
-            G = new THREE.Vector3().fromBufferAttribute(w, z).sub(_).multiplyScalar(q).add(_);
-          w.setXYZ(z, G.x, G.y, G.z);
-        }
-      }
-      n.push(
-        paintVertices(E, (k, A, _, q, L) => {
-          let z = Math.floor(L / v) / R;
-          k.set(TICK_COLORS.leg).lerp(new THREE.Color(TICK_COLORS.legDark), Math.abs(z - 0.34) < 0.04 || Math.abs(z - 0.67) < 0.04 || z > 0.9 ? 0.6 : 0.08);
-        }),
-      );
+  profile.push(new THREE.Vector2(endRadius * 0.8, length + tuck * 0.45), new THREE.Vector2(1e-4, length + tuck));
+  let geometry = new THREE.LatheGeometry(profile, radial);
+  geometry.deleteAttribute("uv");
+  geometry.computeVertexNormals();
+  return alongSegment(geometry, from, to);
+}
+/* One leg, in the frame of its hip: it rises over a high knee and comes down to the foot `reach`
+   out along `out`, `drop` below the hip. */
+function tickLegGeometry({ out, reach, front }, drop) {
+  let at = (along, up) => out.clone().multiplyScalar(along * reach).add(new THREE.Vector3(0, up, 0)),
+    joints = [
+      at(0, 0),
+      at(0.06, 0.01),
+      at(front ? 0.33 : 0.36, front ? 0.07 : 0.058),
+      at(front ? 0.44 : 0.47, front ? 0.074 : 0.062),
+      at(0.7, front ? 0.045 : 0.03),
+      at(0.91, drop + 0.014),
+      at(1, drop + 0.002),
+    ],
+    radii = [0.0135, 0.0126, 0.0112, 0.0104, 0.0094, 0.0078, 0.0052],
+    parts = [],
+    jointColor = new THREE.Color(TICK_COLORS.legJoint),
+    legColor = new THREE.Color(TICK_COLORS.leg),
+    point = new THREE.Vector3();
+  for (let i = 0; i < joints.length - 1; i++) {
+    let from = joints[i],
+      span = joints[i + 1].clone().sub(from),
+      spanSq = span.lengthSq(),
+      along = (x, y, z) => THREE.MathUtils.clamp(point.set(x, y, z).sub(from).dot(span) / spanSq, 0, 1),
+      segment = legSegment(from, joints[i + 1], radii[i], radii[i + 1] * 1.02),
+      last = i === joints.length - 2;
+    paintVertices(segment, (color, x, y, z) => {
+      let t = along(x, y, z);
+      color.copy(legColor).lerp(jointColor, t > 0.9 && !last ? 0.5 * smoothstep(0.9, 1, t) : 0);
     });
-  let d = mergeGeometries(n);
-  d.computeVertexNormals();
-  return d;
+    setGloss(segment, (x, y, z) => (along(x, y, z) > 0.9 ? 0.8 : 0.45));
+    parts.push(segment);
+  }
+  let foot = joints[6],
+    onward = foot.clone().sub(joints[5]).normalize(),
+    sideways = new THREE.Vector3().crossVectors(onward, UP).normalize();
+  for (let side of [-1, 1]) {
+    let claw = new THREE.ConeGeometry(0.0022, 0.012, 5);
+    claw.deleteAttribute("uv");
+    claw.translate(0, 0.006, 0);
+    let base = foot.clone().addScaledVector(sideways, side * 0.0028);
+    alongSegment(claw, base, base.clone().addScaledVector(onward, 0.006).add(new THREE.Vector3(0, -0.009, 0)));
+    claw.computeVertexNormals();
+    paintVertices(claw, (color) => color.set(TICK_COLORS.claw));
+    parts.push(setGloss(claw, 0.9));
+  }
+  let pad = new THREE.SphereGeometry(0.0034, 8, 6);
+  pad.deleteAttribute("uv");
+  pad.translate(foot.x, foot.y + 0.002, foot.z);
+  paintVertices(pad, (color) => color.set(TICK_COLORS.legJoint));
+  parts.push(setGloss(pad, 0.6));
+  return mergeGeometries(parts);
+}
+/* The body: a sphere reshaped vertex by vertex. In the sphere's own terms, `spread` (0 at the
+   centre of the back or belly, 1 at the rim) and `heading` (0 straight forward) place every vertex,
+   so each feature is drawn in normalised body coordinates: `nx` across (-1..1), `nz` along (rear
+   -1 .. front 1). */
+function tickBodyGeometry() {
+  let halfLength = TICK_LENGTH / 2,
+    halfWidth = TICK_WIDTH / 2,
+    geometry = new THREE.SphereGeometry(1, 112, 56),
+    position = geometry.attributes.position,
+    colors = new Float32Array(position.count * 3),
+    gloss = new Float32Array(position.count),
+    color = new THREE.Color(),
+    c = (hex) => new THREE.Color(hex),
+    festoonArc = 0.94,
+    festoonWidth = festoonArc / 5.5;
+  for (let i = 0; i < position.count; i++) {
+    let x = position.getX(i),
+      y = position.getY(i),
+      z = position.getZ(i),
+      spread = Math.min(1, Math.hypot(x, z)),
+      heading = Math.atan2(x, z),
+      fromRear = Math.PI - Math.abs(heading),
+      // eleven festoons across the rear: distance (in festoon widths) to the nearest seam between two
+      festoonPhase = fromRear / festoonWidth + 0.5,
+      toSeam = Math.min(festoonPhase - Math.floor(festoonPhase), 1 - (festoonPhase - Math.floor(festoonPhase))),
+      inFestoons = fromRear < festoonArc ? smoothstep(festoonArc, festoonArc - 0.12, fromRear) : 0,
+      seamNotch = Math.exp(-((toSeam / 0.1) ** 2)) * inFestoons,
+      frontNotch = 0.1 * Math.exp(-((heading / 0.3) ** 2)),
+      rim = (1 - frontNotch) * (1 - 0.032 * seamNotch),
+      widen = 1 + 0.14 * -Math.cos(heading),
+      nx = Math.sin(heading) * spread,
+      nz = Math.cos(heading) * spread,
+      px = halfWidth * Math.sin(heading) * widen * rim * spread,
+      pz = halfLength * Math.cos(heading) * rim * spread,
+      top = y > 0,
+      height = Math.sign(y) * Math.abs(y) * (top ? 0.034 : 0.022),
+      scutumEdge = -0.05 + 0.72 * Math.abs(nx) ** 1.7,
+      scutum = top ? smoothstep(-0.03, 0.03, nz - scutumEdge) : 0,
+      awayFromRim = smoothstep(1, 0.9, spread),
+      spot = Math.exp(-((nx / 0.17) ** 2 + ((nz - 0.08) / 0.1) ** 2)),
+      eye = Math.exp(-(((Math.abs(nx) - 0.66) / 0.05) ** 2 + ((nz - 0.33) / 0.05) ** 2)),
+      cervical = Math.exp(-(((Math.abs(nx) - (0.22 + 0.16 * (0.75 - nz))) / 0.04) ** 2)) * smoothstep(0.85, 0.55, nz) * smoothstep(0.15, 0.35, nz),
+      relief = 0,
+      groove = 0;
+    if (top) {
+      relief += 0.0045 * scutum * awayFromRim + 0.0028 * eye * scutum - 0.0016 * cervical * scutum;
+      let leather = 1 - scutum,
+        backGrooves =
+          Math.exp(-((nx / 0.045) ** 2)) * smoothstep(-0.25, -0.4, nz) * smoothstep(-0.98, -0.82, nz) +
+          Math.exp(-(((Math.abs(nx) - (0.3 + 0.12 * (-nz - 0.35))) / 0.04) ** 2)) * smoothstep(-0.3, -0.45, nz) * smoothstep(-0.95, -0.8, nz),
+        marginal = Math.exp(-(((spread - 0.86) / 0.025) ** 2)) * smoothstep(0.35, 0, Math.cos(heading)),
+        festoonSeam = Math.exp(-((toSeam / 0.06) ** 2)) * inFestoons * smoothstep(0.83, 0.93, spread);
+      groove = leather * Math.min(1, backGrooves + marginal + festoonSeam);
+      relief -= leather * (0.0018 * Math.min(1, backGrooves) + 0.0016 * marginal + 0.0022 * festoonSeam);
+      relief += leather * (fbm3(px * 95, 3.1, pz * 95, 3, 41) - 0.5) * 0.0022 * awayFromRim;
+      relief += scutum * (fbm3(px * 160, 7.7, pz * 160, 2, 43) - 0.5) * 0.0008 * awayFromRim;
+    }
+    position.setXYZ(i, px, height + relief, pz);
+    if (top && scutum > 0.5) {
+      color
+        .set(TICK_COLORS.scutum)
+        .lerp(c(TICK_COLORS.scutumLight), smoothstep(0.45, 0.75, fbm3(px * 70, 1.3, pz * 70, 3, 47)) * 0.55)
+        .lerp(c(TICK_COLORS.bodyDark), 0.5 * cervical)
+        .lerp(c(TICK_COLORS.spot), smoothstep(0.3, 0.6, spot) * (0.85 + 0.15 * fbm3(px * 300, 2.2, pz * 300, 2, 59)))
+        .lerp(c(TICK_COLORS.eye), smoothstep(0.4, 0.8, eye));
+      gloss[i] = 1 - 0.3 * spot;
+    } else if (top) {
+      color
+        .set(TICK_COLORS.body)
+        .lerp(c(TICK_COLORS.bodyDark), 0.12 + 0.35 * smoothstep(0.4, 0.8, fbm3(px * 55, 5.3, pz * 55, 3, 53)))
+        .lerp(c(TICK_COLORS.bodyDark), 0.7 * groove + 0.25 * smoothstep(0.9, 1, spread) * (1 - 0.7 * groove))
+        .lerp(c(TICK_COLORS.scutum), 0.6 * Math.min(1, scutum * 2));
+      gloss[i] = 0.22;
+    } else {
+      color.set(TICK_COLORS.belly).lerp(c(TICK_COLORS.body), 0.4 * smoothstep(0.75, 1, spread));
+      gloss[i] = 0.12;
+    }
+    colors.set([color.r, color.g, color.b], i * 3);
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geometry.setAttribute("aGloss", new THREE.BufferAttribute(gloss, 1));
+  geometry.deleteAttribute("uv");
+  geometry.deleteAttribute("normal");
+  // the sphere's seam and poles are separate vertices in the same place; join them so the shading
+  // has no visible seam
+  let joined = mergeVertices(geometry, 1e-6);
+  joined.computeVertexNormals();
+  return joined;
+}
+function tickGeometry({ legs = true } = {}) {
+  let parts = [tickBodyGeometry()],
+    front = (TICK_LENGTH / 2) * 0.9,
+    painted = (geometry, hex, gloss) => setGloss(paintVertices(geometry, (color) => color.set(hex)), gloss);
+  for (let { hip } of TICK_HIPS) {
+    let coxa = roundedBlob(0.03, 0.008, 0.026, 0.6, 12, 8);
+    coxa.rotateY(Math.atan2(hip.x, hip.z) * 0.6);
+    coxa.translate(hip.x * 1.05, -0.027, hip.z);
+    parts.push(painted(coxa, TICK_COLORS.coxa, 0.55));
+  }
+  let base = roundedBlob(0.033, 0.013, 0.024, 0.5);
+  base.translate(0, 0.004, front + 0.018);
+  parts.push(painted(base, TICK_COLORS.mouth, 0.7));
+  // the palps: club-shaped, widening to a rounded tip, flattened top to bottom, splaying a
+  // little, with faint rings where their segments meet
+  for (let side of [-1, 1]) {
+    let length = 0.088,
+      profile = [];
+    for (let i = 0; i <= 16; i++) {
+      let t = i / 16,
+        radius = (0.0075 + 0.0045 * smoothstep(0, 0.7, t)) * Math.sqrt(Math.max(0, 1 - ((t - 0.06) / 0.94) ** 8)) * (1 - 0.08 * Math.exp(-(((t - 0.17) / 0.03) ** 2)) - 0.08 * Math.exp(-(((t - 0.66) / 0.03) ** 2)));
+      profile.push(new THREE.Vector2(i === 0 ? 1e-4 : Math.max(radius, 1e-4), t * length));
+    }
+    let palp = new THREE.LatheGeometry(profile, 12);
+    palp.deleteAttribute("uv");
+    palp.scale(1, 1, 0.75);
+    palp.rotateX(Math.PI / 2);
+    palp.rotateY(side * 0.05);
+    palp.translate(side * 0.019, 0.006, front + 0.034);
+    palp.computeVertexNormals();
+    paintVertices(palp, (color, x, y, z) => {
+      let t = (z - front - 0.034) / length,
+        ring = Math.exp(-(((t - 0.17) / 0.025) ** 2)) + Math.exp(-(((t - 0.66) / 0.025) ** 2));
+      color
+        .set(TICK_COLORS.mouth)
+        .lerp(new THREE.Color(TICK_COLORS.scutumLight), 0.25 * smoothstep(0, 0.008, y))
+        .lerp(new THREE.Color(TICK_COLORS.legJoint), 0.35 * ring);
+    });
+    parts.push(setGloss(palp, 0.55));
+  }
+  // the hypostome, tapering to its tip, with rows of backward-pointing teeth underneath; and the
+  // two chelicerae lying over it
+  let hypostome = roundedBlob(0.0085, 0.0035, 0.042, 0.7, 12, 8),
+    hp = hypostome.attributes.position;
+  for (let i = 0; i < hp.count; i++) {
+    let z = hp.getZ(i);
+    hp.setX(i, hp.getX(i) * (1 - 0.45 * smoothstep(-0.042, 0.042, z)));
+    if (hp.getY(i) < 0) hp.setY(i, hp.getY(i) - 0.0012 * Math.max(0, Math.sin(z * 900)));
+  }
+  hypostome.computeVertexNormals();
+  hypostome.translate(0, -0.004, front + 0.075);
+  parts.push(painted(hypostome, 0x9a6f4c, 0.4));
+  for (let side of [-1, 1]) {
+    let chelicera = roundedBlob(0.0045, 0.0035, 0.03, 0.8, 8, 6);
+    chelicera.translate(side * 0.006, 0.006, front + 0.06);
+    parts.push(painted(chelicera, TICK_COLORS.mouth, 0.5));
+  }
+  if (legs)
+    for (let leg of TICK_HIPS) {
+      let geometry = tickLegGeometry(leg, TICK_GROUND - leg.hip.y);
+      geometry.translate(leg.hip.x, leg.hip.y, leg.hip.z);
+      parts.push(geometry);
+    }
+  return mergeGeometries(parts);
 }
 var Tick = class {
-  constructor({ center: t, radius: e = 3.5, speed: n = 0.45, scale: o = 1.35, seed: r = 3 } = {}) {
-    this.center = new THREE.Vector3(...t);
-    this.radius = e;
-    this.speed = n;
-    this.scale = o;
+  constructor({ center, radius = 3.5, speed = 0.45, scale = 1.35 } = {}) {
+    this.center = new THREE.Vector3(...center);
+    this.radius = radius;
+    this.speed = speed;
+    this.scale = scale;
     this.group = new THREE.Group();
-    let a = addCuticle(
-      new THREE.MeshPhysicalMaterial({
-        vertexColors: true,
-        roughness: 0.46,
-        clearcoat: 0.45,
-        clearcoatRoughness: 0.32,
-        sheen: 0.2,
-        sheenRoughness: 0.6,
-        sheenColor: new THREE.Color(13402979),
-      }),
-      {
-        scale: 46,
-        bump: 0.0016,
-        tone: 0.3,
-        key: "tick",
-      },
+    let material = addGlossAttribute(
+      addCuticle(
+        new THREE.MeshPhysicalMaterial({
+          vertexColors: true,
+          roughness: 0.5,
+          clearcoat: 0.25,
+          clearcoatRoughness: 0.38,
+          sheen: 0.2,
+          sheenRoughness: 0.6,
+          sheenColor: new THREE.Color(13402979),
+        }),
+        { scale: 85, bump: 0.0005, tone: 0.18, key: "tick2" },
+      ),
     );
-    this.body = new THREE.Mesh(
-      tickGeometry({
-        seed: r,
-        legs: false,
-      }),
-      a,
-    );
+    this.body = new THREE.Mesh(tickGeometry({ legs: false }), material);
     this.body.userData.noOcclude = true;
     this.root = new THREE.Group();
-    this.root.scale.setScalar(o);
+    this.root.scale.setScalar(scale);
     this.root.add(this.body);
     this.group.add(this.root);
     this.legs = [];
-    let i = 0.38,
-      l = -0.085,
-      c = [
-        [0.55, 0.2],
-        [1.15, 0.17],
-        [1.85, 0.17],
-        [2.4, 0.2],
-      ];
-    for (let u of [-1, 1])
-      c.forEach(([d, p], f) => {
-        let m = new THREE.Vector3(u * 0.055 * Math.sin(d), -0.02, i * 0.2 - f * 0.04),
-          b = new THREE.Vector3(u * Math.sin(d), 0, Math.cos(d)),
-          S = b
-            .clone()
-            .multiplyScalar(p * 0.32)
-            .add(new THREE.Vector3(0, 0.05, 0)),
-          M = b
-            .clone()
-            .multiplyScalar(p * 0.68)
-            .add(new THREE.Vector3(0, 0.035, 0)),
-          g = b
-            .clone()
-            .multiplyScalar(p)
-            .add(new THREE.Vector3(0, l - m.y, 0)),
-          T = new THREE.CatmullRomCurve3([new THREE.Vector3(), S, M, g], false, "catmullrom", 0.2),
-          R = 16,
-          v = 7,
-          E = new THREE.TubeGeometry(T, R, 0.0155, 6, false),
-          w = E.attributes.position;
-        for (let _ = 0; _ <= R; _++) {
-          let q = _ / R,
-            L = T.getPoint(q),
-            z = (1 - q * 0.4) * (Math.abs(q - 0.34) < 0.03 || Math.abs(q - 0.67) < 0.03 ? 0.8 : 1);
-          for (let G = 0; G < v; G++) {
-            let O = _ * v + G,
-              U = new THREE.Vector3().fromBufferAttribute(w, O).sub(L).multiplyScalar(z).add(L);
-            w.setXYZ(O, U.x, U.y, U.z);
-          }
-        }
-        paintVertices(E, (_, q, L, z, G) => {
-          let O = Math.floor(G / v) / R;
-          _.set(TICK_COLORS.leg).lerp(new THREE.Color(TICK_COLORS.legDark), Math.abs(O - 0.34) < 0.04 || Math.abs(O - 0.67) < 0.04 || O > 0.9 ? 0.6 : 0.08);
-        });
-        E.computeVertexNormals();
-        let k = new THREE.Group();
-        k.position.copy(m);
-        let A = new THREE.Mesh(E, a);
-        A.userData.noOcclude = true;
-        k.add(A);
-        this.root.add(k);
-        this.legs.push({
-          pivot: k,
-          phase: (f % 2 === 0) == u < 0 ? 0 : Math.PI,
-          side: u,
-        });
-      });
-    this.root.position.y = 0.085 * o;
-  }
-  update(t) {
-    let e = (t * this.speed) / this.radius,
-      n = Math.cos(e) * this.radius,
-      o = Math.sin(e) * this.radius;
-    this.group.position.set(this.center.x + n, this.center.y, this.center.z + o);
-    this.group.rotation.y = -e;
-    let r = t * 5.2;
-    for (let a of this.legs) {
-      let i = r + a.phase,
-        h = Math.sin(i),
-        l = Math.max(0, Math.cos(i));
-      a.pivot.rotation.set(0, a.side * h * 0.28, a.side * l * 0.22);
+    for (let leg of TICK_HIPS) {
+      let pivot = new THREE.Group(),
+        mesh = new THREE.Mesh(tickLegGeometry(leg, TICK_GROUND - leg.hip.y), material);
+      pivot.position.copy(leg.hip);
+      mesh.userData.noOcclude = true;
+      pivot.add(mesh);
+      this.root.add(pivot);
+      // alternate legs step together, like a walking spider's
+      this.legs.push({ pivot, phase: (leg.index % 2 === 0) === leg.side < 0 ? 0 : Math.PI, side: leg.side });
     }
-    this.root.position.y = 0.085 * this.scale + Math.abs(Math.sin(r)) * 0.006;
+    this.root.position.y = -TICK_GROUND * scale;
+  }
+  update(time) {
+    let angle = (time * this.speed) / this.radius;
+    this.group.position.set(this.center.x + Math.cos(angle) * this.radius, this.center.y, this.center.z + Math.sin(angle) * this.radius);
+    this.group.rotation.y = -angle;
+    let stride = time * 5.2;
+    for (let leg of this.legs) {
+      let phase = stride + leg.phase;
+      leg.pivot.rotation.set(0, leg.side * Math.sin(phase) * 0.24, leg.side * Math.max(0, Math.cos(phase)) * 0.2);
+    }
+    this.root.position.y = -TICK_GROUND * this.scale + Math.abs(Math.sin(stride)) * 0.006;
   }
 };
 function antGeometry(s = 1) {
@@ -11100,10 +11279,33 @@ var World = class {
         [166, 4, -424],
         [171, 4, -408],
       ],
+      /* The ants come up out of the entrance on top of the mound and walk down its side, so
+         the start of their path is laid over the mound's real surface (found by casting a ray
+         straight down onto it), then joins the trail through the grass. */
+      onMound = (w, k, A = 0.3) => {
+        let _ = 0;
+        if (anthillMound) {
+          anthillMound.updateWorldMatrix(true, false);
+          let q = new THREE.Raycaster(new THREE.Vector3(w, 60, k), new THREE.Vector3(0, -1, 0)).intersectObject(anthillMound)[0];
+          if (q) _ = q.point.y;
+        }
+        return [w, Math.max(0.15, _ + A), k];
+      },
+      moundPath = (() => {
+        let [w, , k] = ANTHILL_POS,
+          [A, , _] = ANT_TRAIL[0],
+          [q, , L] = ANT_TRAIL[1],
+          G = Math.hypot(A - w, _ - k),
+          O = [[w, 2.4, k]];
+        for (let U of [1.4, 3, 4.8, 6.2]) O.push(onMound(w + ((A - w) * U) / G, k + ((_ - k) * U) / G));
+        O.push(onMound(A, _));
+        let N = Math.hypot(q - A, L - _);
+        for (let U of [3, 5.5]) O.push(onMound(A + ((q - A) * U) / N, _ + ((L - _) * U) / N));
+        return O;
+      })(),
       M = [
-        [ANT_TRAIL[0][0] - 2.5, 2.25, ANT_TRAIL[0][2] - 7],
-        [ANT_TRAIL[0][0] - 1.4, 1.75, ANT_TRAIL[0][2] - 3.6],
-        ...ANT_TRAIL,
+        ...moundPath,
+        ...ANT_TRAIL.slice(1),
         [104.6, 1, b - 0.08],
         [104.8, 3, b - 0.05],
         [105.2, 4, b + 0.8],
@@ -11311,6 +11513,19 @@ var World = class {
       if (U !== 1) {
         for (let N = 0; N < 3; N++) h.pos[N] = h.look[N] + (h.pos[N] - h.look[N]) * U;
         h.r *= U;
+      }
+      let N = l.tilt ? (portraitPull(2, a.width / a.height) - 1) * l.tilt : 0;
+      if (N) {
+        let j = h.look[0] - h.pos[0],
+          P = h.look[1] - h.pos[1],
+          V = h.look[2] - h.pos[2],
+          Z = Math.hypot(j, V),
+          st = Math.atan2(P, Z) + (N * Math.PI) / 180,
+          ot = Math.hypot(j, P, V);
+        h.look[1] = h.pos[1] + Math.sin(st) * ot;
+        let at = (Math.cos(st) * ot) / (Z || 1);
+        h.look[0] = h.pos[0] + j * at;
+        h.look[2] = h.pos[2] + V * at;
       }
     }
     this.pointer.x = dampTo(this.pointer.x, o.x * r, 3, t);
@@ -12638,7 +12853,12 @@ function setupForm() {
     t = selectOne("#formStatus"),
     e = selectOne("#handoff"),
     n = selectOne("#qSubmit"),
-    o = selectAll("[required]", s);
+    o = selectAll("[required]", s),
+    /* With nowhere to post the form, the button sends it the quickest way the device has: on a
+       phone it opens a text to us with the request already written, on a computer an email.
+       The panel underneath stays as the backup (the other app, or copy the details). */
+    byText = !!window.matchMedia?.("(hover: none) and (pointer: coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (!SITE.FORM_ENDPOINT) n.textContent = byText ? "Text this request" : "Email this request";
   o.forEach((a) => a.addEventListener("input", () => a.removeAttribute("aria-invalid")));
   s.addEventListener("submit", async (a) => {
     a.preventDefault();
@@ -12710,8 +12930,15 @@ function setupForm() {
       }
       return;
     }
-    t.textContent = "Not sent yet. Choose how to send it below.";
     r(u);
+    selectOne("#handoffTitle").textContent = "Didn\u2019t open?";
+    selectOne("#handoffNote").textContent = byText ? "Send it by email instead, or copy the details." : "Send it by text instead, or copy the details.";
+    if (!byText) e.querySelector(".cta-row").prepend(selectOne("#handoffMail"));
+    t.textContent = byText
+      ? "Your texting app should open with the request written out. Tap Send there and we\u2019ll get back to you."
+      : "Your email app should open with the request written out. Press Send there and we\u2019ll get back to you.";
+    t.classList.add("ok");
+    location.href = (byText ? selectOne("#handoffSms") : selectOne("#handoffMail")).href;
   });
   function r(a) {
     selectOne("#handoffText").textContent = a;
@@ -13603,7 +13830,16 @@ async function main() {
   journey.moveFor = makeMoveFor(world.path, pacing, MOVE);
   journey.stations = journey.stops.slice();
   journey.mode = reduceMotion ? "stations" : "smooth";
-  startScroll = journey.stops[STOPS.findIndex((l) => l[1] === "landing")];
+  /* `?at=` opens the demo at a stop, so other pages can link straight to a pest: a stop's own
+     name (spider, nest, ticks, bucket, anthill ...) or a plain word for it. */
+  let startStop = (() => {
+    let wanted = (new URLSearchParams(location.search).get("at") || "").toLowerCase(),
+      aliases = { spiders: "spider", recluse: "spider", wasps: "nest", wasp: "nest", tick: "ticks", fleas: "ticks", mosquito: "bucket", mosquitoes: "bucket", ant: "anthill", ants: "anthill", house: "home" },
+      id = aliases[wanted] || wanted,
+      index = STOPS.findIndex((l) => l[1] === id);
+    return index >= 0 ? index : STOPS.findIndex((l) => l[1] === "landing");
+  })();
+  startScroll = journey.stops[startStop];
   journey.reset(startScroll);
   let i = false;
   journey.onDip = (l) => {
@@ -13704,7 +13940,9 @@ async function main() {
     await new Promise((c) => requestAnimationFrame(c));
   }
   {
-    let l = [0.096, 0.112, 0.126, 0.14, 0.153, 0.192, 0.923, 0.966];
+    // the scenes either side of where the visitor starts (the opening, unless a link chose a stop)
+    let here = STOPS[startStop][0],
+      l = [0.016, 0.032, 0.046, 0.06, 0.073, 0.112, -0.157, -0.114].map((c) => wrap01(here + c));
     for (let c = 0; c < l.length; c++) {
       drawAhead(l[c]);
       r(0.86 + (0.14 * (c + 1)) / l.length, "Getting the first scenes ready");
