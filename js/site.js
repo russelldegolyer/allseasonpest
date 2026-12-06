@@ -166,6 +166,88 @@
 
   var stage = sw.parentNode.classList.contains("season-stage") ? sw.parentNode : null;
   var shown = -1;
+
+  // Season air: a few soft particles drifting behind the card. Snow in winter, pollen in spring,
+  // fireflies in summer, leaves in fall. Only runs while the card is on screen, and never for reduced motion.
+  var air = null;
+  if (stage && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    air = (function () {
+      var cv = document.createElement("canvas");
+      cv.className = "season-air"; cv.setAttribute("aria-hidden", "true");
+      stage.insertBefore(cv, stage.firstChild);
+      var ctx = cv.getContext("2d");
+      if (!ctx) return null;
+      var W = 0, H = 0, dpr = 1, ps = [], mode = "winter", next = null, fade = 0, visible = false, raf = 0, last = 0;
+      var R = Math.random;
+      function size() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = stage.clientWidth; H = stage.clientHeight;
+        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      function make(m, anywhere) {
+        var p = { x: R() * W, y: anywhere ? R() * H : (m === "spring" ? H + 10 : -10), ph: R() * 6.28, s: .5 + R() };
+        if (m === "winter") { p.r = .7 + R() * 1.6; p.vy = 9 + R() * 16; p.vx = -3 + R() * 6; p.a = .25 + R() * .45; }
+        else if (m === "spring") { p.r = .8 + R() * 1.5; p.vy = -(4 + R() * 9); p.vx = 2 + R() * 7; p.a = .2 + R() * .4; }
+        else if (m === "summer") { p.r = 1 + R() * 1.2; p.vy = -2 + R() * 4; p.vx = -4 + R() * 8; p.a = .5 + R() * .4; p.y = R() * H; }
+        else { p.r = 2.2 + R() * 2.6; p.vy = 14 + R() * 18; p.vx = -8 + R() * 10; p.a = .28 + R() * .34; p.rot = R() * 6.28; p.vr = -1 + R() * 2; p.hue = R() < .5 ? "232,128,58" : "214,160,70"; }
+        return p;
+      }
+      function fill() {
+        var n = Math.max(10, Math.min(30, Math.round(W * H / 26000)));
+        if (mode === "summer") n = Math.round(n * .6);
+        if (mode === "fall") n = Math.round(n * .55);
+        ps = []; for (var i = 0; i < n; i++) ps.push(make(mode, true));
+      }
+      function draw(t) {
+        raf = 0;
+        if (!visible || document.hidden) return;
+        var dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
+        // cross-fade when the season changes
+        if (next) { fade -= dt * 3.2; if (fade <= 0) { mode = next; next = null; fill(); fade = 0; } }
+        else if (fade < 1) fade = Math.min(1, fade + dt * 1.6);
+        ctx.clearRect(0, 0, W, H);
+        for (var i = 0; i < ps.length; i++) {
+          var p = ps[i];
+          p.ph += dt * p.s;
+          p.x += (p.vx + Math.sin(p.ph) * (mode === "fall" ? 16 : mode === "summer" ? 9 : 5)) * dt;
+          p.y += (p.vy + (mode === "summer" ? Math.cos(p.ph * .7) * 7 : 0)) * dt;
+          if (p.y > H + 12 || p.y < -12 || p.x < -14 || p.x > W + 14) { ps[i] = p = make(mode, false); if (mode === "summer") { p.x = R() < .5 ? -8 : W + 8; } }
+          var a = p.a * fade;
+          if (mode === "winter") {
+            ctx.fillStyle = "rgba(235,242,255," + a + ")"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill();
+          } else if (mode === "spring") {
+            ctx.fillStyle = "rgba(200,240,190," + a + ")"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill();
+          } else if (mode === "summer") {
+            var g = Math.pow(Math.max(0, Math.sin(p.ph * 1.3)), 3) * a;
+            var gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 7);
+            gr.addColorStop(0, "rgba(255,226,140," + g + ")"); gr.addColorStop(.25, "rgba(255,200,90," + g * .35 + ")"); gr.addColorStop(1, "rgba(255,200,90,0)");
+            ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 7, 0, 6.28); ctx.fill();
+          } else {
+            p.rot += p.vr * dt;
+            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, .45 + .35 * Math.abs(Math.sin(p.ph)));
+            ctx.fillStyle = "rgba(" + p.hue + "," + a + ")"; ctx.beginPath(); ctx.ellipse(0, 0, p.r * 1.7, p.r, 0, 0, 6.28); ctx.fill(); ctx.restore();
+          }
+        }
+        raf = requestAnimationFrame(draw);
+      }
+      function kick() { if (!raf && visible && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(draw); } }
+      size(); fill();
+      window.addEventListener("resize", function () { size(); fill(); });
+      document.addEventListener("visibilitychange", kick);
+      if ("IntersectionObserver" in window) {
+        new IntersectionObserver(function (es) { visible = es[0].isIntersecting; kick(); }, { rootMargin: "80px" }).observe(stage);
+      } else { visible = true; kick(); }
+      if ("ResizeObserver" in window) new ResizeObserver(function () { if (Math.abs(stage.clientHeight - H) > 4) size(); }).observe(stage);
+      return {
+        season: function (k, instant) {
+          if (instant) { mode = k; next = null; fill(); fade = 0; }
+          else if (k !== mode || next) { next = k; }
+          kick();
+        }
+      };
+    })();
+  }
   function show(key, focus, instant, dir) {
     var idx = tabs.map(function (t) { return t.dataset.season; }).indexOf(key), n = tabs.length;
     if (stage) {
@@ -192,6 +274,7 @@
       if (on && focus) t.focus();
     });
     place(instant);
+    if (air) air.season(key, !!instant);
   }
 
   var month = new Date().getMonth(); // 0 = January

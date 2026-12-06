@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261206k"
-JS_V = "19"
+CSS_V = "20261206m"
+JS_V = "20"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -258,15 +258,25 @@ season_tabs = "\n".join(
     f'<span class="season-months">{"".join(f"<span data-month=\"{m}\">{MONTHS[m]}</span>" for m in ms)}</span></button>'
     for k, n, ms, *_ in SEASONS)
 
+PEST_URL = {"spiders in garages": "/spider-control", "spiders": "/spider-control", "mice": "/rodent-control", "rats": "/rodent-control",
+            "german roaches": "/german-roach-control", "ants": "/ant-control", "wasps": "/wasp-control", "ticks": "/tick-and-flea-control",
+            "fleas": "/tick-and-flea-control", "crickets": "/services#general-pest", "millipedes": "/services#general-pest"}
+
+
+def pest_row(x):
+    return f'<li><a href="{PEST_URL[x.lower()]}"><span>{x[0].upper() + x[1:]}</span>{I["next"]}</a></li>'
+
+
 season_panels = "\n".join(f"""        <div class="season-panel" role="tabpanel" id="season-{k}" aria-labelledby="tab-{k}" tabindex="0"{"" if k == "winter" else " hidden"}>
           <div class="season-main">
             <h3 class="season-head">{headline}</h3>
             <p class="season-text">{text}</p>
             <p class="season-do"><span class="label">What we focus on</span>{do}</p>
+            <a class="season-cta" href="{SMS}"><span class="cta-ico">{I['sms']}</span><span>Seeing these at your place? <b>Text us a photo</b></span></a>
           </div>
           <div class="season-side">
             <p class="label">Most active</p>
-            <ul class="pest-list">{"".join(f"<li>{x[0].upper() + x[1:]}</li>" for x in pests.split(", "))}</ul>
+            <ul class="pest-list">{"".join(pest_row(x) for x in pests.split(", "))}</ul>
           </div>
         </div>""" for k, n, ms, headline, text, pests, do in SEASONS)
 
