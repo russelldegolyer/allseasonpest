@@ -13475,6 +13475,13 @@ function saveFound(s) {
     localStorage.setItem(FIELD_KEY, JSON.stringify([...s]));
   } catch {}
 }
+/* The bug buttons. Each creature gets a small ring on it and a tag ("What's this?", or its name
+   once found) that sits in the clear middle of the screen, away from the header, the story text
+   and the scene list, with a hairline back to the creature when the tag has to move off it.
+   With a mouse, pointing at it shows the hover card and moving away hides it; with a finger, a
+   tap opens the field guide sheet. */
+var lastPointer = "mouse";
+document.addEventListener("pointerdown", (s) => (lastPointer = s.pointerType || "mouse"), { capture: true, passive: true });
 function setupFieldGuide({ open: s }) {
   let t = selectOne("#glints"),
     e = selectOne("#fieldCount"),
@@ -13487,26 +13494,51 @@ function setupFieldGuide({ open: s }) {
     h.dataset.bug = i;
     h.tabIndex = -1;
     h.setAttribute("aria-hidden", "true");
-    h.innerHTML = `<span class="glint-ring" aria-hidden="true"></span><span class="sr">Identify: ${FIELD_GUIDE[i][0]}</span>`;
-    h.addEventListener("click", () => a(i));
+    h.innerHTML = `<span class="glint-lead" aria-hidden="true"></span><span class="glint-ring" aria-hidden="true"></span><span class="glint-tag" aria-hidden="true"><span class="glint-q">What’s this?</span><span class="glint-name">${FIELD_GUIDE[i][0]}</span></span><span class="sr">Identify: ${FIELD_GUIDE[i][0]}</span>`;
+    h.addEventListener("pointerenter", (l) => {
+      if (l.pointerType === "mouse") {
+        mark(i);
+        showPeek("bug", i, h.querySelector(".glint-tag"), h);
+      }
+    });
+    h.addEventListener("pointerleave", (l) => {
+      if (l.pointerType === "mouse") hidePeekSoon(h);
+    });
+    h.addEventListener("focus", () => {
+      if (document.documentElement.classList.contains("kbd")) {
+        mark(i);
+        showPeek("bug", i, h.querySelector(".glint-tag"), h);
+      }
+    });
+    h.addEventListener("blur", () => hidePeekSoon(h));
+    h.addEventListener("click", (l) => {
+      /* a mouse only ever hovers; a tap (or Enter on the keyboard) opens the field guide */
+      if (l.detail > 0 && lastPointer === "mouse") return;
+      hidePeek();
+      a(i);
+    });
     t.appendChild(h);
     o[i] = h;
   }
   let r = () => {
     e.querySelector("b").textContent = String(n.size);
-    e.setAttribute("aria-label", `Pests found: ${n.size} of ${FIELD_IDS.length}. Tap the glint on a creature to identify it.`);
+    e.setAttribute("aria-label", `Pests found: ${n.size} of ${FIELD_IDS.length}. Tap the tag on a creature to identify it.`);
     e.classList.toggle("done", n.size === FIELD_IDS.length);
     e.hidden = false;
     for (let i of FIELD_IDS) o[i].classList.toggle("found", n.has(i));
   };
   r();
-  function a(i) {
+  function mark(i) {
     let h = !n.has(i);
     n.add(i);
     saveFound(n);
     r();
+    return h && n.size === FIELD_IDS.length;
+  }
+  function a(i) {
+    let h = mark(i);
     s(i, {
-      all: h && n.size === FIELD_IDS.length,
+      all: h || n.size === FIELD_IDS.length,
     });
   }
   e.addEventListener("click", () =>
@@ -13517,7 +13549,7 @@ function setupFieldGuide({ open: s }) {
   );
   return {
     found: n,
-    update(i) {
+    update(i, safe) {
       for (let h of FIELD_IDS) {
         let l = o[h],
           c = i[h],
@@ -13527,20 +13559,156 @@ function setupFieldGuide({ open: s }) {
           l.classList.toggle("on", u);
           l.tabIndex = u ? 0 : -1;
           l.setAttribute("aria-hidden", String(!u));
+          if (!u && peekOwner === l) hidePeek();
         }
         if (u) {
           if (!l._seen) {
             l._x = c.x;
             l._y = c.y;
+            l._tx = null;
             l._seen = true;
           }
           l._x += (c.x - l._x) * 0.25;
           l._y += (c.y - l._y) * 0.25;
+          /* where the tag goes: beside the creature on the side facing the middle of the clear
+             area, then pulled inside that area */
+          let tag = l._tagSize || (l._tagSize = [l.querySelector(".glint-tag").offsetWidth || 120, 32]),
+            hw = tag[0] / 2 + 8,
+            hh = tag[1] / 2 + 8,
+            cx = (safe.left + safe.right) / 2,
+            cy = (safe.top + safe.bottom) / 2,
+            side = l._x < cx ? 1 : -1,
+            wantX = l._x + side * (24 + tag[0] / 2),
+            wantY = l._y - 40 + (cy - l._y) * 0.25,
+            tx = Math.min(Math.max(wantX, safe.left + hw), Math.max(safe.left + hw, safe.right - hw)),
+            ty = Math.min(Math.max(wantY, safe.top + hh), Math.max(safe.top + hh, safe.bottom - hh));
+          if (l._tx == null) (l._tx = tx), (l._ty = ty);
+          l._tx += (tx - l._tx) * 0.2;
+          l._ty += (ty - l._ty) * 0.2;
+          let dx = l._tx - l._x,
+            dy = l._ty - l._y,
+            d = Math.hypot(dx, dy),
+            lead = Math.max(0, d - Math.min(tag[0] / 2, Math.abs(dx) > 1 ? (tag[0] / 2) * (d / Math.abs(dx)) : 1e3, Math.abs(dy) > 1 ? (tag[1] / 2) * (d / Math.abs(dy)) : 1e3) - 14);
           l.style.transform = `translate3d(${l._x.toFixed(1)}px, ${l._y.toFixed(1)}px, 0)`;
+          l.style.setProperty("--tx", `${dx.toFixed(1)}px`);
+          l.style.setProperty("--ty", `${dy.toFixed(1)}px`);
+          l.style.setProperty("--lead", `${lead.toFixed(1)}px`);
+          l.style.setProperty("--ang", `${Math.atan2(dy, dx).toFixed(4)}rad`);
         } else l._seen = false;
       }
     },
+    refreshSizes() {
+      for (let h of FIELD_IDS) o[h]._tagSize = null;
+    },
   };
+}
+/* The hover card (computers): one card shared by the bug tags and the red spots on the house.
+   It sits beside whatever it describes, on whichever side has room, kept inside the screen
+   below the header; it stays while the pointer is on the tag or on the card itself. */
+var peekEl = null,
+  peekOwner = null,
+  peekAnchor = null,
+  peekHideTimer = 0,
+  peekKey = "";
+function fillPeek(kind, id) {
+  let e = peekEl,
+    body = e.querySelector(".peek-body");
+  body.textContent = "";
+  let add = (tag, cls, text) => {
+    let n = document.createElement(tag);
+    if (cls) n.className = cls;
+    n.textContent = text;
+    body.appendChild(n);
+  };
+  if (kind === "bug") {
+    let [name, sci, why, where, what] = FIELD_GUIDE[id];
+    e.querySelector(".peek-label").textContent = `Field guide · ${(fieldGuide?.found?.size ?? 0)} of ${FIELD_IDS.length} found`;
+    e.querySelector(".peek-h").textContent = name;
+    e.querySelector(".peek-sci").textContent = sci;
+    e.querySelector(".peek-sci").hidden = false;
+    add("h3", "peek-sub", "Why it matters");
+    add("p", null, why);
+    add("h3", "peek-sub", "Where it hides");
+    add("p", null, where);
+    add("h3", "peek-sub", id === "mosquito" || id === "larvae" ? "What helps" : "What we do");
+    add("p", null, what);
+  } else {
+    let [title, why, how] = HOTSPOT_INFO[id];
+    e.querySelector(".peek-label").textContent = "Where we treat";
+    e.querySelector(".peek-h").textContent = title;
+    e.querySelector(".peek-sci").hidden = true;
+    add("h3", "peek-sub", "Why it matters");
+    add("p", null, why);
+    if (how) {
+      add("h3", "peek-sub", "What we do");
+      add("p", null, how);
+    }
+  }
+}
+function showPeek(kind, id, anchor, owner) {
+  peekEl ||= selectOne("#peek");
+  if (!peekEl) return;
+  clearTimeout(peekHideTimer);
+  let key = kind + ":" + id;
+  if (key !== peekKey) {
+    fillPeek(kind, id);
+    peekKey = key;
+  }
+  peekOwner = owner;
+  peekAnchor = anchor;
+  peekEl.hidden = false;
+  peekEl._box = null;
+  placePeek(true);
+  document.documentElement.classList.add("peek-open");
+  requestAnimationFrame(() => peekEl.classList.add("on"));
+}
+function hidePeek() {
+  clearTimeout(peekHideTimer);
+  if (!peekEl || peekEl.hidden) return;
+  let was = peekOwner;
+  peekEl.classList.remove("on");
+  document.documentElement.classList.remove("peek-open");
+  peekOwner = peekAnchor = null;
+  peekKey = "";
+  peekEl.hidden = true;
+  if (was && was.classList.contains("hs")) setActiveHotspot(null);
+}
+function hidePeekSoon(owner) {
+  if (owner && owner !== peekOwner) return;
+  clearTimeout(peekHideTimer);
+  peekHideTimer = setTimeout(() => {
+    if (peekEl && (peekEl.matches(":hover") || peekEl.contains(document.activeElement))) return;
+    if (peekOwner && (peekOwner.matches(":hover") || peekOwner === document.activeElement)) return;
+    hidePeek();
+  }, 160);
+}
+function placePeek(force = false) {
+  if (!peekEl || peekEl.hidden || !peekAnchor) return;
+  let r = peekAnchor.getBoundingClientRect();
+  if (!r.width && !r.height) return hidePeek();
+  let key = `${Math.round(r.left)},${Math.round(r.top)}`;
+  if (!force && key === peekEl._at) return;
+  peekEl._at = key;
+  let W = window.innerWidth,
+    H = window.innerHeight,
+    box = peekEl._box || (peekEl._box = [peekEl.offsetWidth, peekEl.offsetHeight]),
+    top = navHpx + 16,
+    gap = 16,
+    x = r.right + gap,
+    side = "right";
+  if (x + box[0] > W - 16) {
+    x = r.left - gap - box[0];
+    side = "left";
+  }
+  if (x < 16) {
+    x = Math.min(Math.max(16, r.left + r.width / 2 - box[0] / 2), W - 16 - box[0]);
+    side = "below";
+  }
+  let y = side === "below" ? r.bottom + gap : r.top + r.height / 2 - box[1] / 2;
+  if (side === "below" && y + box[1] > H - 16) y = r.top - gap - box[1];
+  y = Math.min(Math.max(top, y), Math.max(top, H - 16 - box[1]));
+  peekEl.dataset.side = side;
+  peekEl.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
 }
 function fillBugCard(s, t, { all: e = false, found: n = new Set() } = {}) {
   let o = s.querySelector(".bug-h"),
@@ -13570,7 +13738,7 @@ function fillBugCard(s, t, { all: e = false, found: n = new Set() } = {}) {
   } else {
     o.textContent = "Field guide";
     r.hidden = true;
-    h("p", "panel-lede", "Everything living around this house is tappable. Look for the glint when the camera settles on a shot.");
+    h("p", "panel-lede", "Everything living around this house can be identified. Look for the \u201CWhat\u2019s this?\u201D tag when the camera settles on a shot.");
     i.dataset.service = "Not sure";
   }
   if (e) {
@@ -13628,6 +13796,8 @@ function setupUi({ onMotionChange: s, onDrawer: t } = {}) {
   onDrawer = t || onDrawer;
   setupLogo();
   setupPanelLinks();
+  setupPeek();
+  setupSheetDrag();
   setupMotionToggle(s);
 }
 function showFallback() {
@@ -13678,7 +13848,28 @@ function openBug(s, { all: t = false, found: e } = {}) {
     }),
   );
 }
+function openSpot(id) {
+  openDrawer();
+  let n = selectOne("#spot"),
+    [title, why, how] = HOTSPOT_INFO[id];
+  selectOne("#bug").hidden = true;
+  selectOne("#drawerTitle").textContent = "Where we treat";
+  document.documentElement.classList.add("spot-open");
+  n.querySelector(".panel-h").textContent = title;
+  n.querySelector(".spot-why").textContent = why;
+  n.querySelector(".spot-how").textContent = how || "";
+  n.hidden = false;
+  selectOne("#drawerBody").scrollTop = 0;
+  setSheetShort(false);
+  selectOne("#drawer").classList.add("bug-mode");
+  selectOne("#drawerBackdrop").classList.add("bug-mode");
+  requestAnimationFrame(() => n.focus({ preventScroll: true }));
+}
 function setBugMode(s) {
+  selectOne("#spot").hidden = true;
+  selectOne("#drawerTitle").textContent = "Field guide";
+  document.documentElement.classList.remove("spot-open");
+  setSheetShort(false);
   let t = s != null;
   selectOne("#drawer").classList.toggle("bug-mode", t);
   selectOne("#drawerBackdrop").classList.toggle("bug-mode", t);
@@ -13694,8 +13885,16 @@ function closeDrawer() {
   for (let e of [selectOne("#top"), selectOne("#hud"), selectOne("#hotspots"), selectOne("#glints"), selectOne(".site-header"), selectOne(".skip")])
     e?.removeAttribute("inert");
   onBug(null);
+  if (activeHotspot) setActiveHotspot(null);
+  document.documentElement.classList.remove("spot-open");
   drawerOpen = false;
   onDrawer(false);
+  setTimeout(() => {
+    if (!drawerOpen) {
+      selectOne("#spot").hidden = true;
+      setSheetShort(false);
+    }
+  }, 450);
   setTimeout(() => {
     if (!drawerOpen) {
       s.hidden = true;
@@ -13707,6 +13906,83 @@ function closeDrawer() {
   } catch {}
   (lastFocus && document.contains(lastFocus) ? lastFocus : selectOne("#brandLink"))?.focus({
     preventScroll: true,
+  });
+}
+/* Phones: the field guide sheet has two heights. It opens full; a swipe down on its top edge
+   (the grab bar, the title row or the heading) folds it to a short view with just the name and
+   its buttons, a swipe up opens it again, and a swipe down from the short view closes it. */
+var sheetShort = false;
+function sheetMode() {
+  let d = selectOne("#drawer");
+  return d && d.classList.contains("bug-mode") && window.innerWidth <= 760 && window.innerHeight > window.innerWidth * 0.9;
+}
+function setSheetShort(v) {
+  sheetShort = !!v;
+  let d = selectOne("#drawer");
+  if (!d) return;
+  if (sheetShort) {
+    selectOne("#drawerBody").scrollTop = 0;
+    let p = d.querySelector(".panel:not([hidden])"),
+      h = p && ([...p.querySelectorAll(".bug-sci, .panel-h")].filter((e) => !e.hidden).pop() || null);
+    d.style.setProperty("--peek-h", `${h ? Math.round(h.getBoundingClientRect().bottom - d.getBoundingClientRect().top + 24) : 160}px`);
+  }
+  d.classList.toggle("short", sheetShort);
+  selectOne("#drawerBackdrop")?.classList.toggle("short", sheetShort);
+  if (world?.inspect && sheetMode()) world.inspect.sy = sheetShort ? 0.12 : 0.3;
+}
+function setupSheetDrag() {
+  let d = selectOne("#drawer"),
+    y0 = 0,
+    t0 = 0,
+    dy = 0,
+    id = null,
+    peekH = () => {
+      let h = d.querySelector(".panel:not([hidden]) .panel-h");
+      return h ? Math.round(h.getBoundingClientRect().bottom - d.getBoundingClientRect().top + 16) : 160;
+    };
+  d.addEventListener("pointerdown", (e) => {
+    if (!sheetMode() || e.pointerType === "mouse" || id !== null) return;
+    if (e.target.closest("a, button")) return;
+    let top = d.getBoundingClientRect().top,
+      head = d.querySelector(".panel:not([hidden]) .panel-h");
+    if (e.clientY - top > (head ? head.getBoundingClientRect().bottom - top + 8 : 120)) return;
+    id = e.pointerId;
+    y0 = e.clientY;
+    t0 = performance.now();
+    dy = 0;
+    d.setPointerCapture(id);
+    d.classList.add("dragging");
+  });
+  d.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== id) return;
+    dy = e.clientY - y0;
+    let base = sheetShort ? d.offsetHeight - peekH() : 0,
+      y = Math.max(0, base + dy);
+    if (base + dy < 0) y = (base + dy) * 0.25;
+    d.style.transform = `translateY(${y.toFixed(1)}px)`;
+  });
+  let end = (e) => {
+    if (e.pointerId !== id) return;
+    id = null;
+    d.classList.remove("dragging");
+    d.style.transform = "";
+    let v = dy / Math.max(1, performance.now() - t0),
+      down = dy > 56 || v > 0.6,
+      up = dy < -56 || v < -0.6;
+    if (!sheetShort && down) setSheetShort(true);
+    else if (sheetShort && down) closeDrawer();
+    else if (sheetShort && up) setSheetShort(false);
+  };
+  d.addEventListener("pointerup", end);
+  d.addEventListener("pointercancel", end);
+}
+function setupPeek() {
+  peekEl = selectOne("#peek");
+  if (!peekEl) return;
+  peekEl.addEventListener("pointerenter", () => clearTimeout(peekHideTimer));
+  peekEl.addEventListener("pointerleave", () => hidePeekSoon());
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && peekEl && !peekEl.hidden) hidePeek();
   });
 }
 function setupPanelLinks() {
@@ -13935,7 +14211,7 @@ function updateHotspots(s) {
   }
   e.push(...(t ? hudObstaclesQuiet : hudObstaclesIdle));
   hotspotObstacles = e;
-  let n = activeHotspot && touchOnly && hotspotSheet && !hotspotSheet.hidden ? hotspotSheet.getBoundingClientRect() : null,
+  let n = null,
     o = 14,
     r = hotspotEls.map((i, h) =>
       t && hotspotScreen[h]?.visible
@@ -14007,14 +14283,15 @@ function updateHotspots(s) {
         i.classList.toggle("on", c),
         (i.tabIndex = c ? 0 : -1),
         i.setAttribute("aria-hidden", String(!c)),
-        !c && activeHotspot === i.dataset.id && setActiveHotspot(null)),
+        !c && activeHotspot === i.dataset.id && !isDrawerOpen() && setActiveHotspot(null),
+        !c && peekOwner === i && hidePeek()),
       c)
     ) {
       let u = i._place === "left" ? (i._w || (i._w = i.offsetWidth)) - i._off : i._off;
       i.style.transform = `translate3d(${(l.x - u).toFixed(1)}px, ${(l.y - i._off).toFixed(1)}px, 0)`;
     }
   });
-  if (!t && activeHotspot) setActiveHotspot(null);
+  if (!t && activeHotspot && !isDrawerOpen()) setActiveHotspot(null);
 }
 function measureHotspot(s) {
   s._off = s.offsetHeight / 2 || 13;
@@ -14026,24 +14303,13 @@ function measureHotspot(s) {
   if (e) s.classList.add("bare");
   s._w = 0;
 }
-var hotspotSheet = selectOne("#hsSheet");
+/* The red spots on the house: with a mouse, pointing at one lights that part of the house and
+   shows the hover card; with a finger, a tap opens the same sheet the bugs use. */
 function setActiveHotspot(s) {
-  if (
-    s !== activeHotspot &&
-    ((activeHotspot = s),
-    hotspotEls.forEach((t) => t.classList.toggle("active", t.dataset.id === s)),
-    world && (world.hoverGroup = s ? world.house.hotspots.find((t) => t.id === s)?.group : null),
-    hotspotSheet)
-  ) {
-    if (s && touchOnly) {
-      let [t, e, n] = HOTSPOT_INFO[s];
-      hotspotSheet.querySelector("strong").textContent = t;
-      hotspotSheet.querySelector(".hs-sheet-why").textContent = e;
-      hotspotSheet.querySelector(".hs-sheet-how").textContent = n || "";
-      hotspotSheet.hidden = false;
-    } else hotspotSheet.hidden = true;
-    document.documentElement.classList.toggle("hs-open", !hotspotSheet.hidden);
-  }
+  if (s === activeHotspot) return;
+  activeHotspot = s;
+  hotspotEls.forEach((t) => t.classList.toggle("active", t.dataset.id === s));
+  if (world) world.hoverGroup = s ? world.house.hotspots.find((t) => t.id === s)?.group : null;
 }
 var touchOnly = !!window.matchMedia?.("(hover: none) and (pointer: coarse)").matches;
 if (touchOnly) document.documentElement.classList.add("touch");
@@ -14055,38 +14321,35 @@ document.addEventListener(
       document.documentElement.classList.add("touch");
       if (world) onResize();
     }
-    if (activeHotspot && s.pointerType !== "mouse" && !(s.target.closest && (s.target.closest(".hs") || s.target.closest("#hsSheet")))) setActiveHotspot(null);
+    if (activeHotspot && s.pointerType !== "mouse" && !isDrawerOpen() && !(s.target.closest && s.target.closest(".hs"))) setActiveHotspot(null);
   },
   {
     capture: true,
   },
 );
 hotspotEls.forEach((s) => {
-  let [t, e, n] = HOTSPOT_INFO[s.dataset.id],
-    o = document.createElement("span");
-  o.className = "hs-tip";
-  o.id = `tip-${s.dataset.id}`;
-  o.setAttribute("role", "tooltip");
-  o.innerHTML = '<strong></strong><span class="hs-why"></span><span class="hs-how"></span>';
-  o.children[0].textContent = t;
-  o.children[1].textContent = e;
-  o.children[2].textContent = n || "";
-  s.appendChild(o);
-  s.setAttribute("aria-describedby", o.id);
+  let id = s.dataset.id;
   s.addEventListener("pointerenter", (r) => {
-    if (r.pointerType === "mouse") setActiveHotspot(s.dataset.id);
+    if (r.pointerType !== "mouse") return;
+    setActiveHotspot(id);
+    showPeek("spot", id, s.querySelector(".hs-dot"), s);
   });
   s.addEventListener("pointerleave", (r) => {
-    if (r.pointerType === "mouse" && activeHotspot === s.dataset.id) setActiveHotspot(null);
+    if (r.pointerType === "mouse") hidePeekSoon(s);
   });
-  s.addEventListener("pointerdown", (r) => {
-    if (r.pointerType !== "mouse") setActiveHotspot(activeHotspot === s.dataset.id ? null : s.dataset.id);
+  s.addEventListener("focus", () => {
+    if (!document.documentElement.classList.contains("kbd")) return;
+    setActiveHotspot(id);
+    showPeek("spot", id, s.querySelector(".hs-dot"), s);
   });
-  s.addEventListener("focus", () => setActiveHotspot(s.dataset.id));
-  s.addEventListener("blur", () => {
-    if (activeHotspot === s.dataset.id) setActiveHotspot(null);
+  s.addEventListener("blur", () => hidePeekSoon(s));
+  s.addEventListener("click", (r) => {
+    r.preventDefault();
+    if (r.detail > 0 && lastPointer === "mouse") return;
+    hidePeek();
+    setActiveHotspot(id);
+    openSpot(id);
   });
-  s.addEventListener("click", (r) => r.preventDefault());
 });
 var filmPos = 0;
 function onFrame(s, t) {
@@ -14123,8 +14386,52 @@ function onFrame(s, t) {
         !isDrawerOpen() && Math.abs(n - e) < 1e-6 && !document.body.classList.contains("dip"),
         bugScratch,
       ),
+      clearArea(),
     );
+  placePeek();
+  /* a creature sitting under the scene list: fold the list back to its dial so it's in view */
+  {
+    let hr = hudObstaclesIdle[1],
+      under = false;
+    if (hr && fieldGuide)
+      for (let k in bugScratch) {
+        let b = bugScratch[k];
+        if (b.on && b.x > hr.left - 32 && b.x < hr.right + 32 && b.y > hr.top - 32 && b.y < hr.bottom + 32) under = true;
+      }
+    let q = hudQuiet || under;
+    if (q !== hudEl.classList.contains("quiet")) hudEl.classList.toggle("quiet", q);
+  }
   if (hasScrolled && !hintLocked && Math.abs(n - e) < 1e-6 && performance.now() - startTime > 14e3) scrollHint.classList.remove("gone");
+}
+/* The clear middle of the screen for the bug tags: below the header, clear of the story text
+   (the left column on a computer, the bottom of a phone), the scene list and the scroll cue. */
+var clearScratch = { left: 0, top: 0, right: 0, bottom: 0 },
+  navHpx = 80;
+function clearArea() {
+  let W = engine.width,
+    H = engine.height,
+    navH = navHpx,
+    c = clearScratch,
+    phone = W <= 760 && H > W * 0.9;
+  c.left = 24;
+  c.right = W - 24;
+  c.top = navH + 24;
+  c.bottom = H - (phone ? 24 : 88);
+  for (let i of storyCards) {
+    if (!(i.o > 0.3) || !i.rects) continue;
+    for (let r of i.rects) {
+      if (phone) c.bottom = Math.min(c.bottom, r.top - 16);
+      else if (r.left < W / 2) c.left = Math.max(c.left, r.right + 32);
+    }
+  }
+  for (let r of hudQuiet ? hudObstaclesQuiet : hudObstaclesIdle) {
+    if (!r || r.top < navH * 0.6) continue;
+    if (phone) c.top = Math.max(c.top, Math.min(r.bottom + 16, H * 0.4));
+    else if (r.left > W / 2) c.right = Math.min(c.right, r.left - 24);
+  }
+  if (c.right - c.left < 220) (c.left = 24), (c.right = W - 24);
+  if (c.bottom - c.top < 120) (c.top = navH + 24), (c.bottom = H - 24);
+  return c;
 }
 function cardRects(s) {
   let t = [],
@@ -14164,6 +14471,9 @@ function cardRects(s) {
 }
 function onResize() {
   if (journey) journey.viewH = window.innerHeight;
+  navHpx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 80;
+  fieldGuide?.refreshSizes();
+  if (peekEl) peekEl._box = null;
   let s = window.matchMedia("(max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px)").matches;
   for (let a of storyCards) a.rects = cardRects(a);
   for (let a of hotspotEls) {

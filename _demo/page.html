@@ -27,7 +27,7 @@
 
 <style>/*__DEMO_CSS__*/
 </style>
-<noscript><style>body{overflow:auto!important;touch-action:auto!important}#bug,.glints,.field-count{display:none!important}#scene,.hud,.scroll-hint,.hotspots,.loader,.drawer-backdrop,.tabs,.drawer-close{display:none!important}.story{position:relative!important;padding:110px 16px 40px;display:grid;gap:64px}.beat{position:static!important;opacity:1!important;visibility:visible!important;width:auto!important}.drawer{position:relative!important;transform:none!important;width:auto!important}.drawer[hidden],.panel[hidden]{display:block!important}</style></noscript>
+<noscript><style>body{overflow:auto!important;touch-action:auto!important}#bug,#spot,#peek,.glints,.field-count{display:none!important}#scene,.hud,.scroll-hint,.hotspots,.loader,.drawer-backdrop,.tabs,.drawer-close{display:none!important}.story{position:relative!important;padding:110px 16px 40px;display:grid;gap:64px}.beat{position:static!important;opacity:1!important;visibility:visible!important;width:auto!important}.drawer{position:relative!important;transform:none!important;width:auto!important}.drawer[hidden],.panel[hidden]{display:block!important}</style></noscript>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <!-- Start every download the moment the page arrives, instead of one after another once the
      script is running: the 3D engine and all the modules it pulls in, then the lighting and
@@ -93,7 +93,7 @@
     <li><button type="button" data-scene="3"><span class="n">04</span><span class="l">Foundation</span></button></li>
     <li><button type="button" data-scene="4"><span class="n">05</span><span class="l">The home</span></button></li>
   </ol>
-  <button class="field-count" id="fieldCount" type="button" title="Tap the glint on a creature to identify it" aria-label="Pests found: 0 of 8. Tap the glint on a creature to identify it." hidden><span class="fc-glint" aria-hidden="true"></span><span class="l">Pests found</span><span class="s" aria-hidden="true">Found</span> <span class="mono" aria-hidden="true"><b>0</b>/8</span></button>
+  <button class="field-count" id="fieldCount" type="button" title="Tap the tag on a creature to identify it" aria-label="Pests found: 0 of 8. Tap the tag on a creature to identify it." hidden><span class="fc-glint" aria-hidden="true"></span><span class="l">Pests found</span><span class="s" aria-hidden="true">Found</span> <span class="mono" aria-hidden="true"><b>0</b>/8</span></button>
 </nav>
 <p class="scroll-hint" id="scrollHint" aria-hidden="true"><span id="scrollHintText">Scroll to explore</span></p>
 
@@ -194,7 +194,14 @@
   <section class="beat beat-empty" inert data-stop="area" aria-hidden="true"></section>
 </main>
 
-<div class="hs-sheet" id="hsSheet" role="status" hidden><strong></strong><span class="hs-sheet-why"></span><span class="hs-sheet-how"></span></div>
+<!-- the hover card on computers: what a creature is, or what a red spot on the house means -->
+<div class="peek" id="peek" role="tooltip" hidden>
+  <p class="peek-label"></p>
+  <p class="peek-h"></p>
+  <p class="peek-sci"></p>
+  <div class="peek-body"></div>
+  <div class="peek-cta"><a class="btn btn-primary btn-sm" href="__SMS__">Text to book __ICON_SMS__</a></div>
+</div>
 <div class="glints" id="glints" aria-label="Creatures in this shot"></div>
 <div class="hotspots" id="hotspots" role="group" aria-label="Entry points on the house">
   <button class="hs" type="button" data-id="foundation"><span class="hs-dot" aria-hidden="true"></span><span class="hs-label">Foundation line</span></button>
@@ -212,6 +219,16 @@
     <button class="drawer-close" id="drawerClose" type="button"><span class="sr">Close and return to the demo</span><span aria-hidden="true">Close</span></button></div>
   </div>
   <div class="drawer-body" id="drawerBody">
+    <section class="panel spot-page" id="spot" tabindex="-1" aria-labelledby="spotTitle" hidden>
+      <h2 class="panel-h" id="spotTitle"></h2>
+      <div class="bug-body">
+        <h3 class="panel-sub">Why it matters</h3>
+        <p class="spot-why"></p>
+        <h3 class="panel-sub">What we do</h3>
+        <p class="spot-how"></p>
+      </div>
+      <div class="cta-row"><a class="btn btn-primary btn-sm" href="__SMS__">Text to book __ICON_SMS__</a><a class="btn btn-sm" href="/contact">Request service __ICON_NEXT__</a></div>
+    </section>
     <section class="panel bug-page" id="bug" tabindex="-1" aria-labelledby="bugTitle" hidden>
       <h2 class="panel-h bug-h" id="bugTitle"></h2>
       <p class="bug-sci mono"></p>

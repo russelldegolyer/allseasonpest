@@ -197,10 +197,6 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .hs:hover .hs-label, .hs.active .hs-label { border-color: rgba(255,255,255,.4); background: rgba(44,44,47,.9); }
 .hs.active .hs-dot::after { transform: scale(1.25); }
 .hs.active { z-index: 2; }
-.hs-tip { position: absolute; left: 38px; top: calc(100% + 8px); width: 20rem; padding: 16px 18px; text-align: left; border-radius: var(--r-md); background: var(--card); border: 1px solid var(--line); box-shadow: var(--sheen), var(--drop); font: 400 .94rem/1.55 var(--f); letter-spacing: -.005em; text-transform: none; color: var(--ink-2); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity .18s, transform .18s var(--ease); }
-.hs-tip strong { display: block; margin-bottom: 6px; font: 500 1.15rem/1.2 var(--f); letter-spacing: -.02em; color: #fff; }
-.hs.flip .hs-tip { left: auto; right: -6px; }
-.hs.active .hs-tip { opacity: 1; transform: none; }
 
 /* ---------- the field guide: glints on the creatures, the counter by the dial ---------- */
 .glints { position: fixed; inset: 0; z-index: 29; pointer-events: none; }
@@ -222,7 +218,7 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .hud.quiet .field-count .s { display: inline; }
 /* while a creature's page is open the scene stays clear beside the drawer, so you see what you're reading about */
 .story, .scroll-hint, .glints { transition: opacity .4s; }
-.bug-open .story, .bug-open .scroll-hint, .bug-open .glints { opacity: 0; }
+.bug-open .story, .bug-open .scroll-hint, .bug-open .glints, .spot-open .story, .spot-open .scroll-hint, .spot-open .glints { opacity: 0; }
 .drawer-backdrop.bug-mode { background: rgba(6,6,7,.12); backdrop-filter: none; -webkit-backdrop-filter: none; }
 /* phones held upright: the creature's page is a sheet over the lower part of the screen, the creature above it */
 @media (max-width: 760px) and (orientation: portrait) {
@@ -338,28 +334,18 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .lost-note { margin: 0 0 24px; padding: 14px 18px; border-radius: var(--r-md); background: var(--card); border: 1px solid var(--line); box-shadow: var(--sheen); color: var(--ink-2); font-size: .95rem; max-width: 40rem; }
 
 /* hotspot descriptions: why it matters, then what the treatment does there */
-.hs-tip .hs-why, .hs-tip .hs-how, .hs-sheet span { display: block; }
-.hs-tip .hs-how, .hs-sheet .hs-sheet-how { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); color: #e4e4e7; }
 .hint-touch { display: none; }
 .touch .hint-mouse { display: none; } .touch .hint-touch { display: inline; }
 @media (hover: none) { .hint-mouse { display: none; } .hint-touch { display: inline; } }
-.touch .hs.active .hs-tip { display: none; }
-.hs-sheet { position: fixed; z-index: 40; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 10px); max-width: 26rem; margin: 0 auto; padding: 16px 18px; border-radius: var(--r-md); background: var(--card); border: 1px solid var(--line); box-shadow: var(--sheen), var(--drop); font: 400 .95rem/1.55 var(--f); color: var(--ink-2); }
-.hs-sheet strong { display: block; margin-bottom: 6px; font: 500 1.15rem/1.2 var(--f); letter-spacing: -.02em; color: #fff; }
-.no-webgl .hs-sheet { display: none !important; }
 .hs.bare .hs-label { display: none; }
 .hs.flip { flex-direction: row-reverse; }
 /* label over or under the dot when neither side has room */
 .hs.above .hs-label, .hs.below .hs-label { position: absolute; left: calc(var(--hs-pad) + 7px); transform: translateX(-50%); }
 .hs.above .hs-label { bottom: calc(50% + 11px); }
 .hs.below .hs-label { top: calc(50% + 11px); }
-.hs.below .hs-tip { top: calc(50% + 44px); }
-.hs.above.up .hs-tip { bottom: calc(50% + 44px); }
 /* bigger targets for fingers: the marker grows, the dot stays the same size */
 .touch .hs { --hs-pad: 14px; }
 /* low on the screen, the description opens upward */
-.hs.up .hs-tip { top: auto; bottom: calc(100% + 6px); transform: translateY(4px); }
-.hs.up.active .hs-tip { transform: none; }
 /* while the house spots are out, the scene list folds back to the dial, so nothing sits over
    the house; hovering the dial or tabbing into the list
    brings it back */
@@ -406,11 +392,7 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
                        linear-gradient(180deg, rgba(10,10,11,.55) 0%, rgba(10,10,11,0) 16%); }
 }
 /* on wider touch screens the tapped spot's card opens over the text column, not over the house */
-@media (min-width: 761px), (orientation: landscape) and (max-height: 540px) {
-  .story { transition: opacity .25s; }
-  .hs-open .story { opacity: .15; }
-  .hs-sheet { left: calc(var(--gutter-l) + clamp(0px, 3.4vw, 56px)); right: auto; width: min(24rem, 44vw); margin: 0; top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 12px); }
-}
+
 
 /* short screens (a phone held sideways): the whole drawer scrolls as one, so the reading area isn't
    squeezed between the header, the tabs and the footer */
@@ -446,10 +428,6 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .field-count { box-sizing: border-box; height: 40px; min-height: 0; padding: 0 16px 0 12px; gap: 8px; font-size: 15px; line-height: 20px; }
 .hs { gap: 8px; font-size: 14px; line-height: 20px; }
 .hs-label { box-sizing: border-box; height: 32px; padding: 0 12px; line-height: 30px; }
-.hs-tip, .hs-sheet { padding: 16px 24px; border-radius: 16px; font-size: 15px; line-height: 24px; }
-.hs-tip { width: 320px; top: calc(100% + 8px); }
-.hs-tip strong, .hs-sheet strong { margin-bottom: 8px; font-size: 18px; line-height: 24px; }
-.hs-tip .hs-how, .hs-sheet .hs-sheet-how { margin-top: 12px; padding-top: 12px; }
 .drawer { border-radius: 24px; top: calc(env(safe-area-inset-top, 0px) + 16px); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); width: min(464px, calc(100vw - 32px)); }
 .drawer-head { gap: 8px; padding: 16px 16px 8px 24px; }
 .drawer-title { font-size: 12px; line-height: 16px; }
@@ -484,7 +462,6 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
   .h2 { font-size: 40px; line-height: 44px; padding-bottom: 4px; }
   .h2-big { font-size: 48px; line-height: 52px; }
   .hud { right: var(--d-edge); }
-  .hs-sheet { left: var(--d-edge); width: 384px; top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 16px); }
 }
 @media (min-width: 1280px) {
   .beat-intro .tagline-hero { font-size: 72px; line-height: 76px; }
@@ -519,7 +496,6 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
   .drawer.bug-mode::before { top: 8px; width: 40px; height: 4px; margin-left: -20px; }
   .drawer-head, .drawer-body, .drawer-foot { padding-left: 24px; padding-right: 16px; }
   .drawer-body { padding-right: 24px; }
-  .hs-sheet { top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 16px); left: 16px; right: 16px; }
 }
 /* phones on their side */
 @media (orientation: landscape) and (max-height: 540px) {
@@ -537,5 +513,57 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
   .scroll-hint { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); right: var(--d-edge); height: 32px; padding: 0 12px; font-size: 14px; }
   .beat .btn { min-height: 0; height: 40px; }
   .beat .cta-row .btn { padding-left: 16px; gap: 8px; font-size: 15px; }
+}
+
+/* ===================================================================
+   Bug tags, the hover card and the phone sheet's two heights
+   =================================================================== */
+/* the tag: a ring on the creature, a pill in the clear middle of the screen, a hairline between */
+.glint { left: 0; top: 0; width: 0; height: 0; overflow: visible; --tx: 0px; --ty: -48px; --lead: 0px; --ang: 0rad; }
+.glint-ring { inset: auto; left: -16px; top: -16px; width: 32px; height: 32px; }
+.glint-lead { position: absolute; left: 0; top: 0; width: var(--lead); height: 1px; transform-origin: 0 50%; transform: rotate(var(--ang)) translateX(16px);
+  background: linear-gradient(90deg, rgba(255,255,255,.75), rgba(255,255,255,.35)); pointer-events: none; }
+.glint-tag { position: absolute; left: var(--tx); top: var(--ty); transform: translate(-50%, -50%); box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 10px;
+  border-radius: 999px; white-space: nowrap; font: 500 14px/20px var(--f); letter-spacing: -.005em; color: #fff;
+  background: rgba(32,32,34,.78); border: 1px solid var(--line-2); box-shadow: var(--sheen), 0 12px 28px -12px rgba(0,0,0,.9);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3); transition: background-color .16s var(--ease), border-color .16s var(--ease), transform .2s var(--ease); }
+.glint-tag::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--red-hi); box-shadow: 0 0 0 3px rgba(210,58,43,.25); }
+.glint-name { display: none; }
+.glint.found .glint-q { display: none; }
+.glint.found .glint-name { display: inline; }
+.glint.found .glint-tag::before { background: var(--chip-silver); box-shadow: none; }
+.glint:hover .glint-tag, .glint:focus-visible .glint-tag { background: rgba(48,48,51,.92); border-color: rgba(255,255,255,.4); transform: translate(-50%, -50%) scale(1.04); }
+.glint:focus-visible { outline: none; }
+.glint:focus-visible .glint-tag { outline: 2px solid #fff; outline-offset: 3px; }
+@media (hover: none) { .glint-tag { height: 40px; padding: 0 16px 0 12px; font-size: 15px; } }
+
+/* the hover card (computers) */
+.peek { position: fixed; left: 0; top: 0; z-index: 45; box-sizing: border-box; width: 352px; max-height: calc(100vh - var(--nav-h) - 32px); overflow: auto; padding: 20px 24px 24px;
+  display: grid; gap: 8px; border-radius: 24px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--sheen), 0 32px 64px -24px rgba(0,0,0,.95);
+  opacity: 0; transition: opacity .16s var(--ease); pointer-events: auto; }
+.peek.on { opacity: 1; }
+.peek p { margin: 0; }
+.peek-label { font: 400 12px/16px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+.peek-h { margin-top: 4px !important; width: fit-content; padding-bottom: 4px; color: transparent; background: var(--silver); -webkit-background-clip: text; background-clip: text; font: 500 28px/32px var(--f); letter-spacing: -.035em; }
+.peek-sci { margin-top: -8px !important; font: italic 400 13px/20px var(--mono); color: var(--ink-3); }
+.peek-body { display: grid; gap: 4px; }
+.peek-sub { margin: 8px 0 0; font: 400 11px/16px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+.peek-body p { font-size: 15px; line-height: 24px; color: #d4d4d8; }
+.peek-cta { margin-top: 8px; }
+.touch .peek, .no-webgl .peek { display: none !important; }
+.story { transition: opacity .25s; }
+.peek-open .story { opacity: .2; }
+
+/* spot sheet text */
+.spot-page .bug-body p { font-size: 17px; line-height: 28px; }
+
+/* phones: the sheet's short view and dragging */
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px) {
+  .drawer.bug-mode.short { transform: translateY(calc(100% - var(--peek-h, 160px))); }
+  .drawer.bug-mode.short .drawer-body { overflow: hidden; }
+  .drawer-backdrop.bug-mode.short { opacity: 0; }
+  .drawer.bug-mode.dragging { transition: none; }
+  .drawer.bug-mode::before { content: ""; }
+  .drawer.bug-mode .drawer-head, .drawer.bug-mode .panel-h { touch-action: none; }
 }
 
