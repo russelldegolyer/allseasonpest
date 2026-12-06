@@ -39,7 +39,7 @@ I = {
     "menu": '<span class="burger" aria-hidden="true"><span></span><span></span><span></span></span>',
 }
 
-NAV = [("/", "Home"), ("/services", "Services"), ("/about", "About"), ("/demo", "3D demo"), ("/contact", "Contact")]
+NAV = [("/", "Home"), ("/services", "Services"), ("/demo", "3D Demo"), ("/about", "About Us"), ("/contact", "Contact")]
 
 SERVICES = [
     {

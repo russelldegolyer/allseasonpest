@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261207e"
+CSS_V = "20261207f"
 JS_V = "30"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -141,7 +141,7 @@ def closing():
 def footer():
     items = [(SVC_URL[s["id"]], s["short"]) for s in SERVICES] + [("/spider-control", "Spiders"), ("/ant-control", "Ants")]
     svc = "\n".join(f'            <li><a href="{h}">{n}</a></li>' for h, n in items)
-    co = "\n".join(f'            <li><a href="{h}">{n}</a></li>' for h, n in [("/about", "About"), ("/demo", "3D demo"), ("/contact", "Contact"), (LOGIN, "Log in")])
+    co = "\n".join(f'            <li><a href="{h}">{n}</a></li>' for h, n in [("/demo", "3D Demo"), ("/about", "About Us"), ("/contact", "Contact"), (LOGIN, "Log in")])
     areas = "\n".join(f'            <li><a href="{h}">{n}</a></li>' for h, n in [("/", "Jonesboro"), ("/lake-city", "Lake City"), ("/brookland", "Brookland"), ("/paragould", "Paragould"), ("/bono", "Bono")])
     return f"""  <footer class="site-footer">
     <div class="wrap">
@@ -578,7 +578,7 @@ _priv = [
  ("When you text or email us", "We get your phone number or email address and whatever you send us, such as your address and photos. We use it only to reply, quote, schedule and carry out your service."),
  ("Who we share it with", "No one. We don’t sell, rent or trade customer information, and we don’t use it for advertising."),
  ("Hosting", "The site is hosted by Vercel. Like any web host, it keeps standard server records, such as IP address and browser type, to keep the site running and secure."),
- ("3D demo", "The demo page loads fonts from Google and its 3D engine from jsDelivr, so those services see a standard request from your browser when you open it."),
+ ("3D Demo", "The demo page loads fonts from Google and its 3D engine from jsDelivr, so those services see a standard request from your browser when you open it."),
  ("Removing your information", f"Text {PHONE_DISPLAY} or email {EMAIL} and we’ll delete your contact details and messages, apart from service records we’re required to keep."),
  ("Changes", "If this policy changes, the new version will be posted on this page. Last updated December 2026."),
 ]
