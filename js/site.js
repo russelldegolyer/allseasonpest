@@ -313,9 +313,18 @@
   // Swipe left or right anywhere on the season card to turn the wheel
   if (stage) {
     var sx = 0, sy = 0, tracking = false;
+    // while a finger or the mouse drags, the wheel leans with it
+    function lean(dx) { sw.classList.add("drag"); sw.style.setProperty("--drag", Math.max(-110, Math.min(110, dx * .55)) + "px"); }
+    function settle() { sw.classList.remove("drag"); sw.style.removeProperty("--drag"); }
     stage.addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true; }, { passive: true });
+    stage.addEventListener("touchmove", function (e) {
+      if (!tracking) return;
+      var dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) lean(dx); else settle();
+    }, { passive: true });
+    stage.addEventListener("touchcancel", function () { tracking = false; settle(); }, { passive: true });
     stage.addEventListener("touchend", function (e) {
-      if (!tracking) return; tracking = false;
+      if (!tracking) return; tracking = false; settle();
       var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
       if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
       var n = tabs.length, to = (shown + (dx < 0 ? 1 : n - 1)) % n;
@@ -325,10 +334,10 @@
     // the same with a mouse: drag the card left or right
     var mx = null;
     stage.addEventListener("pointerdown", function (e) { if (e.pointerType === "mouse" && e.button === 0) { mx = e.clientX; } });
-    stage.addEventListener("pointermove", function (e) { if (mx !== null && Math.abs(e.clientX - mx) > 8) stage.classList.add("dragging"); });
+    stage.addEventListener("pointermove", function (e) { if (mx !== null && Math.abs(e.clientX - mx) > 8) { stage.classList.add("dragging"); lean(e.clientX - mx); } });
     window.addEventListener("pointerup", function (e) {
       if (mx === null) return;
-      var dx = e.clientX - mx; mx = null; stage.classList.remove("dragging");
+      var dx = e.clientX - mx; mx = null; stage.classList.remove("dragging"); settle();
       if (Math.abs(dx) < 50) return;
       var n = tabs.length, to = (shown + (dx < 0 ? 1 : n - 1)) % n;
       show(tabs[to].dataset.season, false, false, dx < 0 ? "next" : "prev");

@@ -2889,3 +2889,37 @@ html { background: var(--bg); }
   .season-cta { order: 5; margin-top: 22px; }
 }
 .pest-list li { display: block; }
+
+/* =================== seasons, final polish =================== */
+/* the wheel leans with your finger while you drag, then springs to the next season */
+.season-seg, .has-thumb .season-seg, .season-seg[aria-selected="true"], .has-thumb .season-seg[aria-selected="true"],
+.season-seg:active { transform: translateX(calc(-50% + var(--o, 0) * 36cqw + var(--drag, 0px))) scale(.5); }
+.season-seg[data-o="0"], .has-thumb .season-seg[data-o="0"], .season-seg[data-o="0"]:active { transform: translateX(calc(-50% + var(--drag, 0px))) scale(1); }
+.switch.drag .season-seg { transition: none; }
+/* particles stay bright around the wheel and soften behind the reading text */
+.season-air { -webkit-mask-image: linear-gradient(180deg, #000 0, #000 26%, rgba(0, 0, 0, .45) 46%, rgba(0, 0, 0, .45) 100%); mask-image: linear-gradient(180deg, #000 0, #000 26%, rgba(0, 0, 0, .45) 46%, rgba(0, 0, 0, .45) 100%); }
+/* months: a comfortable tap area, and the season's three light up one after another */
+.ym { padding: 12px 0 10px; margin: -6px 0 -10px; -webkit-tap-highlight-color: transparent; }
+.season-stage[data-season] .ym[data-m="0"] i, .season-stage[data-season] .ym[data-m="3"] i, .season-stage[data-season] .ym[data-m="6"] i, .season-stage[data-season] .ym[data-m="9"] i { transition-delay: .07s; }
+.season-stage[data-season] .ym[data-m="1"] i, .season-stage[data-season] .ym[data-m="4"] i, .season-stage[data-season] .ym[data-m="7"] i, .season-stage[data-season] .ym[data-m="10"] i { transition-delay: .14s; }
+/* this month's marker breathes, like the live light in the header */
+@keyframes now-pulse { 0% { box-shadow: 0 0 0 0 rgba(var(--tint), .7), 0 0 16px rgba(var(--tint), .6); } 75%, 100% { box-shadow: 0 0 0 9px rgba(var(--tint), 0), 0 0 16px rgba(var(--tint), .6); } }
+@media (prefers-reduced-motion: no-preference) { .ym.is-now i::after { animation: now-pulse 2.2s ease-out infinite; } }
+/* the words arrive in order: headline, story, focus, then the ask */
+@media (prefers-reduced-motion: no-preference) {
+  .js .season-stage[data-dir] .season-panel:not([hidden]) .season-head { animation: fade-up .5s var(--ease) both; }
+  .js .season-stage[data-dir] .season-panel:not([hidden]) .season-text { animation: fade-up .5s var(--ease) .06s both; }
+  .js .season-stage[data-dir] .season-panel:not([hidden]) .season-do { animation: fade-up .5s var(--ease) .12s both; }
+  .js .season-stage[data-dir] .season-panel:not([hidden]) .season-cta { animation: fade-up .5s var(--ease) .18s both; }
+}
+/* tablets and computers: every season's panel shares one space, so the card keeps its height and nothing below jumps */
+@media (min-width: 701px) {
+  .season-stage { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .season-panel { grid-area: 3 / 1; }
+  .season-panel[hidden] { display: grid !important; visibility: hidden; pointer-events: none; animation: none !important; }
+  .season-panel[hidden] * { animation: none !important; }
+  .season-main { display: flex; flex-direction: column; height: 100%; }
+  .season-cta { margin-top: auto; padding-top: 26px; align-self: flex-start; }
+}
+/* keyboard focus */
+.pest-list a:focus-visible, .season-cta:focus-visible { outline: 2px solid rgb(var(--tint)); outline-offset: 4px; border-radius: 8px; }
