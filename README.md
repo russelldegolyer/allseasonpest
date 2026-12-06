@@ -8,6 +8,6 @@ Static site for All Season Pest Control, deployed on Vercel. Vercel has no build
 - `_demo/`: the demo's editable parts (`page.html`, `demo.css`, `demo.js`). Edit those, run `python3 _demo/build.py` (needs Node), commit the rebuilt `demo/index.html`. `_demo/` is not deployed (`.vercelignore`).
 - `css/site.css`, `js/site.js`: shared styles and script for the main pages, edited by hand. They are cached for a year, so bump `CSS_V` / `JS_V` in `_build/pages.py` and rebuild after any change.
 - `img/`: logo, icons; `img/og/`: per-page link previews; `img/photos/`: job photos (metadata stripped)
-- `fonts/`: Geist and Geist Mono for the site, Barlow for the 3D demo, all self-hosted (SIL Open Font License, see `fonts/OFL-*.txt`)
+- `fonts/`: Geist and Geist Mono (site and 3D demo) and Barlow (slanted headlines), all self-hosted (SIL Open Font License, see `fonts/OFL-*.txt`)
 
 Booking is by text (870-919-7114) or email (gmail@allseasonpestllc.com). There is no form backend.
