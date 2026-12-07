@@ -645,3 +645,11 @@ body .glint-lead { transform: rotate(var(--ang)) translateX(28px); }
   body .field-count::after { display: none; }
   body .field-count .mono { line-height: 32px; height: 32px; display: flex; align-items: center; }
 }
+
+/* phones: the dial, scene name and Found count sit as one centered group between the menu button
+   and the logo; the Found count is a readout only here (tapping it does nothing) */
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px) {
+  body .hud { justify-content: center; left: 72px; right: 116px; }
+  body .hud-current { flex: 0 1 auto; }
+  body .field-count { margin-left: 0; pointer-events: none; cursor: default; }
+}
