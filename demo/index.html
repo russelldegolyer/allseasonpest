@@ -681,6 +681,13 @@ body .glint-lead { transform: rotate(var(--ang)) translateX(28px); }
   body .field-count { margin-left: 0; pointer-events: none; cursor: default; }
 }
 
+/* phones: the opening card uses the site's Email/Text pill in place of its two buttons, sitting in
+   the card instead of floating at the bottom of the screen */
+@media (max-width: 700px) {
+  body .beat-intro .cta-row { display: none; }
+  body .demo-pill { position: relative; left: auto; bottom: auto; transform: none; margin: 8px 0 0; z-index: auto; }
+}
+
 </style>
 <noscript><style>body{overflow:auto!important;touch-action:auto!important}#bug,#spot,#peek,.glints,.field-count{display:none!important}#scene,.hud,.scroll-hint,.hotspots,.loader,.drawer-backdrop,.tabs,.drawer-close{display:none!important}.story{position:relative!important;padding:110px 16px 40px;display:grid;gap:64px}.beat{position:static!important;opacity:1!important;visibility:visible!important;width:auto!important}.drawer{position:relative!important;transform:none!important;width:auto!important}.drawer[hidden],.panel[hidden]{display:block!important}</style></noscript>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -787,6 +794,10 @@ body .glint-lead { transform: rotate(var(--ang)) translateX(28px); }
       <a class="btn btn-primary" href="sms:+18709197114?&amp;body=Hi%21%20I%E2%80%99m%20contacting%20All%20Season%20Pest%20Control.%0A%0AName%3A%0A%0ACity%3A%0A%0AService%20address%20%28optional%29%3A%0A%0AWhat%20pests%20are%20you%20noticing%3F%0A%0AWhere%20are%20you%20noticing%20them%3F%20%28Inside%2C%20outside%2C%20garage%2C%20etc.%29%0A%0AAdditional%20details%20or%20concerns%3A%0A%0APhotos%20%28optional%29%3A%0A">Text 870-919-7114 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 11.5a7.5 7.5 0 0 1-10.9 6.7L4.5 19.5l1.2-4.1A7.5 7.5 0 1 1 19.5 11.5Z"/><path d="M8.75 11.5h.01M12 11.5h.01M15.25 11.5h.01"/></svg></a>
       <a class="btn" href="/contact">Request service <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
     </div>
+    <nav class="mobile-bar demo-pill" aria-label="Book service">
+      <a class="mb-mail" href="mailto:gmail@allseasonpestllc.com?subject=Pest%20service%20request&amp;body=Hi%21%20I%E2%80%99m%20contacting%20All%20Season%20Pest%20Control.%0A%0AName%3A%0A%0ACity%3A%0A%0AService%20address%20%28optional%29%3A%0A%0AWhat%20pests%20are%20you%20noticing%3F%0A%0AWhere%20are%20you%20noticing%20them%3F%20%28Inside%2C%20outside%2C%20garage%2C%20etc.%29%0A%0AAdditional%20details%20or%20concerns%3A%0A%0APhotos%20%28optional%29%3A%0A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg> Email</a>
+      <a class="mb-text" href="sms:+18709197114?&amp;body=Hi%21%20I%E2%80%99m%20contacting%20All%20Season%20Pest%20Control.%0A%0AName%3A%0A%0ACity%3A%0A%0AService%20address%20%28optional%29%3A%0A%0AWhat%20pests%20are%20you%20noticing%3F%0A%0AWhere%20are%20you%20noticing%20them%3F%20%28Inside%2C%20outside%2C%20garage%2C%20etc.%29%0A%0AAdditional%20details%20or%20concerns%3A%0A%0APhotos%20%28optional%29%3A%0A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 11.5a7.5 7.5 0 0 1-10.9 6.7L4.5 19.5l1.2-4.1A7.5 7.5 0 1 1 19.5 11.5Z"/><path d="M8.75 11.5h.01M12 11.5h.01M15.25 11.5h.01"/></svg> Text</a>
+    </nav>
   </section>
 
   <section class="beat" inert data-stop="spider">
@@ -864,7 +875,6 @@ body .glint-lead { transform: rotate(var(--ang)) translateX(28px); }
     <h2 class="h2 h2-big">Stopped before they get in.</h2>
     <p>We treat the foundation and eaves around the home, plus spot treatment from the front curb to the back of the property. Most services run $60 to $200, depending on your home and what we’re treating.</p>
     <p class="hint"><span class="hint-mouse">Point at a red spot on the house to see why it matters.</span><span class="hint-touch">Tap a red spot on the house to see why it matters.</span></p>
-    <div class="cta-row"><a class="btn btn-sm" href="/contact">Request service <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a></div>
   </section>
 
   <section class="beat" inert data-stop="about">

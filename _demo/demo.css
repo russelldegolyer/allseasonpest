@@ -653,3 +653,10 @@ body .glint-lead { transform: rotate(var(--ang)) translateX(28px); }
   body .hud-current { flex: 0 1 auto; }
   body .field-count { margin-left: 0; pointer-events: none; cursor: default; }
 }
+
+/* phones: the opening card uses the site's Email/Text pill in place of its two buttons, sitting in
+   the card instead of floating at the bottom of the screen */
+@media (max-width: 700px) {
+  body .beat-intro .cta-row { display: none; }
+  body .demo-pill { position: relative; left: auto; bottom: auto; transform: none; margin: 8px 0 0; z-index: auto; }
+}
