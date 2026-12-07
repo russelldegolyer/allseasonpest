@@ -628,3 +628,10 @@ body .scroll-hint::after { display: none; }
 @media (min-width: 761px) and (min-height: 541px) {
   body .scroll-hint { left: calc(var(--gutter-l) + clamp(0px, 3.4vw, 56px)); right: auto; transform: none; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); }
 }
+
+/* Dec 2026: the ring sits around the creature, not on it (bigger, thinner, softer glow), and the
+   line to the tag starts at the ring's edge; tags are placed further off in demo.js */
+body .glint-ring { left: -28px; top: -28px; width: 56px; height: 56px; border-width: 1px; border-color: rgba(255,255,255,.75); box-shadow: 0 0 8px rgba(255,255,255,.2); }
+body .glint-ring::before { transform: translate(24px, -24px) rotate(-45deg); }
+body .glint-ring::after { transform: translate(24px, -24px) rotate(45deg); }
+body .glint-lead { transform: rotate(var(--ang)) translateX(28px); }

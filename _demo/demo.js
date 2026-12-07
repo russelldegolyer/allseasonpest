@@ -2460,6 +2460,10 @@ var CAMERA_KEYS = [
     trace: 0,
     keyY: 1.4,
     pull: 1.3,
+    /* upright phones: turn toward the recluse so it walks in the middle of the slab, and aim a
+       little up so it sits below the middle and the cellar spider on the stack is in view */
+    pan: 8.5,
+    tilt: 3.3,
   },
   {
     p: 0.14,
@@ -2964,7 +2968,10 @@ for (let s of CAMERA_KEYS) s.pull ?? (s.pull = 1);
 /* `tilt` (degrees) aims the camera up on upright phones only, where the header covers the top of
    the picture; 0 everywhere else. */
 for (let s of CAMERA_KEYS) s.tilt ?? (s.tilt = 0);
-var PARAM_CHANNELS = ["exposure", "key", "aperture", "rim", "trace", "shift", "keyY", "amb", "pull", "tod", "tilt"];
+/* `pan` (degrees) turns the camera right on upright phones only, to bring something at the edge of a
+   wide shot into the narrow picture; 0 everywhere else. */
+for (let s of CAMERA_KEYS) s.pan ?? (s.pan = 0);
+var PARAM_CHANNELS = ["exposure", "key", "aperture", "rim", "trace", "shift", "keyY", "amb", "pull", "tod", "tilt", "pan"];
 function monotoneSlope(s, t, e, n) {
   let o = s / e,
     r = t / n;
@@ -8116,7 +8123,7 @@ function buildGrounds(s) {
     t = orientTo(
       buildWebSpider("cellar", {
         seed: 7,
-        scale: 1.6,
+        scale: 2.6,
         rig: true,
       }),
       [-611, 40.5, -338],
@@ -12559,6 +12566,14 @@ var World = class {
         h.look[0] = h.pos[0] + j * at;
         h.look[2] = h.pos[2] + V * at;
       }
+      let pn = l.pan ? (portraitPull(2, a.width / a.height) - 1) * l.pan : 0;
+      if (pn) {
+        let ang = (-pn * Math.PI) / 180,
+          dx = h.look[0] - h.pos[0],
+          dz = h.look[2] - h.pos[2];
+        h.look[0] = h.pos[0] + dx * Math.cos(ang) + dz * Math.sin(ang);
+        h.look[2] = h.pos[2] - dx * Math.sin(ang) + dz * Math.cos(ang);
+      }
     }
     this.pointer.x = dampTo(this.pointer.x, o.x * r, 3, t);
     this.pointer.y = dampTo(this.pointer.y, o.y * r, 3, t);
@@ -13583,8 +13598,8 @@ function setupFieldGuide({ open: s }) {
             cx = (safe.left + safe.right) / 2,
             cy = (safe.top + safe.bottom) / 2,
             side = l._x < cx ? 1 : -1,
-            wantX = l._x + side * (24 + tag[0] / 2),
-            wantY = l._y - 40 + (cy - l._y) * 0.25,
+            wantX = l._x + side * (56 + tag[0] / 2),
+            wantY = l._y - 64 + (cy - l._y) * 0.25,
             tx = Math.min(Math.max(wantX, safe.left + hw), Math.max(safe.left + hw, safe.right - hw)),
             ty = Math.min(Math.max(wantY, safe.top + hh), Math.max(safe.top + hh, safe.bottom - hh));
           if (l._tx == null) (l._tx = tx), (l._ty = ty);
@@ -13593,7 +13608,7 @@ function setupFieldGuide({ open: s }) {
           let dx = l._tx - l._x,
             dy = l._ty - l._y,
             d = Math.hypot(dx, dy),
-            lead = Math.max(0, d - Math.min(tag[0] / 2, Math.abs(dx) > 1 ? (tag[0] / 2) * (d / Math.abs(dx)) : 1e3, Math.abs(dy) > 1 ? (tag[1] / 2) * (d / Math.abs(dy)) : 1e3) - 14);
+            lead = Math.max(0, d - Math.min(tag[0] / 2, Math.abs(dx) > 1 ? (tag[0] / 2) * (d / Math.abs(dx)) : 1e3, Math.abs(dy) > 1 ? (tag[1] / 2) * (d / Math.abs(dy)) : 1e3) - 26);
           l.style.transform = `translate3d(${l._x.toFixed(1)}px, ${l._y.toFixed(1)}px, 0)`;
           l.style.setProperty("--tx", `${dx.toFixed(1)}px`);
           l.style.setProperty("--ty", `${dy.toFixed(1)}px`);
