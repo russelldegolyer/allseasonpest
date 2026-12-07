@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261208a"
+CSS_V = "20261208b"
 JS_V = "32"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -618,12 +618,12 @@ def spage_body(p):
 
 # ======================= PRIVACY =======================
 _priv = [
- ("This website", "Collects nothing: no forms, cookies, tracking or ads."),
+ ("This website", "Collects nothing: no forms, cookies, tracking or ads. The 3D Demo saves your progress on your device only."),
  ("Texts and email", "Used only to reply, quote and service you. Email runs on Microsoft 365."),
  ("Customer accounts", "Stored with Supabase. Emails go through Resend, alerts through your browser’s push service."),
  ("Backups", "Backed up every 8 hours to Supabase and GitHub, kept 30 days. Only our team sees your records."),
  ("Sharing", "Never sold, rented or traded. Only the services named here handle it, or as the law requires."),
- ("Hosting", "Vercel hosts the site and app and keeps standard server logs. The 3D Demo loads files from Google Fonts and jsDelivr."),
+ ("Hosting", "Vercel hosts the site and app and keeps standard server logs. The 3D Demo loads its 3D engine from jsDelivr."),
  ("Children", "Our services are for adults 18 and older. We don’t knowingly collect information from anyone under 18."),
  ("Removing your info", f"Text {PHONE_DISPLAY} or <a href=\"mailto:{EMAIL}\">email us</a> and we’ll delete it, except records the law requires."),
  ("Changes", "x"),
