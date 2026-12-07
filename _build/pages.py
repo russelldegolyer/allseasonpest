@@ -624,7 +624,7 @@ _priv = [
  ("Backups", "Backed up every 8 hours to Supabase and GitHub, kept 30 days. Only our team sees your records."),
  ("Sharing", "Never sold, rented or traded. Only the services named here handle it, or as the law requires."),
  ("Hosting", "Vercel hosts the site and app and keeps standard server logs. The 3D Demo loads files from Google Fonts and jsDelivr."),
- ("Children", "Our services are for adults; we don’t knowingly collect data from children under 13."),
+ ("Children", "Our services are for adults 18 and older. We don’t knowingly collect information from anyone under 18."),
  ("Removing your info", f"Text {PHONE_DISPLAY} or <a href=\"mailto:{EMAIL}\">email us</a> and we’ll delete it, except records the law requires."),
  ("Changes", "x"),
 ]
