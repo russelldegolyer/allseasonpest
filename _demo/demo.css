@@ -571,7 +571,7 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
    parts of the film (the logs, the siding, the roof). It fades with its card. */
 @media (min-width: 761px) {
   .beat::before { content: ""; position: absolute; z-index: -1; inset: -64px -96px -64px -96px; pointer-events: none;
-    background: radial-gradient(farthest-corner, rgba(10,10,11,.48) 0%, rgba(10,10,11,.4) 48%, rgba(10,10,11,.16) 80%, rgba(10,10,11,0) 100%); }
+    background: radial-gradient(closest-side, rgba(10,10,11,.5) 0%, rgba(10,10,11,.42) 45%, rgba(10,10,11,.18) 75%, rgba(10,10,11,0) 100%); }
   .beat-home > p:not(.eyebrow):not(.specimen):not(.tagline):not(.hint) { max-width: 416px; }
 }
 
@@ -623,3 +623,8 @@ body .scroll-hint::after { display: none; }
 @keyframes sh-move { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(12px); } }
 @keyframes sh-pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sh-track i, .sh-track::before, .sh-track::after { animation: none; } }
+
+/* computers: the scroll cue sits bottom-left, in line with the story text; nothing behind it */
+@media (min-width: 761px) and (min-height: 541px) {
+  body .scroll-hint { left: calc(var(--gutter-l) + clamp(0px, 3.4vw, 56px)); right: auto; transform: none; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); }
+}
