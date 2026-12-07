@@ -583,3 +583,43 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 }
 /* field guide and hover card: one slide-to-request button (the site's .swipe-go), full width of the card */
 .panel .cta-row .swipe-go, .peek-cta .swipe-go { width: 100%; max-width: 420px; }
+
+/* ---------- Dec 2026: no "Serving" pill on the demo; on upright phones the dial, the scene name and
+   the Found count sit in the header between the menu button and the logo ---------- */
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px) {
+  body .hud {
+    z-index: 120; top: calc(env(safe-area-inset-top, 0px) + 24px); left: 72px; right: 124px; height: 48px;
+    display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; transform: none;
+    transition: opacity .2s var(--ease);
+  }
+  body .hud-dial { flex: none; width: 32px; height: 32px; padding: 0; }
+  body .hud-current {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0; border: 0; border-radius: 0;
+    background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+    font-size: 15px; line-height: 20px; text-align: left; color: #fff;
+  }
+  body .field-count { flex: none; width: auto; min-width: 0; max-width: none; height: 32px; min-height: 32px; margin-left: auto; padding: 0 12px 0 8px; gap: 8px; font-size: 14px; }
+  body .field-count .l, body .field-count .s, body .hud.quiet .field-count .s { display: none; }
+  body .hud-current { flex: 1 1 auto; font-size: 14px; }
+  .menu-open .hud { opacity: 0; pointer-events: none; }
+  /* the swipe cue: no pill, just a pulsing up-and-down track and a line of text, under the header on the left */
+  body .scroll-hint { top: calc(env(safe-area-inset-top, 0px) + 96px); left: 24px; bottom: auto; right: auto; }
+}
+@media (max-width: 400px) {
+  body .hud-dial { display: none; }
+}
+body .scroll-hint {
+  height: auto; padding: 0; gap: 8px; border: 0; border-radius: 0; background: none; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 15px; line-height: 20px; color: #fff;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .8); flex-direction: row;
+}
+body .scroll-hint::after { display: none; }
+.sh-track { position: relative; flex: none; width: 16px; height: 28px; border-radius: 8px; border: 1.5px solid rgba(255, 255, 255, .85); box-shadow: 0 0 8px rgba(0, 0, 0, .5); }
+.sh-track i { position: absolute; left: 50%; top: 4px; width: 4px; height: 8px; margin-left: -2px; border-radius: 2px; background: #fff; animation: sh-move 1.6s ease-in-out infinite; }
+.sh-track::before, .sh-track::after { content: ""; position: absolute; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-left: 1.5px solid #fff; border-top: 1.5px solid #fff; opacity: .8; }
+.sh-track::before { top: -12px; transform: rotate(45deg); animation: sh-pulse 1.6s ease-in-out infinite; }
+.sh-track::after { bottom: -12px; transform: rotate(225deg); animation: sh-pulse 1.6s ease-in-out .8s infinite; }
+.scroll-hint { padding-block: 12px; }
+@keyframes sh-move { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(12px); } }
+@keyframes sh-pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sh-track i, .sh-track::before, .sh-track::after { animation: none; } }

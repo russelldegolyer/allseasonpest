@@ -14123,7 +14123,7 @@ setupUi({
   },
 });
 openFromHash();
-if (window.matchMedia("(pointer: coarse)").matches) selectOne("#scrollHintText").textContent = "Swipe to explore";
+if (window.matchMedia("(pointer: coarse)").matches) selectOne("#scrollHintText").textContent = "Swipe up or down";
 function hasWebgl() {
   try {
     return !!document.createElement("canvas").getContext("webgl2");

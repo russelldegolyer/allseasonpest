@@ -109,6 +109,10 @@ def header(path):
     # on a town page the "Serving" pill shows that town and holds still; everywhere else it cycles through the towns
     here = next((x["town"] for x in SPAGES if x.get("town") and "/" + x["slug"] == path), None)
     loc = f'<span class="locs-w" data-still>{here}</span>' if here else '<span class="locs-w">Jonesboro</span>'
+    # the 3D demo has its own controls in that spot, so no "Serving" pill there
+    locs = "" if path == "/demo" else f'''<p class="locs"><span class="vh">Serving Jonesboro, Lake City, Brookland, Paragould and Bono</span>
+        <span class="locs-t" aria-hidden="true"><span class="locs-k">Serving</span><span class="locs-v">{loc}</span></span>
+      </p>'''
     links = "\n".join(
         f'        <a class="nav-link" href="{h}"{" aria-current=\"page\"" if h == path else ""}>{n}</a>' for h, n in NAV)
     return f"""  <a class="skip" href="#main">Skip to content</a>
@@ -125,9 +129,7 @@ def header(path):
           <a class="swipe-go swipe-red" href="{LOGIN}" aria-label="Log in to bugRoots"><span class="slide-text">Slide to log in</span><span class="slide-knob" aria-hidden="true">{I['next']}</span></a>
         </div>
       </nav>
-      <p class="locs"><span class="vh">Serving Jonesboro, Lake City, Brookland, Paragould and Bono</span>
-        <span class="locs-t" aria-hidden="true"><span class="locs-k">Serving</span><span class="locs-v">{loc}</span></span>
-      </p>
+      {locs}
       <a class="brand" href="/" aria-label="All Season Pest Control, home">
         <img src="/img/logo.svg" alt="All Season Pest Control" width="2288" height="980">
       </a>
