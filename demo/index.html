@@ -663,6 +663,16 @@ body .glint-ring::before { transform: translate(24px, -24px) rotate(-45deg); }
 body .glint-ring::after { transform: translate(24px, -24px) rotate(45deg); }
 body .glint-lead { transform: rotate(var(--ang)) translateX(28px); }
 
+/* phones: header controls on one even line: everything 32 tall and centered on the header's middle,
+   12 between items, the Found pill padded evenly with no hidden extra dot */
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px) {
+  body .hud { gap: 12px; }
+  body .hud-current { display: flex !important; align-items: center; height: 32px; line-height: 32px; }
+  body .field-count { padding: 0 12px; gap: 8px; }
+  body .field-count::after { display: none; }
+  body .field-count .mono { line-height: 32px; height: 32px; display: flex; align-items: center; }
+}
+
 </style>
 <noscript><style>body{overflow:auto!important;touch-action:auto!important}#bug,#spot,#peek,.glints,.field-count{display:none!important}#scene,.hud,.scroll-hint,.hotspots,.loader,.drawer-backdrop,.tabs,.drawer-close{display:none!important}.story{position:relative!important;padding:110px 16px 40px;display:grid;gap:64px}.beat{position:static!important;opacity:1!important;visibility:visible!important;width:auto!important}.drawer{position:relative!important;transform:none!important;width:auto!important}.drawer[hidden],.panel[hidden]{display:block!important}</style></noscript>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
