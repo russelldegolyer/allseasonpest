@@ -14749,7 +14749,13 @@ async function main() {
     }
   };
   journey.attach(document.body, {
-    isBlocked: (l) => fallbackShown || isDrawerOpen() || !!(l.target && l.target.closest && l.target.closest(".drawer")),
+    isBlocked: (l) => {
+      if (fallbackShown || !!(l.target && l.target.closest && l.target.closest(".drawer"))) return true;
+      // phones: with the field guide folded to its short view, a swipe on the picture moves the film on as usual
+      // and the sheet gets out of the way
+      if (isDrawerOpen() && sheetShort && sheetMode() && l.type !== "keydown") closeDrawer();
+      return isDrawerOpen();
+    },
   });
   drawHudTicks();
   onResize();

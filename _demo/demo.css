@@ -561,7 +561,7 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px) {
   .drawer.bug-mode.short { transform: translateY(calc(100% - var(--peek-h, 160px))); }
   .drawer.bug-mode.short .drawer-body { overflow: hidden; }
-  .drawer-backdrop.bug-mode.short { opacity: 0; }
+  .drawer-backdrop.bug-mode.short { opacity: 0; pointer-events: none; }
   .drawer.bug-mode.dragging { transition: none; }
   .drawer.bug-mode::before { content: ""; }
   .drawer.bug-mode .drawer-head, .drawer.bug-mode .panel-h { touch-action: none; }
@@ -581,3 +581,5 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
   .hud.quiet .hud-dial { order: -2; }
   .hud.quiet .field-count { order: -1; }
 }
+/* field guide and hover card: one slide-to-request button (the site's .swipe-go), full width of the card */
+.panel .cta-row .swipe-go, .peek-cta .swipe-go { width: 100%; max-width: 420px; }
