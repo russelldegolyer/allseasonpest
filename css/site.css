@@ -4676,3 +4676,15 @@ body .season-seg .season-name.season-name { padding-bottom: 4px; }
 body .svc:has(+ .svc) .facts .fact:last-child { border-bottom: 0; }
 /* job photos: the old bottom-fade layer had ended up as a dark band over the top half of each photo; keep only the thin edge line */
 body .shot::after { height: auto; background: none; }
+/* phones: the open menu stops above the floating Email/Text pill instead of running under it
+   (pill 64 tall, 14 from the bottom, plus a 16 gap); on short screens the menu scrolls inside */
+@media (max-width: 899px) {
+  body .nav.nav { max-height: calc(100svh - var(--hdr) - 8px - 96px - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+  body .nav.nav > * { flex-shrink: 0; }
+}
+@media (max-width: 899px) and (max-height: 760px) {
+  body .nav.nav .nav-link { height: auto; min-height: 0; padding-top: 4px; padding-bottom: 4px; font-size: 24px; line-height: 32px; }
+  body .nav.nav .nav-more { padding-top: 12px; gap: 8px; }
+  body .nav.nav { padding-bottom: 16px; }
+  body .nav.nav .nav-more .chip { padding: 4px 12px; }
+}
