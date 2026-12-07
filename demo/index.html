@@ -688,6 +688,11 @@ body .glint-lead { transform: rotate(var(--ang)) translateX(28px); }
   body .demo-pill { position: relative; left: auto; bottom: auto; transform: none; margin: 8px 0 0; z-index: auto; }
 }
 
+/* phones: the hint stays on one line (no 1–3 word last lines) */
+@media (max-width: 760px) {
+  body .hint { white-space: nowrap; font-size: 14px; line-height: 20px; }
+}
+
 </style>
 <noscript><style>body{overflow:auto!important;touch-action:auto!important}#bug,#spot,#peek,.glints,.field-count{display:none!important}#scene,.hud,.scroll-hint,.hotspots,.loader,.drawer-backdrop,.tabs,.drawer-close{display:none!important}.story{position:relative!important;padding:110px 16px 40px;display:grid;gap:64px}.beat{position:static!important;opacity:1!important;visibility:visible!important;width:auto!important}.drawer{position:relative!important;transform:none!important;width:auto!important}.drawer[hidden],.panel[hidden]{display:block!important}</style></noscript>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -874,7 +879,7 @@ body .glint-lead { transform: rotate(var(--ang)) translateX(28px); }
     <p class="eyebrow">05 · Complete protection</p>
     <h2 class="h2 h2-big">Stopped before they get in.</h2>
     <p>We treat the foundation and eaves around the home, plus spot treatment from the front curb to the back of the property. Most services run $60 to $200, depending on your home and what we’re treating.</p>
-    <p class="hint"><span class="hint-mouse">Point at a red spot on the house to see why it matters.</span><span class="hint-touch">Tap a red spot on the house to see why it matters.</span></p>
+    <p class="hint"><span class="hint-mouse">Point at a red spot on the house to see why it matters.</span><span class="hint-touch">Tap a red spot to see why it matters.</span></p>
   </section>
 
   <section class="beat" inert data-stop="about">

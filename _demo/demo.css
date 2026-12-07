@@ -660,3 +660,8 @@ body .glint-lead { transform: rotate(var(--ang)) translateX(28px); }
   body .beat-intro .cta-row { display: none; }
   body .demo-pill { position: relative; left: auto; bottom: auto; transform: none; margin: 8px 0 0; z-index: auto; }
 }
+
+/* phones: the hint stays on one line (no 1–3 word last lines) */
+@media (max-width: 760px) {
+  body .hint { white-space: nowrap; font-size: 14px; line-height: 20px; }
+}
