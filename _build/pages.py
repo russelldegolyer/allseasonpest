@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261208e"
+CSS_V = "20261208f"
 JS_V = "33"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -678,7 +678,7 @@ request_page = f"""    <section class="page-hero plain" aria-labelledby="page-ti
 
 # ======================= PRIVACY =======================
 _priv = [
- ("This website", "No cookies, tracking or ads. The request form sends what you enter to our customer system so we can call you. The 3D Demo saves progress on your device only."),
+ ("This website", "No cookies, tracking or ads. The request form goes to our customer system so we can call you."),
  ("Texts and email", "Used only to reply, quote and service you. Email runs on Microsoft 365."),
  ("Customer accounts", "Stored with Supabase. Emails go through Resend, alerts through your browser’s push service."),
  ("Backups", "Backed up every 8 hours to Supabase and GitHub, kept 30 days. Only our team sees your records."),

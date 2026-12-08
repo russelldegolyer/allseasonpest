@@ -4818,3 +4818,5 @@ textarea.req-in { min-height: 96px; resize: vertical; }
   .req-svcs { grid-template-columns: 1fr; }
   .req-svc { min-height: 0; }
 }
+/* request page: tick-box rows are full 44px tap targets */
+.req-check { min-height: 44px; padding: 4px 0; }
