@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261208c"
+CSS_V = "20261208d"
 JS_V = "32"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -661,7 +661,31 @@ pages = {
 for p in SPAGES:
     pages[p["slug"] + ".html"] = page("/" + p["slug"], p["title"], p["desc"], spage_body(p))
 
+def _glue_ends(html):
+    """Keep the last three words of each lead and intro paragraph together, so long paragraphs never
+    end on a lone word on small phones (CSS balance/pretty don't reach paragraphs this long)."""
+    def fix(m):
+        inner = m.group(2)
+        cut = inner.rfind(">") + 1
+        head, tail = inner[:cut], inner[cut:]
+        if tail.strip() == "":
+            k = inner.rfind("</")
+            if k <= 0:
+                return m.group(0)
+            cut = inner.rfind(">", 0, k) + 1
+            head, tail, close = inner[:cut], inner[cut:k], inner[k:]
+        else:
+            close = ""
+        words = tail.split(" ")
+        if len(words) >= 4:
+            tail = " ".join(words[:-3]) + " " + "\u00a0".join(words[-3:])
+        return m.group(1) + head + tail + close + m.group(3)
+    html = _re2.sub(r'(<p class="(?:lead|svc-intro)">)(.*?)(</p>)', fix, html)
+    return _re2.sub(r'(<blockquote[^>]*>)(.*?)(</blockquote>)', fix, html, flags=_re2.S)
+
+
 for fname, html in pages.items():
+    html = _glue_ends(html)
     with open(os.path.join(OUT, fname), "w") as f:
         f.write(html)
 # llms.txt: a plain summary of the business for AI assistants and search tools (llmstxt.org format)

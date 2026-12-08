@@ -4766,3 +4766,12 @@ body .privacy-list dd, body .privacy-head .lead { text-wrap: balance; }
   :root:root body .link-list a::after, :root:root body .lead a::after, :root:root body .faq-item p a::after, :root:root body .fact dd a::after { content: ""; position: absolute; inset: -8px -4px; }
   :root:root body .ft-bottom a::after, :root:root body .hero-rating a::after { content: ""; position: absolute; inset: -12px -8px; }
 }
+
+/* Phase 7b: no 1–3 word last lines anywhere in the page body or footer. Short blocks are balanced
+   (every line about the same length); longer reading text uses "pretty" (no lone last word).
+   The header and the self-sizing headlines are left alone. */
+:root:root body :is(main, .site-footer) :is(p, li, dd, blockquote, figcaption) { text-wrap: pretty; }
+:root:root body :is(main, .site-footer) :is(dd, .lead, .svc-intro, .ft-tag, .roster-text, .not-treat, .season-do, .season-text,
+  .faq-item p, .closing-text, figcaption, .checklist li, .person, .stat, .link-list li, p:not(.hero-rating)) { text-wrap: balance; }
+/* balancing stops working past about six lines, so long phone paragraphs use "pretty" instead */
+@media (max-width: 559px) { :root:root body main :is(.lead, .svc-intro) { text-wrap: pretty; } }

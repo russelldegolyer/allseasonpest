@@ -228,9 +228,9 @@ TOWNS = [
      ("How much does pest control cost in Lake City?", PRICE_A),
      ("Do you spray for mosquitoes?", "No. We don’t offer mosquito treatment. We handle everyday pests, rodents, wasps, ticks and fleas, and German roaches."),
    ]},
-  {"slug": "brookland", "town": "Brookland", "county": "Craighead County", "og": ("spray", "8 miles northeast of Jonesboro, on Highway 49."),
+  {"slug": "brookland", "town": "Brookland", "county": "Craighead County", "og": ("spray", "8 miles northeast of Jonesboro, on Highway 49."),
    "desc": "Pest control for homes in Brookland, AR, just northeast of Jonesboro. Ants, spiders, wasps, mice and more, with free re-services between visits. Text 870-919-7114.",
-   "lead": "We come out to homes in Brookland, about 8 miles northeast of Jonesboro on Highway 49. It’s just up the road and part of our regular service area.",
+   "lead": "We come out to homes in Brookland, about 8 miles northeast of Jonesboro on Highway 49. It’s just up the road and part of our regular service area.",
    "area": "Brookland sits between Jonesboro and Paragould in northern Craighead County, and it has more than doubled in size since 2010. That means a lot of new neighborhoods right next to woods and open fields.",
    "notes": [
      ("New neighborhoods", "When land is cleared to build, the ants, spiders and mice that lived there go looking for the closest house. Homes on the edge of a field or tree line can see more of them in the first few years."),
@@ -239,13 +239,13 @@ TOWNS = [
      ("Yards by the woods", "Ticks and fleas wait in shade and along tree lines. Our <a href=\"/tick-and-flea-control\">tick and flea yard treatment</a> is an add-on to general pest, outside only."),
    ],
    "faq": [
-     ("Is Brookland in your service area?", "Yes. Brookland is part of our regular service area, just up Highway 49 from Jonesboro."),
+     ("Is Brookland in your service area?", "Yes. Brookland is part of our regular service area, just up Highway 49 from Jonesboro."),
      ("How much does pest control cost in Brookland?", PRICE_A),
      ("We just moved into a new house. Do we need pest control?", "New homes near fields and woods often get ants, spiders and mice early on. General pest service every two months treats the foundation, the eaves and the yard so they’re stopped before they get in."),
    ]},
   {"slug": "paragould", "town": "Paragould", "county": "Greene County", "og": ("truck-woods", "20 miles north of Jonesboro, on Crowley’s Ridge."),
    "desc": "Pest control for homes in Paragould, AR, on Crowley’s Ridge. Spiders, wasps, ticks and fleas, mice and more, with free re-services between visits. Text 870-919-7114.",
-   "lead": "We come out to homes in Paragould, about 20 miles north of Jonesboro up Highway 49. It’s part of our regular service area, with the same service every two months and free re-services between visits.",
+   "lead": "We come out to homes in Paragould, about 20 miles north of Jonesboro up Highway 49. It’s part of our regular service area, with the same service every two months and free re-services between visits.",
    "area": "Paragould is the county seat of Greene County, on the eastern edge of Crowley’s Ridge. The ridge is a long line of wooded hills with farmland on both sides, and all that shade and leaf litter gives bugs plenty of cover.",
    "notes": [
      ("Ticks", "Shaded yards and wood lines are where ticks wait for a ride. Our <a href=\"/tick-and-flea-control\">tick and flea yard treatment</a> goes after those spots. It’s an add-on to general pest, outside only."),
@@ -257,9 +257,9 @@ TOWNS = [
      ("How much does pest control cost in Paragould?", PRICE_A),
      ("Can you treat my yard for ticks?", "Yes. Tick and flea yard treatment is an add-on to general pest service. It’s an outside treatment only, aimed at shade, pet areas and the edges of the yard."),
    ]},
-  {"slug": "bono", "town": "Bono", "county": "Craighead County", "og": ("web-brush", "8 miles northwest of Jonesboro, on Highway 63."),
+  {"slug": "bono", "town": "Bono", "county": "Craighead County", "og": ("web-brush", "8 miles northwest of Jonesboro, on Highway 63."),
    "desc": "Pest control for homes in Bono, AR, northwest of Jonesboro. Wasps on sheds and shops, mice, spiders and ants, with free re-services between visits. Text 870-919-7114.",
-   "lead": "We come out to homes in Bono, about 8 miles northwest of Jonesboro on Highway 63. It’s part of our regular service area.",
+   "lead": "We come out to homes in Bono, about 8 miles northwest of Jonesboro on Highway 63. It’s part of our regular service area.",
    "area": "Bono sits on the west side of Crowley’s Ridge in northwestern Craighead County, where the hills give way to farmland. Homes out this way often have a shop, shed or barn out back, and those buildings draw their own bugs.",
    "notes": [
      ("Shops and sheds", "Wasps and mud daubers love sheds, shops and carports. They’re covered by general pest service, and if they rebuild between visits we come back at no charge."),
@@ -267,7 +267,7 @@ TOWNS = [
      ("Pasture and tree lines", "Yards that back up to pasture or woods are where ticks and fleas wait. <a href=\"/tick-and-flea-control\">Tick and flea yard treatment</a> is an add-on to general pest, outside only."),
    ],
    "faq": [
-     ("Is Bono in your service area?", "Yes. Bono is part of our regular service area, up Highway 63 from Jonesboro."),
+     ("Is Bono in your service area?", "Yes. Bono is part of our regular service area, up Highway 63 from Jonesboro."),
      ("How much does pest control cost in Bono?", PRICE_A),
      ("Do you treat sheds and shops?", "Yes. Wasp and mud dauber nests on sheds, shops and carports are covered by general pest service, along with spot treatment across the property where it’s needed."),
    ]},
