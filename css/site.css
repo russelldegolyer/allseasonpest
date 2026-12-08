@@ -135,14 +135,17 @@
   --line-2: rgba(255, 255, 255, .17);
   --red: #91180D;
   --red-hi: #d23a2b;
-  --silver: linear-gradient(100deg, #ffffff 0%, #f4f4f5 38%, #a3a3a8 100%);
+  /* Dec 8 2026 theme lock (same as bugRoots): wherever white shows it is this silver, top-left to bottom-right */
+  --silver: linear-gradient(135deg, #ffffff 0%, #cdd1d6 40%, #7a8088 100%);
+  --silver-soft: linear-gradient(135deg, #ffffff 0%, #c9cdd2 100%);
+  --ink-1: #d4d4d8;
   --tile: linear-gradient(160deg, #2c2c2f 0%, #212123 48%, #1b1b1c 100%);
   --card: radial-gradient(55% 45% at 0% 0%, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 70%),
     radial-gradient(50% 45% at 100% 100%, rgba(255, 255, 255, .045), rgba(255, 255, 255, 0) 70%),
     linear-gradient(160deg, #2b2b2e 0%, #212123 50%, #1c1c1d 100%);
   --chip-red: radial-gradient(circle at 35% 25%, #d23a2b 0%, #91180D 60%, #6a0f08 100%);
   --chip-blue: radial-gradient(circle at 35% 25%, #4aa5ff 0%, #0a84ff 55%, #0068d6 100%);
-  --chip-silver: linear-gradient(180deg, #ffffff 0%, #c9c9cf 100%);
+  --chip-silver: linear-gradient(135deg, #ffffff 0%, #c9cdd2 100%);
   --sheen: inset 0 1px 0 rgba(255, 255, 255, .07);
   --drop: 0 40px 80px -50px rgba(0, 0, 0, .9);
   --max: 1240px;
@@ -4690,3 +4693,76 @@ body .shot::after { height: auto; background: none; }
 }
 /* privacy: balanced lines so no entry ends on a 1–3 word line */
 body .privacy-list dd, body .privacy-head .lead { text-wrap: balance; }
+
+/* ===== Phase 7 (Dec 8 2026): bugRoots theme lock =====
+   Small polish only, nothing moves or works differently. One silver for everything white, one set of
+   text grays (--ink, --ink-1, --ink-2, --ink-3), two hairlines (--line, --line-2), whole-pixel type on
+   4px line heights, leftover off-grid gaps snapped to 4/8, and bigger invisible tap areas on phones.
+   Selectors start with :root:root so this pass wins over the earlier layers without !important.
+   The header and the privacy page's sizes are left as they are. */
+
+/* silver: white pills, hover fills and big numerals */
+/* white pills take the softer silver so their dark label stays easy to read */
+:root:root body .btn-primary, :root:root body .btn-primary:hover { background: var(--silver-soft); border-color: transparent; background-origin: border-box; }
+:root:root body .mobile-bar .mb-text { background: var(--silver-soft); border-color: transparent; background-origin: border-box; }
+:root:root body .svc-rows a:hover .go, :root:root body .car-btn:hover:not([disabled]) { background: var(--silver-soft); }
+:root:root body .avatar > span { background-image: var(--silver); }
+:root:root body .closing-number { width: fit-content; }
+:root:root body .closing-number, :root:root body .stat dd { background: var(--silver); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
+:root:root body .stars { color: var(--ink); }
+
+/* text grays */
+:root:root body .hero .lead, :root:root body blockquote, :root:root body .closing-text { color: var(--ink-1); }
+:root:root body .roster-text, :root:root body .svc-compact dd { color: var(--ink-2); }
+:root:root body .chip, :root:root body .more, :root:root body .back-link, :root:root body .go { color: var(--ink); }
+
+/* hairlines */
+:root:root body .shot figcaption, :root:root body figcaption, :root:root body .back-link, :root:root body .slide.review, :root:root body .contact-block,
+:root:root body .swipe-go:not(.login-go), :root:root body .season-side, :root:root body .roster-text, :root:root body .stat { border-color: var(--line); }
+:root:root body .closing-card.plain, :root:root body .stats, :root:root body .btn:not(.btn-primary) { border-color: var(--line-2); }
+
+/* type: whole pixels, 4px line-height steps */
+:root:root body .ft-tag { font-size: 15px; line-height: 24px; }
+:root:root body .season-cta > span { font-size: 15px; line-height: 20px; }
+:root:root body .season-do { font-size: 15px; line-height: 24px; }
+:root:root body .btn-sm { font-size: 15px; }
+:root:root body .checklist strong { font-size: 18px; }
+:root:root body .hero-rating a { font-size: 15px; }
+:root:root body .not-treat { font-size: 15px; line-height: 24px; }
+:root:root body .pest-list a > span { font-size: 18px; line-height: 24px; }
+@media (max-width: 899px) {
+  :root:root body .season-head { font-size: 28px; line-height: 32px; }
+  :root:root body .season-text { font-size: 16px; line-height: 24px; }
+}
+@media (min-width: 900px) {
+  :root:root body .type-hero .lead { font-size: 20px; line-height: 32px; }
+  :root:root body .stat dd { font-size: 40px; line-height: 44px; }
+  :root:root body .contact-block .v { font-size: 36px; line-height: 40px; }
+}
+
+/* spacing: the last off-grid gaps */
+:root:root body .not-treat { margin-top: 32px; }
+:root:root body .faq-item p { padding-right: 48px; }
+:root:root body .link-list a { padding-bottom: 4px; }
+:root:root body .chip { min-height: 40px; }
+:root:root body .season-do { padding-top: 16px; }
+@media (max-width: 899px) {
+  :root:root body .closing-body { padding-left: 24px; padding-right: 24px; }
+  :root:root body .closing-number { margin-top: 16px; padding-bottom: 4px; }
+  :root:root body .closing-text { margin-top: 16px; }
+  :root:root body .season-text, :root:root body .season-do { margin-top: 16px; }
+  :root:root body .season-cta { margin-top: 24px; }
+}
+@media (min-width: 900px) {
+  :root:root body .closing-btns { margin-top: 24px; }
+  :root:root body .season-side { border-radius: 24px; }
+}
+
+/* phones: small links get a larger tap area that fills the space around them (nothing moves) */
+@media (pointer: coarse) {
+  :root:root body .site-footer li a, :root:root body .ft-bottom a, :root:root body .link-list a, :root:root body .hero-rating a,
+  :root:root body .lead a, :root:root body .faq-item p a, :root:root body .fact dd a, :root:root body .more, :root:root body .pest-list a { position: relative; }
+  :root:root body .site-footer li a::after, :root:root body .more::after, :root:root body .pest-list a::after { content: ""; position: absolute; inset: -4px -8px; }
+  :root:root body .link-list a::after, :root:root body .lead a::after, :root:root body .faq-item p a::after, :root:root body .fact dd a::after { content: ""; position: absolute; inset: -8px -4px; }
+  :root:root body .ft-bottom a::after, :root:root body .hero-rating a::after { content: ""; position: absolute; inset: -12px -8px; }
+}
