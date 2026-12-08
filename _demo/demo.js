@@ -14047,7 +14047,7 @@ function setupPanelLinks() {
 /* The demo used to carry its own services, about, area and request tabs; those live on the
    main site now, so an old link to one of them goes straight to that page. */
 function openFromHash() {
-  let t = { request: "/contact", contact: "/contact", services: "/services", about: "/about", areas: "/#areas" }[(location.hash || "").slice(1)];
+  let t = { request: "/request", contact: "/contact", services: "/services", about: "/about", areas: "/#areas" }[(location.hash || "").slice(1)];
   if (t) location.replace(t);
 }
 function readReducedMotion() {

@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261208d"
-JS_V = "32"
+CSS_V = "20261208e"
+JS_V = "33"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -149,7 +149,7 @@ def closing():
         <p class="closing-text"><span class="lit">We’re a mobile service, so we come to you in Jonesboro, Lake City and nearby. Send your address and what you’re seeing. A photo helps.</span></p>
         <div class="btn-row closing-btns">
           <a class="btn btn-primary" href="{SMS}">Text to book {I['sms']}</a>
-          <a class="btn" href="{MAILTO}">Email us {I['mail']}</a>
+          <a class="btn" href="/request">Request service {I['next']}</a>
         </div>
       </div>
     </div>
@@ -334,7 +334,7 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
         <p class="lead">Mobile pest service for homes in Jonesboro, Lake City and the surrounding area. We treat the foundation, the eaves and the full yard. <a href="/demo">See how, in 3D</a>.</p>
         <div class="btn-row hero-btns">
           <a class="btn btn-primary" href="{SMS}">Text {PHONE_DISPLAY} {I['sms']}</a>
-          <a class="btn" href="{MAILTO}">Email us {I['mail']}</a>
+          <a class="btn" href="/request">Request service {I['next']}</a>
         </div>
         <p class="hero-rating"><a href="{GOOGLE}"><span class="stars" aria-hidden="true">★★★★★</span> 5.0 on Google, 9 reviews</a></p>
       </div>
@@ -500,7 +500,8 @@ about = f"""    <section class="page-hero plain about-hero" aria-labelledby="pag
 contact = f"""    <section class="page-hero plain" aria-labelledby="page-title">
       <div class="page-hero-body">
         <h1 class="h1" id="page-title">Book service</h1>
-        <p class="lead">Text or email is the fastest way to reach us. We’ll get back to you to set a time.</p>
+        <p class="lead">Fill out the request form, or text or email us. We’ll get back to you to set a time.</p>
+        <p class="req-link"><a class="swipe-go" href="/request"><span class="slide-text">Slide to request service</span><span class="slide-knob" aria-hidden="true">{I['next']}</span></a></p>
       </div>
     </section>
 
@@ -548,7 +549,7 @@ nf = """    <section class="page-hero plain" aria-labelledby="page-title">
         <div class="btn-row">
           <a class="btn btn-primary" href="/">Home</a>
           <a class="btn" href="/services">Services</a>
-          <a class="btn" href="/contact">Contact</a>
+          <a class="btn" href="/request">Request service</a>
         </div>
       </div>
     </section>
@@ -616,9 +617,68 @@ def spage_body(p):
 """ + (faq_block(p["faq"]) if p.get("faq") else "")
 
 
+# ======================= REQUEST SERVICE =======================
+_svc_boxes = "\n".join(
+    f'              <label class="req-svc"><input type="checkbox" name="svc" value="{t}"{" checked" if i == 0 else ""}><span><b>{t}</b><small>{d}</small></span></label>'
+    for i, (t, d) in enumerate(REQUEST_SERVICES))
+request_page = f"""    <section class="page-hero plain" aria-labelledby="page-title">
+      <div class="page-hero-body">
+        <h1 class="h1" id="page-title">Request service</h1>
+        <p class="lead">Fill this out and we’ll call you to schedule. No payment needed.</p>
+      </div>
+    </section>
+
+    <section class="section req-section">
+      <div class="wrap">
+        <div class="req-card" id="req">
+          <form id="req-form" class="req-form" method="post" action="#" novalidate data-db="{REQUEST_DB}" data-key="{REQUEST_KEY}" data-login="{LOGIN}">
+            <p class="req-msg" role="alert" hidden></p>
+            <fieldset>
+              <legend class="label">What do you need help with?</legend>
+              <div class="req-svcs">
+{_svc_boxes}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend class="label">Your info</legend>
+              <label class="req-f">Full name<input class="req-in" name="name" autocomplete="name" required></label>
+              <div class="req-2">
+                <label class="req-f">Mobile phone<input class="req-in" name="phone" type="tel" inputmode="tel" autocomplete="tel" required></label>
+                <label class="req-f">Email <small>optional</small><input class="req-in" name="email" type="email" inputmode="email" autocomplete="email"></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend class="label">Service address</legend>
+              <label class="req-f">Street address<input class="req-in" name="street" autocomplete="address-line1" required placeholder="House number and street"></label>
+              <div class="req-2">
+                <label class="req-f">City<input class="req-in" name="city" autocomplete="address-level2" placeholder="Jonesboro"></label>
+                <label class="req-f">ZIP<input class="req-in" name="zip" inputmode="numeric" maxlength="5" autocomplete="postal-code"></label>
+              </div>
+              <label class="req-f">Best time to reach you<select class="req-in" name="best_time"><option>Anytime</option><option>Morning</option><option>Afternoon</option><option>Evening</option></select></label>
+              <label class="req-f">Anything we should know? <small>optional</small><textarea class="req-in" name="notes" rows="3" placeholder="Pests you’re seeing, pets, gate codes"></textarea></label>
+            </fieldset>
+            <input class="req-hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <label class="req-check"><input type="checkbox" name="acct"><span><b>Also create an account</b><small>See your visits and service reports online. Needs your email.</small></span></label>
+            <label class="req-f req-pw" hidden>Choose a password <small>8 or more characters</small><input class="req-in" name="pw" type="password" autocomplete="new-password" minlength="8"></label>
+            <label class="req-check"><input type="checkbox" name="consent" required><span>All Season Pest Control may contact me by phone, text or email about this request.</span></label>
+            <button class="btn btn-primary req-go" type="submit">Request service {I['next']}</button>
+            <p class="req-fine">Rather text? <a href="{SMS}">{PHONE_DISPLAY}</a></p>
+          </form>
+          <div class="req-done" hidden>
+            <h2 class="h2">Thank you</h2>
+            <p class="req-done-text">We got your request and will call you to schedule.</p>
+            <p class="req-fine">Questions? Text or call <a href="{SMS}">{PHONE_DISPLAY}</a>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <script src="/js/request.js?v={JS_V}" defer></script>
+"""
+
+
 # ======================= PRIVACY =======================
 _priv = [
- ("This website", "Collects nothing: no forms, cookies, tracking or ads. The 3D Demo saves your progress on your device only."),
+ ("This website", "No cookies, tracking or ads. The request form sends what you enter to our customer system so we can call you. The 3D Demo saves progress on your device only."),
  ("Texts and email", "Used only to reply, quote and service you. Email runs on Microsoft 365."),
  ("Customer accounts", "Stored with Supabase. Emails go through Resend, alerts through your browser’s push service."),
  ("Backups", "Backed up every 8 hours to Supabase and GitHub, kept 30 days. Only our team sees your records."),
@@ -656,6 +716,8 @@ pages = {
                          f"Book pest control in Jonesboro and Lake City, AR. Text {PHONE_DISPLAY} or email {EMAIL}.", contact, cta=None),
     "privacy.html": page("/privacy", "Privacy Policy | All Season Pest Control",
                          "All Season Pest Control’s privacy policy: what the website, the customer app and our email collect, and who handles it.", privacy, cta=None),
+    "request.html": page("/request", "Request pest service | All Season Pest Control",
+                         "Request pest control in Jonesboro, Lake City, Brookland, Paragould and Bono, AR. Fill out the form and we’ll call you to schedule.", request_page, cta=None),
     "404.html": page("/404", "Page not found | All Season Pest Control", "Page not found.", nf, cta=None),
 }
 for p in SPAGES:
@@ -710,6 +772,7 @@ llms = f"""# All Season Pest Control
 - [Services]({SITE}/services): every service with what is covered
 """ + "\n".join(f"- [{x['title'].split(' | ')[0]}]({SITE}/{x['slug']}): {_plain(x['desc']).split('. Text')[0]}" for x in SPAGES) + f"""
 - [About Us]({SITE}/about): who we are
+- [Request service]({SITE}/request): request form
 - [Contact]({SITE}/contact): how to book
 
 ## Optional

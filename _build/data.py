@@ -8,7 +8,15 @@ SITE = "https://www.allseasonpestllc.com"
 PHONE_DISPLAY = "870-919-7114"
 PHONE_E164 = "+18709197114"
 EMAIL = "gmail@allseasonpestllc.com"
-LOGIN = "https://app.allseasonpestllc.com/"  # bugRoots: one login for the team CRM and the customer portal
+LOGIN = "https://app.allseasonpestllc.com/"
+# Request form (/request): sends each request into All Season's bugRoots database, the same `requests` table the app's own
+# request page uses. This is the public "anon" key the app already serves at app.allseasonpestllc.com/api/config; the
+# database only lets it add a request, not read anything.
+REQUEST_DB = "https://dzafqveyswgcbvyxzrie.supabase.co"
+REQUEST_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR6YWZxdmV5c3dnY2J2eXh6cmllIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDc3NTksImV4cCI6MjEwODk4Mzc1OX0.s_pTT61DzRnfqbOdBBhfPbZ_sx0XvwbreJ5gASgyPZk"
+REQUEST_SERVICES = [("General pest", "Ants, spiders, roaches, crickets and more"), ("Wasps", "Nests around eaves, decks and sheds"),
+  ("Rodents", "Mice, voles and rats"), ("Ticks & fleas", "Yard treatment, outside only"),
+  ("German roaches", "Targeted inside treatment"), ("Not sure", "Tell us what you’re seeing")]  # bugRoots: one login for the team CRM and the customer portal
 GOOGLE = "https://share.google/6zaQ4N0pLayfZ2dnY"
 
 

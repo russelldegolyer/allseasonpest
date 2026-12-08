@@ -4775,3 +4775,46 @@ body .privacy-list dd, body .privacy-head .lead { text-wrap: balance; }
   .faq-item p, .closing-text, figcaption, .checklist li, .person, .stat, .link-list li, p:not(.hero-rating)) { text-wrap: balance; }
 /* balancing stops working past about six lines, so long phone paragraphs use "pretty" instead */
 @media (max-width: 559px) { :root:root body main :is(.lead, .svc-intro) { text-wrap: pretty; } }
+
+/* ===== Request service page (/request, Dec 8 2026) =====
+   One graphite card on the charcoal page; fields 48 tall, 12 corners, hairline borders, 16px text so phones
+   don't zoom; service picks are tappable cards that turn red when chosen. 8 inside a group, 24 between groups. */
+.req-link { margin-top: 24px; max-width: 420px; }
+.req-section { padding-top: 0; }
+:root:root body .req-card { max-width: 720px; padding: 24px 16px; border: 1px solid var(--line); border-radius: 24px; background: var(--card); box-shadow: var(--sheen), var(--drop); }
+@media (min-width: 560px) { :root:root body .req-card { padding: 32px; } }
+.req-form { display: grid; gap: 24px; }
+.req-form fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 16px; }
+.req-form legend { padding: 0; margin-bottom: 8px; }
+.req-svcs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.req-svc, .req-check { position: relative; display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.req-svc { min-height: 72px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 255, 255, .03); transition: border-color .16s var(--ease), background .16s var(--ease); }
+.req-svc:has(input:checked) { border-color: rgba(210, 58, 43, .55); background: rgba(145, 24, 13, .16); }
+.req-svc b, .req-check b { display: block; color: var(--ink); font-weight: 500; font-size: 15px; line-height: 20px; }
+.req-svc small, .req-check small { display: block; margin-top: 4px; color: var(--ink-3); font-size: 13px; line-height: 16px; }
+.req-check span { color: var(--ink-1); font-size: 15px; line-height: 20px; }
+.req-form input[type=checkbox] { flex: none; appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; border: 1.5px solid var(--line-2); border-radius: 6px; background: rgba(0, 0, 0, .2); display: grid; place-items: center; transition: background .16s var(--ease), border-color .16s var(--ease); }
+.req-form input[type=checkbox]:checked { border-color: transparent; background: var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.2 3L15 6.5' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat; }
+.req-form input[type=checkbox]:focus-visible, .req-in:focus-visible { outline: 2px solid rgba(255, 255, 255, .6); outline-offset: 2px; }
+.req-f { display: block; color: var(--ink-1); font-size: 14px; line-height: 20px; }
+.req-f > .req-in { display: block; margin-top: 8px; }
+.req-card [hidden] { display: none !important; }
+.req-f small { margin-left: 4px; color: var(--ink-3); font-size: 13px; }
+.req-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.req-in { width: 100%; min-height: 48px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: #1c1c1e; color: var(--ink); font: 16px/24px var(--f); transition: border-color .16s var(--ease); }
+.req-in::placeholder { color: var(--ink-3); }
+.req-in:hover { border-color: var(--line-2); }
+select.req-in { appearance: none; -webkit-appearance: none; padding-right: 40px; background: #1c1c1e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 8l4 4 4-4' fill='none' stroke='%2393939a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 16px center/16px no-repeat; }
+textarea.req-in { min-height: 96px; resize: vertical; }
+.req-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+:root:root body .req-go { width: 100%; justify-content: space-between; }
+.req-go[disabled] { opacity: .6; cursor: default; }
+.req-fine { margin: 0; text-align: center; color: var(--ink-3); font-size: 14px; line-height: 20px; }
+.req-fine a { color: var(--ink); }
+.req-msg { margin: 0; padding: 12px 16px; border: 1px solid rgba(229, 72, 77, .45); border-radius: 12px; background: rgba(229, 72, 77, .12); color: #ffb4b0; font-size: 15px; line-height: 20px; }
+.req-done { display: grid; gap: 16px; padding: 16px 0; }
+.req-done-text { margin: 0; color: var(--ink-1); font-size: 17px; line-height: 28px; }
+@media (max-width: 400px) {
+  .req-svcs { grid-template-columns: 1fr; }
+  .req-svc { min-height: 0; }
+}
