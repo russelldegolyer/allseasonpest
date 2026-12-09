@@ -207,12 +207,20 @@
       if (!horiz) { el.classList.remove("nudge"); void el.offsetWidth; el.classList.add("nudge"); }
     });
     window.addEventListener("pageshow", reset);
-    // one small nudge the first time it scrolls into view, to show it moves
+    // a small nudge when it scrolls into view, then again every 5 s while it stays on screen,
+    // until it's been swiped. Pauses when off screen or the tab is hidden.
     if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      var seen = false, used = false, tick = 0;
+      function nudge() {
+        if (used || active || done || document.hidden) return;
+        el.classList.remove("nudge"); void el.offsetWidth; el.classList.add("nudge");
+      }
+      el.addEventListener("pointerdown", function (e) { if (e.pointerType !== "mouse") used = true; });
       var io = new IntersectionObserver(function (es) {
-        if (!es[0].isIntersecting) return;
-        io.disconnect();
-        setTimeout(function () { if (!active && !done) el.classList.add("nudge"); }, 350);
+        clearInterval(tick); tick = 0;
+        if (!es[0].isIntersecting || used) return;
+        if (!seen) { seen = true; setTimeout(nudge, 350); }
+        tick = setInterval(nudge, 5000);
       }, { threshold: 1 });
       io.observe(el);
     }
