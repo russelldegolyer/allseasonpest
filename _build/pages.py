@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261210c"
+CSS_V = "20261210e"
 JS_V = "34"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -717,6 +717,7 @@ privacy = f"""    <section class="privacy-page" aria-labelledby="page-title">
 # ======================= /products (hidden product guide) =======================
 # Reached only by typing the address: no links to it, not in the sitemap or llms.txt, noindex in the page
 # and in an X-Robots-Tag header (vercel.json). Content is PRODUCT_GROUPS / PRODUCT_PLAN in data.py.
+# Order on the page: shield and sword, how we spray, the full list, then each product in Russell's order.
 def _glue(t):
     """Join the last three words with no-break spaces so no paragraph ends on a 1-3 word line."""
     w = t.split(" ")
@@ -724,6 +725,11 @@ def _glue(t):
 
 
 _KIND = {"Shield": "shield", "Sword": "sword", "Shield + sword": "both", "Bait": "bait", "Growth regulator": "igr"}
+_ALL = [p for g in PRODUCT_GROUPS for p in g[3]]
+
+
+def _fact(p, key):
+    return next((v for k, v in p["facts"] if k == key), "")
 
 
 def prod_article(n, p):
@@ -740,8 +746,7 @@ def prod_article(n, p):
           <header class="prod-head">
             <span class="prod-n">{n:02d}</span>
             <h3 class="prod-name" id="{p['id']}-name">{p['name']}</h3>
-            <span class="prod-maker">{p['maker']}</span>
-            <span class="prod-kind kind-{_KIND[p['kind']]}">{p['kind']}</span>
+            <p class="prod-meta"><span>{p['maker']}</span><span class="prod-kind kind-{_KIND[p['kind']]}">{p['kind']}</span></p>
           </header>
           <dl class="prod-facts">
 {facts}
@@ -754,12 +759,12 @@ def prod_article(n, p):
 
 def prod_group(gid, title, note, items, start):
     arts = "".join(prod_article(start + i, p) for i, p in enumerate(items))
+    note_html = f"\n          <p>{_glue(note)}</p>" if note else ""
     return f"""    <section class="section prod-group" id="{gid}" aria-labelledby="{gid}-title">
       <div class="wrap">
-        <div class="prod-group-head">
-          <span class="label">{start:02d}–{start + len(items) - 1:02d}</span>
-          <h2 class="h2" id="{gid}-title">{title}</h2>
-          <p>{note}</p>
+        <div class="prod-sec-head">
+          <span class="prod-sec-n">{start:02d}–{start + len(items) - 1:02d}</span>
+          <h2 class="prod-sec-title" id="{gid}-title">{title}</h2>{note_html}
         </div>
 {arts}      </div>
     </section>
@@ -767,60 +772,98 @@ def prod_group(gid, title, note, items, start):
 
 
 _g = PRODUCT_GROUPS
-_n2 = 1 + len(_g[0][3])
-_n3 = _n2 + len(_g[1][3])
+_starts = [1, 1 + len(_g[0][3]), 1 + len(_g[0][3]) + len(_g[1][3])]
+_SHORT = {"taurus": "Fipronil 9.1%", "bifen": "Bifenthrin 0.2%", "fastcap": "Esfenvalerate 6.4% + prallethrin 1.6% + PBO 8%",
+          "tandem": "Thiamethoxam 11.6% + lambda-cyhalothrin 3.5%", "advion": "Indoxacarb 0.05% (ant) / 0.6% (roach)"}
+_rows = []
+for _gi, _grp in enumerate(_g):
+    for _i, _p in enumerate(_grp[3]):
+        _rows.append(f'            <li><a href="#{_p["id"]}"><span class="ix-n">{_starts[_gi] + _i:02d}</span>'
+                     f'<span class="ix-name">{_p["name"]}</span><span class="ix-active">{_SHORT.get(_p["id"], _fact(_p, "Active"))}</span>'
+                     f'<span class="ix-kind kind-{_KIND[_p["kind"]]}">{_p["kind"]}</span></a></li>')
+_plan = "".join(f'          <li><span class="plan-n">{i:02d}</span><div><h3 class="plan-name">{t}</h3><p>{_glue(d)}</p></div></li>\n'
+                for i, (t, d) in enumerate(PRODUCT_PLAN, 1))
 products_page = f"""    <section class="page-hero plain prod-hero" aria-labelledby="page-title">
       <div class="page-hero-body">
         <span class="label">Product guide</span>
         <h1 class="h1" id="page-title">Products</h1>
-        <p class="lead">Every product we use, in the order we’d buy them: why we use it, where it goes, and what it does inside a bug compared with inside a person or a pet.</p>
-        <nav class="prod-index" aria-label="On this page">
-          <a href="#lineup">Main lineup</a><a href="#shield-sword">Shield and sword</a><a href="#next">Next to buy</a><a href="#third">Third round</a><a href="#plan">Treatment plan</a>
-        </nav>
+        <p class="lead">What we spray, where, and why, with what each product does inside a bug and inside a person or pet.</p>
+        <ol class="prod-toc" aria-label="On this page">
+          <li><a href="#shield-sword"><span>A</span>Shield and sword</a></li>
+          <li><a href="#plan"><span>B</span>How we spray</a></li>
+          <li><a href="#list"><span>C</span>All products</a></li>
+          <li><a href="#lineup"><span>01</span>Main lineup</a></li>
+          <li><a href="#next"><span>04</span>Next to buy</a></li>
+          <li><a href="#third"><span>10</span>Third round</a></li>
+        </ol>
       </div>
     </section>
 
-""" + prod_group(*_g[0], 1) + f"""      <div class="wrap">
-        <p class="prod-callout"><span class="label">First treatment</span>{_glue("Demand or Taurus, no exceptions. No ants, we lean toward Demand. Any mention of ants, the first treatment is Taurus.")}</p>
-      </div>
-
-    <section class="section" id="shield-sword" aria-labelledby="ss-title">
+    <section class="section prod-intro" id="shield-sword" aria-labelledby="ss-title">
       <div class="wrap">
-        <div class="prod-group-head">
-          <span class="label">Two types</span>
-          <h2 class="h2" id="ss-title">Shield and sword</h2>
+        <div class="prod-sec-head">
+          <span class="prod-sec-n">A</span>
+          <h2 class="prod-sec-title" id="ss-title">Shield and sword</h2>
+          <p>Every product we spray is one of two types.</p>
         </div>
         <div class="ss-grid">
-          <div class="ss-card ss-shield">
-            <h3 class="ss-name">Shield: repellent</h3>
-            <p>{_glue("A shield keeps the house safe. It puts a barrier around the outside, and while it does kill some bugs, its main job is to protect. Repellent products are pyrethroids: the chemical name ends in <span class=nw>“-thrin”</span>, like lambda-cyhalothrin and bifenthrin.")}</p>
-            <p class="ss-shelf"><span class="label">On our shelf</span>{_glue("Lambda-cyhalothrin (Demand, and half of Tandem), bifenthrin (Bifen), deltamethrin (Delta Dust), prallethrin (Wasp-Freeze II, FastCap). Esfenvalerate in Onslaught has no <span class=nw>“-thrin”</span> in its name, but it’s a pyrethroid too.")}</p>
+          <div class="ss-col">
+            <h3 class="ss-name kind-shield">Shield <span>repellent</span></h3>
+            <p>{_glue("A shield keeps the house safe. It puts a barrier around the outside, and it kills some bugs, but its main job is to protect. Repellents are pyrethroids, and their chemical names end in <span class=nw>“-thrin”</span>.")}</p>
+            <dl class="ss-shelf">
+              <div><dt>Lambda-cyhalothrin</dt><dd>Demand CS, Tandem</dd></div>
+              <div><dt>Bifenthrin</dt><dd>Bifen L/P</dd></div>
+              <div><dt>Deltamethrin</dt><dd>Delta Dust</dd></div>
+              <div><dt>Prallethrin</dt><dd>Wasp-Freeze II, Onslaught FastCap</dd></div>
+              <div><dt>Esfenvalerate</dt><dd>Onslaught, Onslaught FastCap (a pyrethroid without the “-thrin”)</dd></div>
+            </dl>
           </div>
-          <div class="ss-card ss-sword">
-            <h3 class="ss-name">Sword: non-repellent</h3>
-            <p>{_glue("If there are ants, we need a sword. Bugs can’t tell a non-repellent is there, so they walk through it, eat it and carry it home to the rest of the colony. Our first sword is Taurus.")}</p>
-            <p class="ss-shelf"><span class="label">On our shelf</span>{_glue("Fipronil (Taurus), dinotefuran (Alpine WSG, Alpine PT), thiamethoxam (the other half of Tandem). The baits work the same way: indoxacarb (Advion) and boric acid (Niban).")}</p>
+          <div class="ss-col">
+            <h3 class="ss-name kind-sword">Sword <span>non-repellent</span></h3>
+            <p>{_glue("If there are ants, we need a sword. Bugs can’t tell a non-repellent is there, so they walk through it, eat it and carry it home to the colony. Our sword for a first treatment is Taurus.")}</p>
+            <dl class="ss-shelf">
+              <div><dt>Fipronil</dt><dd>Taurus SC</dd></div>
+              <div><dt>Dinotefuran</dt><dd>Alpine WSG, Alpine PT</dd></div>
+              <div><dt>Thiamethoxam</dt><dd>Tandem</dd></div>
+              <div><dt>Indoxacarb</dt><dd>Advion gel (bait)</dd></div>
+              <div><dt>Boric acid</dt><dd>Niban (bait)</dd></div>
+            </dl>
           </div>
         </div>
-        <p class="prod-callout"><span class="label">Required</span>{_glue("Demand, Alpine WSG and Taurus are the three required products for a pest control company starting out. No exceptions.")}</p>
       </div>
     </section>
 
-""" + prod_group(*_g[1], _n2) + prod_group(*_g[2], _n3) + f"""
     <section class="section" id="plan" aria-labelledby="plan-title">
       <div class="wrap">
-        <div class="prod-group-head">
-          <span class="label">How we use them</span>
-          <h2 class="h2" id="plan-title">Treatment plan</h2>
+        <div class="prod-sec-head">
+          <span class="prod-sec-n">B</span>
+          <h2 class="prod-sec-title" id="plan-title">How we spray</h2>
+          <p>{_glue("Demand, Alpine WSG and Taurus are the three products every pest control company needs to start. No exceptions. This is how we use them.")}</p>
         </div>
         <ol class="plan-steps">
-""" + "".join(f'          <li><span class="plan-n">{i:02d}</span><div><h3 class="plan-name">{t}</h3><p>{_glue(d)}</p></div></li>\n' for i, (t, d) in enumerate(PRODUCT_PLAN, 1)) + f"""        </ol>
-        <p class="prod-callout"><span class="label">Taurus limit</span>{_glue("Taurus can only be used twice a year. The label caps it at two applications a year at 0.06%.")}</p>
-        <p class="prod-callout"><span class="label">Groups</span>{_glue("Demand, Onslaught FastCap and the lambda-cyhalothrin in Tandem are all Group 3A pyrethroids. The thiamethoxam in Tandem (Group 4A) is what brings a different mode of action when a house keeps calling us back.")}</p>
-        <p class="prod-fine">{_glue("Rates and limits are from the current labels as of December 2026. The label on the container is the law; if it differs from this page, follow the label.")}</p>
+{_plan}        </ol>
+        <dl class="prod-rules">
+          <div><dt>Taurus limit</dt><dd>{_glue("Twice a year, no more. The label caps it at two applications a year at 0.06%.")}</dd></div>
+          <div><dt>Groups</dt><dd>{_glue("Demand, Onslaught FastCap and the lambda-cyhalothrin in Tandem are all Group 3A pyrethroids. The thiamethoxam in Tandem (Group 4A) is what changes the mode of action when a house keeps calling us back.")}</dd></div>
+          <div><dt>Labels</dt><dd>{_glue("Rates and limits on this page are from the current labels as of December 2026. If a label differs from this page, follow the label.")}</dd></div>
+        </dl>
       </div>
     </section>
-"""
+
+    <section class="section" id="list" aria-labelledby="list-title">
+      <div class="wrap">
+        <div class="prod-sec-head">
+          <span class="prod-sec-n">C</span>
+          <h2 class="prod-sec-title" id="list-title">All products</h2>
+        </div>
+        <ol class="prod-ix">
+          <li class="ix-head" aria-hidden="true"><span class="ix-n">No.</span><span class="ix-name">Product</span><span class="ix-active">Active</span><span class="ix-kind">Type</span></li>
+""" + "\n".join(_rows) + """
+        </ol>
+      </div>
+    </section>
+
+""" + "".join(prod_group(*grp, _starts[i]) for i, grp in enumerate(_g))
 
 
 pages = {

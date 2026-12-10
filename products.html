@@ -23,7 +23,7 @@
   <link rel="icon" type="image/png" href="/img/icon-192.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/css/site.min.css?v=20261210c">
+  <link rel="stylesheet" href="/css/site.min.css?v=20261210e">
   <script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
@@ -59,26 +59,111 @@
       <div class="page-hero-body">
         <span class="label">Product guide</span>
         <h1 class="h1" id="page-title">Products</h1>
-        <p class="lead">Every product we use, in the order we’d buy them: why we use it, where it goes, and what it does inside a bug compared with inside a person or a pet.</p>
-        <nav class="prod-index" aria-label="On this page">
-          <a href="#lineup">Main lineup</a><a href="#shield-sword">Shield and sword</a><a href="#next">Next to buy</a><a href="#third">Third round</a><a href="#plan">Treatment plan</a>
-        </nav>
+        <p class="lead">What we spray, where, and why, with what each product does inside a bug and inside a person or pet.</p>
+        <ol class="prod-toc" aria-label="On this page">
+          <li><a href="#shield-sword"><span>A</span>Shield and sword</a></li>
+          <li><a href="#plan"><span>B</span>How we spray</a></li>
+          <li><a href="#list"><span>C</span>All products</a></li>
+          <li><a href="#lineup"><span>01</span>Main lineup</a></li>
+          <li><a href="#next"><span>04</span>Next to buy</a></li>
+          <li><a href="#third"><span>10</span>Third round</a></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section prod-intro" id="shield-sword" aria-labelledby="ss-title">
+      <div class="wrap">
+        <div class="prod-sec-head">
+          <span class="prod-sec-n">A</span>
+          <h2 class="prod-sec-title" id="ss-title">Shield and sword</h2>
+          <p>Every product we spray is one of two types.</p>
+        </div>
+        <div class="ss-grid">
+          <div class="ss-col">
+            <h3 class="ss-name kind-shield">Shield <span>repellent</span></h3>
+            <p>A shield keeps the house safe. It puts a barrier around the outside, and it kills some bugs, but its main job is to protect. Repellents are pyrethroids, and their chemical names end in <span class=nw>“-thrin”</span>.</p>
+            <dl class="ss-shelf">
+              <div><dt>Lambda-cyhalothrin</dt><dd>Demand CS, Tandem</dd></div>
+              <div><dt>Bifenthrin</dt><dd>Bifen L/P</dd></div>
+              <div><dt>Deltamethrin</dt><dd>Delta Dust</dd></div>
+              <div><dt>Prallethrin</dt><dd>Wasp-Freeze II, Onslaught FastCap</dd></div>
+              <div><dt>Esfenvalerate</dt><dd>Onslaught, Onslaught FastCap (a pyrethroid without the “-thrin”)</dd></div>
+            </dl>
+          </div>
+          <div class="ss-col">
+            <h3 class="ss-name kind-sword">Sword <span>non-repellent</span></h3>
+            <p>If there are ants, we need a sword. Bugs can’t tell a non-repellent is there, so they walk through it, eat it and carry it home to the colony. Our sword for a first treatment is Taurus.</p>
+            <dl class="ss-shelf">
+              <div><dt>Fipronil</dt><dd>Taurus SC</dd></div>
+              <div><dt>Dinotefuran</dt><dd>Alpine WSG, Alpine PT</dd></div>
+              <div><dt>Thiamethoxam</dt><dd>Tandem</dd></div>
+              <div><dt>Indoxacarb</dt><dd>Advion gel (bait)</dd></div>
+              <div><dt>Boric acid</dt><dd>Niban (bait)</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="plan" aria-labelledby="plan-title">
+      <div class="wrap">
+        <div class="prod-sec-head">
+          <span class="prod-sec-n">B</span>
+          <h2 class="prod-sec-title" id="plan-title">How we spray</h2>
+          <p>Demand, Alpine WSG and Taurus are the three products every pest control company needs to start. No exceptions. This is how we use them.</p>
+        </div>
+        <ol class="plan-steps">
+          <li><span class="plan-n">01</span><div><h3 class="plan-name">First service</h3><p>Demand or Taurus. No exceptions. With no ants we lean toward Demand. Any mention of ants, the first treatment is Taurus.</p></div></li>
+          <li><span class="plan-n">02</span><div><h3 class="plan-name">Every regular visit after that</h3><p>Demand. Every time. We don’t rotate it for gimmicks or seasons.</p></div></li>
+          <li><span class="plan-n">03</span><div><h3 class="plan-name">First reservice request</h3><p>The reservice gets Onslaught FastCap.</p></div></li>
+          <li><span class="plan-n">04</span><div><h3 class="plan-name">The next three regular visits</h3><p>Tandem instead of Demand. Watch how many reservices come in over those three visits, then go back to Demand.</p></div></li>
+        </ol>
+        <dl class="prod-rules">
+          <div><dt>Taurus limit</dt><dd>Twice a year, no more. The label caps it at two applications a year at 0.06%.</dd></div>
+          <div><dt>Groups</dt><dd>Demand, Onslaught FastCap and the lambda-cyhalothrin in Tandem are all Group 3A pyrethroids. The thiamethoxam in Tandem (Group 4A) is what changes the mode of action when a house keeps calling us back.</dd></div>
+          <div><dt>Labels</dt><dd>Rates and limits on this page are from the current labels as of December 2026. If a label differs from this page, follow the label.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section" id="list" aria-labelledby="list-title">
+      <div class="wrap">
+        <div class="prod-sec-head">
+          <span class="prod-sec-n">C</span>
+          <h2 class="prod-sec-title" id="list-title">All products</h2>
+        </div>
+        <ol class="prod-ix">
+          <li class="ix-head" aria-hidden="true"><span class="ix-n">No.</span><span class="ix-name">Product</span><span class="ix-active">Active</span><span class="ix-kind">Type</span></li>
+            <li><a href="#demand"><span class="ix-n">01</span><span class="ix-name">Demand CS</span><span class="ix-active">Lambda-cyhalothrin 9.7%</span><span class="ix-kind kind-shield">Shield</span></a></li>
+            <li><a href="#alpine-wsg"><span class="ix-n">02</span><span class="ix-name">Alpine WSG</span><span class="ix-active">Dinotefuran 40%</span><span class="ix-kind kind-sword">Sword</span></a></li>
+            <li><a href="#taurus"><span class="ix-n">03</span><span class="ix-name">Taurus SC</span><span class="ix-active">Fipronil 9.1%</span><span class="ix-kind kind-sword">Sword</span></a></li>
+            <li><a href="#bifen"><span class="ix-n">04</span><span class="ix-name">Bifen L/P granules</span><span class="ix-active">Bifenthrin 0.2%</span><span class="ix-kind kind-shield">Shield</span></a></li>
+            <li><a href="#delta-dust"><span class="ix-n">05</span><span class="ix-name">Delta Dust</span><span class="ix-active">Deltamethrin 0.05%</span><span class="ix-kind kind-shield">Shield</span></a></li>
+            <li><a href="#fastcap"><span class="ix-n">06</span><span class="ix-name">Onslaught FastCap</span><span class="ix-active">Esfenvalerate 6.4% + prallethrin 1.6% + PBO 8%</span><span class="ix-kind kind-shield">Shield</span></a></li>
+            <li><a href="#niban"><span class="ix-n">07</span><span class="ix-name">Niban granular bait</span><span class="ix-active">Orthoboric acid 5%</span><span class="ix-kind kind-bait">Bait</span></a></li>
+            <li><a href="#wasp-freeze"><span class="ix-n">08</span><span class="ix-name">Wasp-Freeze II</span><span class="ix-active">Prallethrin 0.1%</span><span class="ix-kind kind-shield">Shield</span></a></li>
+            <li><a href="#contrac"><span class="ix-n">09</span><span class="ix-name">Contrac All-Weather Blox</span><span class="ix-active">Bromadiolone 0.005%</span><span class="ix-kind kind-bait">Bait</span></a></li>
+            <li><a href="#tandem"><span class="ix-n">10</span><span class="ix-name">Tandem</span><span class="ix-active">Thiamethoxam 11.6% + lambda-cyhalothrin 3.5%</span><span class="ix-kind kind-both">Shield + sword</span></a></li>
+            <li><a href="#onslaught"><span class="ix-n">11</span><span class="ix-name">Onslaught</span><span class="ix-active">Esfenvalerate 6.4%</span><span class="ix-kind kind-shield">Shield</span></a></li>
+            <li><a href="#nyguard"><span class="ix-n">12</span><span class="ix-name">NyGuard IGR</span><span class="ix-active">Pyriproxyfen 10%</span><span class="ix-kind kind-igr">Growth regulator</span></a></li>
+            <li><a href="#advion"><span class="ix-n">13</span><span class="ix-name">Advion gel</span><span class="ix-active">Indoxacarb 0.05% (ant) / 0.6% (roach)</span><span class="ix-kind kind-bait">Bait</span></a></li>
+            <li><a href="#alpine-pt"><span class="ix-n">14</span><span class="ix-name">Alpine PT (pressurized can)</span><span class="ix-active">Dinotefuran 0.5%</span><span class="ix-kind kind-sword">Sword</span></a></li>
+        </ol>
       </div>
     </section>
 
     <section class="section prod-group" id="lineup" aria-labelledby="lineup-title">
       <div class="wrap">
-        <div class="prod-group-head">
-          <span class="label">01–03</span>
-          <h2 class="h2" id="lineup-title">Main lineup</h2>
-          <p>The three every pest control company starts with. No exceptions.</p>
+        <div class="prod-sec-head">
+          <span class="prod-sec-n">01–03</span>
+          <h2 class="prod-sec-title" id="lineup-title">Main lineup</h2>
+          <p>Required to start. Demand outside, Alpine inside, Taurus for ants.</p>
         </div>
         <article class="prod" id="demand" aria-labelledby="demand-name">
           <header class="prod-head">
             <span class="prod-n">01</span>
             <h3 class="prod-name" id="demand-name">Demand CS</h3>
-            <span class="prod-maker">Syngenta</span>
-            <span class="prod-kind kind-shield">Shield</span>
+            <p class="prod-meta"><span>Syngenta</span><span class="prod-kind kind-shield">Shield</span></p>
           </header>
           <dl class="prod-facts">
             <div><dt>Active</dt><dd>Lambda-cyhalothrin 9.7%</dd></div>
@@ -99,8 +184,7 @@
           <header class="prod-head">
             <span class="prod-n">02</span>
             <h3 class="prod-name" id="alpine-wsg-name">Alpine WSG</h3>
-            <span class="prod-maker">BASF</span>
-            <span class="prod-kind kind-sword">Sword</span>
+            <p class="prod-meta"><span>BASF</span><span class="prod-kind kind-sword">Sword</span></p>
           </header>
           <dl class="prod-facts">
             <div><dt>Active</dt><dd>Dinotefuran 40%</dd></div>
@@ -111,7 +195,7 @@
             <div><dt>Where we use it</dt><dd>Inside: cracks, crevices, voids and spot treatments</dd></div>
           </dl>
           <div class="prod-text">
-            <div><h4 class="label">Why we use it</h4><p>Our inside product. It’s a sword: bugs can’t detect it, so they walk straight through it and carry it back to where they hide. It dissolves completely and dries clear. The EPA gave dinotefuran Reduced Risk status for public health use.</p></div>
+            <div><h4 class="label">Why we use it</h4><p>Our inside product. Bugs can’t detect it, so they walk straight through it and carry it back to where they hide. It dissolves completely and dries clear. The EPA gave dinotefuran Reduced Risk status for public health use.</p></div>
             <div><h4 class="label">In the bug</h4><p>Dinotefuran locks onto the nicotinic acetylcholine receptors in the insect’s central nervous system and keeps the nerve switched on. Ants and roaches that touch it or eat it pass it to others before they die.</p></div>
             <div><h4 class="label">In people and pets</h4><p>Neonicotinoids barely bind our version of that receptor. Nicotine carries a positive charge at body pH, which fits the mammal receptor; dinotefuran stays uncharged and has a nitro tip that fits the insect receptor instead. Rat oral LD50 is about 2,450 mg/kg, which is low toxicity, and rats clear 88% or more of a dose in their urine. Highly toxic to bees.</p></div>
             <div><h4 class="label">Label notes</h4><ul><li>Dinotefuran dissolves easily in water and the label warns it can reach groundwater. Keep it out of drains and off soil that drains to water.</li></ul></div>
@@ -121,8 +205,7 @@
           <header class="prod-head">
             <span class="prod-n">03</span>
             <h3 class="prod-name" id="taurus-name">Taurus SC</h3>
-            <span class="prod-maker">Control Solutions</span>
-            <span class="prod-kind kind-sword">Sword</span>
+            <p class="prod-meta"><span>Control Solutions</span><span class="prod-kind kind-sword">Sword</span></p>
           </header>
           <dl class="prod-facts">
             <div><dt>Active</dt><dd>Fipronil 9.1%, the same active as Termidor</dd></div>
@@ -133,7 +216,7 @@
             <div><dt>Where we use it</dt><dd>Outside: 1 ft up and 1 ft out where the ground meets the foundation</dd></div>
           </dl>
           <div class="prod-text">
-            <div><h4 class="label">Why we use it</h4><p>The sword for ants, and the first treatment any time a customer mentions ants. Ants can’t detect fipronil, so foragers walk through the band, carry it home and spread it through the colony.</p></div>
+            <div><h4 class="label">Why we use it</h4><p>The first treatment any time a customer mentions ants. Ants can’t detect fipronil, so foragers walk through the band, carry it home and spread it through the colony.</p></div>
             <div><h4 class="label">In the bug</h4><p>Fipronil blocks the chloride channels that calm insect nerves, both the GABA-gated ones and the glutamate-gated ones. The nerves can’t switch off and the insect dies from overexcitement. It works slowly enough that an ant makes it home first.</p></div>
             <div><h4 class="label">In people and pets</h4><p>Fipronil binds insect GABA channels much more tightly than ours, and glutamate-gated chloride channels don’t exist in mammals at all. Pure fipronil is moderately toxic if swallowed (rat oral LD50 97 mg/kg), and it lingers in body fat, so it leaves the blood slowly. Sunlight breaks it down into fipronil-desulfinyl, which is 9 to 10 times more active at the mammal channel than fipronil itself. Very toxic to fish and water insects, and dangerous to bees.</p></div>
             <div><h4 class="label">Label notes</h4><ul><li>Two applications a year, at most. The label caps it at two a year at 0.06%. (A newer label allows four a year at half strength, 0.03%.)</li><li>Indoors, only into wall voids.</li><li>No treatments while it’s raining. Doors and windows next to the band stay shut while spraying.</li></ul></div>
@@ -141,45 +224,17 @@
         </article>
       </div>
     </section>
-      <div class="wrap">
-        <p class="prod-callout"><span class="label">First treatment</span>Demand or Taurus, no exceptions. No ants, we lean toward Demand. Any mention of ants, the first treatment is Taurus.</p>
-      </div>
-
-    <section class="section" id="shield-sword" aria-labelledby="ss-title">
-      <div class="wrap">
-        <div class="prod-group-head">
-          <span class="label">Two types</span>
-          <h2 class="h2" id="ss-title">Shield and sword</h2>
-        </div>
-        <div class="ss-grid">
-          <div class="ss-card ss-shield">
-            <h3 class="ss-name">Shield: repellent</h3>
-            <p>A shield keeps the house safe. It puts a barrier around the outside, and while it does kill some bugs, its main job is to protect. Repellent products are pyrethroids: the chemical name ends in <span class=nw>“-thrin”</span>, like lambda-cyhalothrin and bifenthrin.</p>
-            <p class="ss-shelf"><span class="label">On our shelf</span>Lambda-cyhalothrin (Demand, and half of Tandem), bifenthrin (Bifen), deltamethrin (Delta Dust), prallethrin (Wasp-Freeze II, FastCap). Esfenvalerate in Onslaught has no <span class=nw>“-thrin”</span> in its name, but it’s a pyrethroid too.</p>
-          </div>
-          <div class="ss-card ss-sword">
-            <h3 class="ss-name">Sword: non-repellent</h3>
-            <p>If there are ants, we need a sword. Bugs can’t tell a non-repellent is there, so they walk through it, eat it and carry it home to the rest of the colony. Our first sword is Taurus.</p>
-            <p class="ss-shelf"><span class="label">On our shelf</span>Fipronil (Taurus), dinotefuran (Alpine WSG, Alpine PT), thiamethoxam (the other half of Tandem). The baits work the same way: indoxacarb (Advion) and boric acid (Niban).</p>
-          </div>
-        </div>
-        <p class="prod-callout"><span class="label">Required</span>Demand, Alpine WSG and Taurus are the three required products for a pest control company starting out. No exceptions.</p>
-      </div>
-    </section>
-
     <section class="section prod-group" id="next" aria-labelledby="next-title">
       <div class="wrap">
-        <div class="prod-group-head">
-          <span class="label">04–09</span>
-          <h2 class="h2" id="next-title">Next to buy</h2>
-          <p>The second set of products to add.</p>
+        <div class="prod-sec-head">
+          <span class="prod-sec-n">04–09</span>
+          <h2 class="prod-sec-title" id="next-title">Next to buy</h2>
         </div>
         <article class="prod" id="bifen" aria-labelledby="bifen-name">
           <header class="prod-head">
             <span class="prod-n">04</span>
             <h3 class="prod-name" id="bifen-name">Bifen L/P granules</h3>
-            <span class="prod-maker">Control Solutions</span>
-            <span class="prod-kind kind-shield">Shield</span>
+            <p class="prod-meta"><span>Control Solutions</span><span class="prod-kind kind-shield">Shield</span></p>
           </header>
           <dl class="prod-facts">
             <div><dt>Active</dt><dd>Bifenthrin 0.2% on sand</dd></div>
@@ -190,7 +245,7 @@
             <div><dt>Where we use it</dt><dd>Lawn and mulch beds around the house</dd></div>
           </dl>
           <div class="prod-text">
-            <div><h4 class="label">Why we use it</h4><p>Carries the shield into the yard and beds, down into the soil and thatch where a spray doesn’t reach. Labeled for ants, fleas, ticks, chinch bugs, mole crickets and other lawn pests.</p></div>
+            <div><h4 class="label">Why we use it</h4><p>Puts bifenthrin into the soil and thatch of the yard and beds, where a spray doesn’t reach. Labeled for ants, fleas, ticks, chinch bugs, mole crickets and other lawn pests.</p></div>
             <div><h4 class="label">In the bug</h4><p>Same as every pyrethroid: holds the sodium channels in the nerves open. The granules release bifenthrin as they’re watered in.</p></div>
             <div><h4 class="label">In people and pets</h4><p>Pure bifenthrin is moderately toxic to rats if swallowed (oral LD50 53 to 210 mg/kg) and low through the skin (over 2,000 mg/kg). The granule is 0.2% active and almost all sand. Mammals break bifenthrin’s ester bond quickly; fish can’t, which is why it’s highly toxic to fish. Very highly toxic to bees. It binds tightly to soil, but soil that washes off can carry it into water.</p></div>
             <div><h4 class="label">Label notes</h4><ul><li>At rates over 0.34 lb active per acre, water it in right away.</li></ul></div>
@@ -200,8 +255,7 @@
           <header class="prod-head">
             <span class="prod-n">05</span>
             <h3 class="prod-name" id="delta-dust-name">Delta Dust</h3>
-            <span class="prod-maker">Envu (formerly Bayer)</span>
-            <span class="prod-kind kind-shield">Shield</span>
+            <p class="prod-meta"><span>Envu (formerly Bayer)</span><span class="prod-kind kind-shield">Shield</span></p>
           </header>
           <dl class="prod-facts">
             <div><dt>Active</dt><dd>Deltamethrin 0.05%</dd></div>
@@ -219,8 +273,7 @@
           <header class="prod-head">
             <span class="prod-n">06</span>
             <h3 class="prod-name" id="fastcap-name">Onslaught FastCap</h3>
-            <span class="prod-maker">MGK</span>
-            <span class="prod-kind kind-shield">Shield</span>
+            <p class="prod-meta"><span>MGK</span><span class="prod-kind kind-shield">Shield</span></p>
           </header>
           <dl class="prod-facts">
             <div><dt>Active</dt><dd>Esfenvalerate 6.4%, prallethrin 1.6%, piperonyl butoxide (PBO) 8.0%</dd></div>
@@ -231,7 +284,7 @@
             <div><dt>Where we use it</dt><dd>The first reservice request, inside and out</dd></div>
           </dl>
           <div class="prod-text">
-            <div><h4 class="label">Why we use it</h4><p>Three jobs in one jug. Prallethrin knocks bugs down fast, the esfenvalerate capsules keep killing after that, and PBO shuts down the enzymes bugs use to break pyrethroids down. On a reservice the customer needs to see dead bugs now, and this does it.</p></div>
+            <div><h4 class="label">Why we use it</h4><p>Prallethrin knocks bugs down fast, the esfenvalerate capsules keep killing after that, and PBO shuts down the enzymes bugs use to break pyrethroids down. A customer who calls for a reservice needs to see dead bugs right away.</p></div>
             <div><h4 class="label">In the bug</h4><p>Both actives hold the sodium channels in the nerves open. PBO blocks the bug’s P450 enzymes, its main way of breaking down pyrethroids, which helps against bugs that have built up resistance.</p></div>
             <div><h4 class="label">In people and pets</h4><p>Esfenvalerate is a pyrethroid even though its name doesn’t end in <span class="nw">“-thrin”</span>. It’s moderately toxic to rats if swallowed (oral LD50 88.5 mg/kg). PBO slows pyrethroid breakdown in mammals too, so wear the gear the label calls for. Contains petroleum distillates.</p></div>
             <div><h4 class="label">Label notes</h4><ul><li>Don’t fog it or use it as a space spray.</li></ul></div>
@@ -241,8 +294,7 @@
           <header class="prod-head">
             <span class="prod-n">07</span>
             <h3 class="prod-name" id="niban-name">Niban granular bait</h3>
-            <span class="prod-maker">Nisus</span>
-            <span class="prod-kind kind-bait">Bait</span>
+            <p class="prod-meta"><span>Nisus</span><span class="prod-kind kind-bait">Bait</span></p>
           </header>
           <dl class="prod-facts">
             <div><dt>Active</dt><dd>Orthoboric acid 5%</dd></div>
@@ -252,7 +304,7 @@
             <div><dt>Where we use it</dt><dd>Scattered along the perimeter and in beds where ants trail</dd></div>
           </dl>
           <div class="prod-text">
-            <div><h4 class="label">Why we use it</h4><p>For ants. It’s a bait, not a spray: workers carry it home as food. Also labeled for carpenter ants, roaches, crickets, earwigs, silverfish, snails and slugs. Not for fire ants.</p></div>
+            <div><h4 class="label">Why we use it</h4><p>Ant bait. Workers carry it home as food. Also labeled for carpenter ants, roaches, crickets, earwigs, silverfish, snails and slugs. Not for fire ants.</p></div>
             <div><h4 class="label">In the bug</h4><p>Boric acid is a stomach poison. It damages the gut and the insect starves over 3 to 10 days, slow enough for workers to feed it to the colony. It also scratches the waxy outer coat.</p></div>
             <div><h4 class="label">In people and pets</h4><p>Low toxicity to people (EPA Toxicity Category III), barely absorbed through unbroken skin, and practically nontoxic to birds and fish. The bait is only 5% boric acid.</p></div>
           </div>
@@ -261,8 +313,7 @@
           <header class="prod-head">
             <span class="prod-n">08</span>
             <h3 class="prod-name" id="wasp-freeze-name">Wasp-Freeze II</h3>
-            <span class="prod-maker">BASF</span>
-            <span class="prod-kind kind-shield">Shield</span>
+            <p class="prod-meta"><span>BASF</span><span class="prod-kind kind-shield">Shield</span></p>
           </header>
           <dl class="prod-facts">
             <div><dt>Active</dt><dd>Prallethrin 0.1%</dd></div>
@@ -272,7 +323,7 @@
             <div><dt>Where we use it</dt><dd>Outdoors, attics and crawl spaces only</dd></div>
           </dl>
           <div class="prod-text">
-            <div><h4 class="label">Why we use it</h4><p>Reaches a nest from 15 ft away and knocks wasps down on contact. Labeled for bees, hornets, yellowjackets, wasps and spiders. Rated to 49,300 volts, so it can be used near electrical. Wasps are included with general pest service.</p></div>
+            <div><h4 class="label">Why we use it</h4><p>Reaches a nest from 15 ft away and knocks wasps down on contact. Labeled for bees, hornets, yellowjackets, wasps and spiders. Rated to 49,300 volts, so it can be used near electrical.</p></div>
             <div><h4 class="label">In the bug</h4><p>Prallethrin is a fast-knockdown pyrethroid: it hits the nerve sodium channels within seconds.</p></div>
             <div><h4 class="label">In people and pets</h4><p>The can is 99.9% carrier, mostly petroleum distillate. Swallowed, it can be fatal if it gets into the airways. Flammable aerosol. The original Wasp Freeze used d-trans allethrin and phenothrin; Wasp-Freeze II uses prallethrin.</p></div>
           </div>
@@ -281,8 +332,7 @@
           <header class="prod-head">
             <span class="prod-n">09</span>
             <h3 class="prod-name" id="contrac-name">Contrac All-Weather Blox</h3>
-            <span class="prod-maker">Bell Laboratories</span>
-            <span class="prod-kind kind-bait">Bait</span>
+            <p class="prod-meta"><span>Bell Laboratories</span><span class="prod-kind kind-bait">Bait</span></p>
           </header>
           <dl class="prod-facts">
             <div><dt>Active</dt><dd>Bromadiolone 0.005%</dd></div>
@@ -303,17 +353,15 @@
     </section>
     <section class="section prod-group" id="third" aria-labelledby="third-title">
       <div class="wrap">
-        <div class="prod-group-head">
-          <span class="label">10–14</span>
-          <h2 class="h2" id="third-title">Third round</h2>
-          <p>What we add after that.</p>
+        <div class="prod-sec-head">
+          <span class="prod-sec-n">10–14</span>
+          <h2 class="prod-sec-title" id="third-title">Third round</h2>
         </div>
         <article class="prod" id="tandem" aria-labelledby="tandem-name">
           <header class="prod-head">
             <span class="prod-n">10</span>
             <h3 class="prod-name" id="tandem-name">Tandem</h3>
-            <span class="prod-maker">Syngenta</span>
-            <span class="prod-kind kind-both">Shield + sword</span>
+            <p class="prod-meta"><span>Syngenta</span><span class="prod-kind kind-both">Shield + sword</span></p>
           </header>
           <dl class="prod-facts">
             <div><dt>Active</dt><dd>Thiamethoxam 11.6%, lambda-cyhalothrin 3.5% (microencapsulated)</dd></div>
@@ -323,7 +371,7 @@
             <div><dt>Where we use it</dt><dd>Same places as Demand, for the three regular visits after a first reservice request</dd></div>
           </dl>
           <div class="prod-text">
-            <div><h4 class="label">Why we use it</h4><p>A shield and a sword in one jug. The lambda-cyhalothrin repels and kills on contact like Demand, and the thiamethoxam adds a second mode of action that bugs can’t detect. It’s how we change groups when a house keeps having activity.</p></div>
+            <div><h4 class="label">Why we use it</h4><p>Shield and sword together. The lambda-cyhalothrin repels and kills on contact like Demand, and the thiamethoxam adds a second mode of action that bugs can’t detect. This is where we change groups when a house keeps having activity.</p></div>
             <div><h4 class="label">In the bug</h4><p>Inside the insect, thiamethoxam is converted to clothianidin, which switches on the nicotinic receptors in the nerves. The lambda-cyhalothrin works on the sodium channels, as in Demand.</p></div>
             <div><h4 class="label">In people and pets</h4><p>Thiamethoxam is low in toxicity to rats if swallowed (oral LD50 1,563 mg/kg). Rats absorb it fast and clear it mostly in their urine; about 10% of a dose becomes clothianidin. Like other neonicotinoids it binds the mammal receptor poorly. The lambda-cyhalothrin half is covered under Demand. Highly toxic to bees.</p></div>
           </div>
@@ -332,8 +380,7 @@
           <header class="prod-head">
             <span class="prod-n">11</span>
             <h3 class="prod-name" id="onslaught-name">Onslaught</h3>
-            <span class="prod-maker">MGK</span>
-            <span class="prod-kind kind-shield">Shield</span>
+            <p class="prod-meta"><span>MGK</span><span class="prod-kind kind-shield">Shield</span></p>
           </header>
           <dl class="prod-facts">
             <div><dt>Active</dt><dd>Esfenvalerate 6.4%</dd></div>
@@ -354,8 +401,7 @@
           <header class="prod-head">
             <span class="prod-n">12</span>
             <h3 class="prod-name" id="nyguard-name">NyGuard IGR</h3>
-            <span class="prod-maker">MGK</span>
-            <span class="prod-kind kind-igr">Growth regulator</span>
+            <p class="prod-meta"><span>MGK</span><span class="prod-kind kind-igr">Growth regulator</span></p>
           </header>
           <dl class="prod-facts">
             <div><dt>Active</dt><dd>Pyriproxyfen 10%</dd></div>
@@ -364,7 +410,7 @@
             <div><dt>Where we use it</dt><dd>Roach jobs: German, Asian and brown-banded roaches</dd></div>
           </dl>
           <div class="prod-text">
-            <div><h4 class="label">Why we use it</h4><p>It doesn’t kill the roaches you can see. It stops the next generation: young roaches can’t become breeding adults, egg laying drops, and fewer eggs hatch. It goes in the tank with a spray that kills the adults.</p></div>
+            <div><h4 class="label">Why we use it</h4><p>Stops the next generation instead of killing the roaches you see: young roaches can’t become breeding adults, egg laying drops, and fewer eggs hatch. It goes in the tank with a spray that kills the adults.</p></div>
             <div><h4 class="label">In the bug</h4><p>Pyriproxyfen mimics juvenile hormone, the signal that keeps an insect young. Present at the wrong time, it keeps nymphs from making the final molt into adults that can breed, and leaves deformed adults.</p></div>
             <div><h4 class="label">In people and pets</h4><p>Mammals don’t use juvenile hormone, so there’s nothing in us for it to act on. Practically nontoxic to mammals, birds and adult bees; lab animals only show liver effects at doses above 5,000 mg/kg. Highly toxic to fish.</p></div>
           </div>
@@ -373,8 +419,7 @@
           <header class="prod-head">
             <span class="prod-n">13</span>
             <h3 class="prod-name" id="advion-name">Advion gel</h3>
-            <span class="prod-maker">Syngenta</span>
-            <span class="prod-kind kind-bait">Bait</span>
+            <p class="prod-meta"><span>Syngenta</span><span class="prod-kind kind-bait">Bait</span></p>
           </header>
           <dl class="prod-facts">
             <div><dt>Active</dt><dd>Indoxacarb: 0.05% in the ant gel, 0.6% in the cockroach gel</dd></div>
@@ -384,7 +429,7 @@
             <div><dt>Where we use it</dt><dd>On ant trails, and in the cracks and hinges where roaches hide</dd></div>
           </dl>
           <div class="prod-text">
-            <div><h4 class="label">Why we use it</h4><p>A sword in bait form. The kill is delayed, so ants carry it back to the colony. Roaches go home to die, and the roaches that eat them get a dose too.</p></div>
+            <div><h4 class="label">Why we use it</h4><p>A non-repellent bait. The kill is delayed, so ants carry it back to the colony. Roaches go home to die, and the roaches that eat them get a dose too.</p></div>
             <div><h4 class="label">In the bug</h4><p>Indoxacarb is a pro-insecticide. Enzymes in the insect’s gut convert it to its active form, which blocks the sodium channels in the nerves. The insect stops feeding, becomes paralyzed and dies.</p></div>
             <div><h4 class="label">In people and pets</h4><p>Mammals make that conversion much less efficiently and break indoxacarb down other ways. Rat oral LD50 is about 1,730 mg/kg for males, which is low; female rats are more sensitive. Highly toxic to bees.</p></div>
             <div><h4 class="label">Label notes</h4><ul><li>Don’t put gel where a residual spray just went, and don’t spray over gel. A shield on top of a bait keeps bugs from eating it.</li><li>The cockroach gel label says not to treat areas that children and pets can easily reach.</li></ul></div>
@@ -394,8 +439,7 @@
           <header class="prod-head">
             <span class="prod-n">14</span>
             <h3 class="prod-name" id="alpine-pt-name">Alpine PT (pressurized can)</h3>
-            <span class="prod-maker">BASF</span>
-            <span class="prod-kind kind-sword">Sword</span>
+            <p class="prod-meta"><span>BASF</span><span class="prod-kind kind-sword">Sword</span></p>
           </header>
           <dl class="prod-facts">
             <div><dt>Active</dt><dd>Dinotefuran 0.5%</dd></div>
@@ -405,29 +449,11 @@
             <div><dt>Where we use it</dt><dd>Inside: straight into cracks, crevices and voids</dd></div>
           </dl>
           <div class="prod-text">
-            <div><h4 class="label">Why we use it</h4><p>Alpine in a can. No mixing, so it goes straight into a crack or void on the spot. Same non-repellent chemistry as Alpine WSG. Labeled for ants including carpenter, fire and pharaoh ants, roaches, stink bugs and more. Buy PT Alpine Pressurized Insecticide (EPA Reg. <span class="nw">499-531</span>); the Flea &amp; Bed Bug and Fly Bait cans are different products.</p></div>
+            <div><h4 class="label">Why we use it</h4><p>Ready to use, with no mixing: it goes straight into a crack or void. Same non-repellent chemistry as Alpine WSG. Labeled for ants including carpenter, fire and pharaoh ants, roaches, stink bugs and more. Buy PT Alpine Pressurized Insecticide (EPA Reg. <span class="nw">499-531</span>); the Flea &amp; Bed Bug and Fly Bait cans are different products.</p></div>
             <div><h4 class="label">In the bug</h4><p>Same as Alpine WSG: dinotefuran keeps the insect’s nicotinic receptors switched on.</p></div>
             <div><h4 class="label">In people and pets</h4><p>Dinotefuran is covered under Alpine WSG. The can itself is an extremely flammable aerosol, causes serious eye irritation, and the vapor can cause drowsiness or dizziness. Toxic to honey bees.</p></div>
           </div>
         </article>
-      </div>
-    </section>
-
-    <section class="section" id="plan" aria-labelledby="plan-title">
-      <div class="wrap">
-        <div class="prod-group-head">
-          <span class="label">How we use them</span>
-          <h2 class="h2" id="plan-title">Treatment plan</h2>
-        </div>
-        <ol class="plan-steps">
-          <li><span class="plan-n">01</span><div><h3 class="plan-name">First service</h3><p>Demand or Taurus. No exceptions. We lean toward Demand when there are no ants; any mention of ants and the first treatment is Taurus.</p></div></li>
-          <li><span class="plan-n">02</span><div><h3 class="plan-name">Every regular visit after that</h3><p>Demand. Every time. We don’t rotate it for gimmicks or seasons.</p></div></li>
-          <li><span class="plan-n">03</span><div><h3 class="plan-name">First reservice request</h3><p>The reservice gets Onslaught FastCap.</p></div></li>
-          <li><span class="plan-n">04</span><div><h3 class="plan-name">The next three regular visits</h3><p>Tandem instead of Demand. Watch how many reservices come in over those three visits, then go back to Demand.</p></div></li>
-        </ol>
-        <p class="prod-callout"><span class="label">Taurus limit</span>Taurus can only be used twice a year. The label caps it at two applications a year at 0.06%.</p>
-        <p class="prod-callout"><span class="label">Groups</span>Demand, Onslaught FastCap and the lambda-cyhalothrin in Tandem are all Group 3A pyrethroids. The thiamethoxam in Tandem (Group 4A) is what brings a different mode of action when a house keeps calling us back.</p>
-        <p class="prod-fine">Rates and limits are from the current labels as of December 2026. The label on the container is the law; if it differs from this page, follow the label.</p>
       </div>
     </section>
   </main>
