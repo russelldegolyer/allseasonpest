@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261209a"
+CSS_V = "20261210c"
 JS_V = "34"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -38,7 +38,7 @@ def chips_from(html):
 
 def head(title, desc, path, preload_hero=False):
     url = SITE + path
-    og = {"/": "home", "/404": "home", "/privacy": "home", }.get(path, path.strip("/"))
+    og = {"/": "home", "/404": "home", "/privacy": "home", "/products": "home"}.get(path, path.strip("/"))
     og_alt = f"{title.split(' | ')[0]}. All Season Pest Control, Jonesboro, Arkansas. Text 870-919-7114."
     ld = f'\n  <script type="application/ld+json">{json.dumps(LD)}</script>\n  <script type="application/ld+json">{json.dumps(FAQ_LD)}</script>' if path == "/" else ""
     sp = next((x for x in SPAGES if "/" + x["slug"] == path), None)
@@ -68,7 +68,8 @@ def head(title, desc, path, preload_hero=False):
         if kind == "ContactPage":
             pg["@graph"][0]["mainEntity"] = {"@id": SITE + "/#business"}
         ld = f'\n  <script type="application/ld+json">{json.dumps(pg)}</script>'
-    canon = '<meta name="robots" content="noindex">' if path == "/404" else f'<link rel="canonical" href="{url}">'
+    canon = {"/404": '<meta name="robots" content="noindex">',
+             "/products": '<meta name="robots" content="noindex, nofollow">'}.get(path, f'<link rel="canonical" href="{url}">')
     pre = ""
     if preload_hero:
         pre = ('\n  <link rel="preload" as="image" type="image/avif" imagesrcset="/img/photos/spray-480.avif 480w, /img/photos/spray-700.avif 700w, '
@@ -713,6 +714,115 @@ privacy = f"""    <section class="privacy-page" aria-labelledby="page-title">
 """
 
 
+# ======================= /products (hidden product guide) =======================
+# Reached only by typing the address: no links to it, not in the sitemap or llms.txt, noindex in the page
+# and in an X-Robots-Tag header (vercel.json). Content is PRODUCT_GROUPS / PRODUCT_PLAN in data.py.
+def _glue(t):
+    """Join the last three words with no-break spaces so no paragraph ends on a 1-3 word line."""
+    w = t.split(" ")
+    return t if len(w) < 5 else " ".join(w[:-3]) + " " + " ".join(w[-3:])
+
+
+_KIND = {"Shield": "shield", "Sword": "sword", "Shield + sword": "both", "Bait": "bait", "Growth regulator": "igr"}
+
+
+def prod_article(n, p):
+    facts = "\n".join(f'            <div><dt>{k}</dt><dd>{_glue(v)}</dd></div>' for k, v in p["facts"])
+    blocks = [("Why we use it", p["why"]), ("In the rodent" if p["id"] == "contrac" else "In the bug", p["bug"]),
+              ("In people and pets", p["body"])]
+    text = "".join(f'\n            <div><h4 class="label">{h}</h4><p>{_glue(t)}</p></div>' for h, t in blocks)
+    if p.get("label"):
+        text += '\n            <div><h4 class="label">Label notes</h4><ul>' + "".join(f"<li>{_glue(x)}</li>" for x in p["label"]) + "</ul></div>"
+    if p.get("extra"):
+        h, t = p["extra"]
+        text += f'\n            <div class="prod-extra"><h4 class="label">{h}</h4><p>{_glue(t)}</p></div>'
+    return f"""        <article class="prod" id="{p['id']}" aria-labelledby="{p['id']}-name">
+          <header class="prod-head">
+            <span class="prod-n">{n:02d}</span>
+            <h3 class="prod-name" id="{p['id']}-name">{p['name']}</h3>
+            <span class="prod-maker">{p['maker']}</span>
+            <span class="prod-kind kind-{_KIND[p['kind']]}">{p['kind']}</span>
+          </header>
+          <dl class="prod-facts">
+{facts}
+          </dl>
+          <div class="prod-text">{text}
+          </div>
+        </article>
+"""
+
+
+def prod_group(gid, title, note, items, start):
+    arts = "".join(prod_article(start + i, p) for i, p in enumerate(items))
+    return f"""    <section class="section prod-group" id="{gid}" aria-labelledby="{gid}-title">
+      <div class="wrap">
+        <div class="prod-group-head">
+          <span class="label">{start:02d}–{start + len(items) - 1:02d}</span>
+          <h2 class="h2" id="{gid}-title">{title}</h2>
+          <p>{note}</p>
+        </div>
+{arts}      </div>
+    </section>
+"""
+
+
+_g = PRODUCT_GROUPS
+_n2 = 1 + len(_g[0][3])
+_n3 = _n2 + len(_g[1][3])
+products_page = f"""    <section class="page-hero plain prod-hero" aria-labelledby="page-title">
+      <div class="page-hero-body">
+        <span class="label">Product guide</span>
+        <h1 class="h1" id="page-title">Products</h1>
+        <p class="lead">Every product we use, in the order we’d buy them: why we use it, where it goes, and what it does inside a bug compared with inside a person or a pet.</p>
+        <nav class="prod-index" aria-label="On this page">
+          <a href="#lineup">Main lineup</a><a href="#shield-sword">Shield and sword</a><a href="#next">Next to buy</a><a href="#third">Third round</a><a href="#plan">Treatment plan</a>
+        </nav>
+      </div>
+    </section>
+
+""" + prod_group(*_g[0], 1) + f"""      <div class="wrap">
+        <p class="prod-callout"><span class="label">First treatment</span>{_glue("Demand or Taurus, no exceptions. No ants, we lean toward Demand. Any mention of ants, the first treatment is Taurus.")}</p>
+      </div>
+
+    <section class="section" id="shield-sword" aria-labelledby="ss-title">
+      <div class="wrap">
+        <div class="prod-group-head">
+          <span class="label">Two types</span>
+          <h2 class="h2" id="ss-title">Shield and sword</h2>
+        </div>
+        <div class="ss-grid">
+          <div class="ss-card ss-shield">
+            <h3 class="ss-name">Shield: repellent</h3>
+            <p>{_glue("A shield keeps the house safe. It puts a barrier around the outside, and while it does kill some bugs, its main job is to protect. Repellent products are pyrethroids: the chemical name ends in <span class=nw>“-thrin”</span>, like lambda-cyhalothrin and bifenthrin.")}</p>
+            <p class="ss-shelf"><span class="label">On our shelf</span>{_glue("Lambda-cyhalothrin (Demand, and half of Tandem), bifenthrin (Bifen), deltamethrin (Delta Dust), prallethrin (Wasp-Freeze II, FastCap). Esfenvalerate in Onslaught has no <span class=nw>“-thrin”</span> in its name, but it’s a pyrethroid too.")}</p>
+          </div>
+          <div class="ss-card ss-sword">
+            <h3 class="ss-name">Sword: non-repellent</h3>
+            <p>{_glue("If there are ants, we need a sword. Bugs can’t tell a non-repellent is there, so they walk through it, eat it and carry it home to the rest of the colony. Our first sword is Taurus.")}</p>
+            <p class="ss-shelf"><span class="label">On our shelf</span>{_glue("Fipronil (Taurus), dinotefuran (Alpine WSG, Alpine PT), thiamethoxam (the other half of Tandem). The baits work the same way: indoxacarb (Advion) and boric acid (Niban).")}</p>
+          </div>
+        </div>
+        <p class="prod-callout"><span class="label">Required</span>{_glue("Demand, Alpine WSG and Taurus are the three required products for a pest control company starting out. No exceptions.")}</p>
+      </div>
+    </section>
+
+""" + prod_group(*_g[1], _n2) + prod_group(*_g[2], _n3) + f"""
+    <section class="section" id="plan" aria-labelledby="plan-title">
+      <div class="wrap">
+        <div class="prod-group-head">
+          <span class="label">How we use them</span>
+          <h2 class="h2" id="plan-title">Treatment plan</h2>
+        </div>
+        <ol class="plan-steps">
+""" + "".join(f'          <li><span class="plan-n">{i:02d}</span><div><h3 class="plan-name">{t}</h3><p>{_glue(d)}</p></div></li>\n' for i, (t, d) in enumerate(PRODUCT_PLAN, 1)) + f"""        </ol>
+        <p class="prod-callout"><span class="label">Taurus limit</span>{_glue("Taurus can only be used twice a year. The label caps it at two applications a year at 0.06%.")}</p>
+        <p class="prod-callout"><span class="label">Groups</span>{_glue("Demand, Onslaught FastCap and the lambda-cyhalothrin in Tandem are all Group 3A pyrethroids. The thiamethoxam in Tandem (Group 4A) is what brings a different mode of action when a house keeps calling us back.")}</p>
+        <p class="prod-fine">{_glue("Rates and limits are from the current labels as of December 2026. The label on the container is the law; if it differs from this page, follow the label.")}</p>
+      </div>
+    </section>
+"""
+
+
 pages = {
     "index.html": page("/", "Pest Control in Jonesboro &amp; Lake City, AR | All Season",
                        "Mobile pest control for homes in Jonesboro, Lake City and Northeast Arkansas. General pest, rodents, wasps, ticks and fleas, and German roaches. Text 870-919-7114 to book.",
@@ -727,6 +837,8 @@ pages = {
                          "All Season Pest Control’s privacy policy: what the website, the customer app and our email collect, and who handles it.", privacy, cta=None),
     "request.html": page("/request", "Request pest service | All Season Pest Control",
                          "Request pest control in Jonesboro, Lake City, Brookland, Paragould and Bono, AR. Fill out the form and we’ll call you to schedule.", request_page, cta=None),
+    "products.html": page("/products", "Product guide | All Season Pest Control",
+                          "The products All Season Pest Control uses, why and where we use them, and how each one works.", products_page, cta=None),
     "404.html": page("/404", "Page not found | All Season Pest Control", "Page not found.", nf, cta=None),
 }
 for p in SPAGES:
