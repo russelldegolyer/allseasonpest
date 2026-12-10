@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261208f"
+CSS_V = "20261209a"
 JS_V = "34"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -151,6 +151,10 @@ def closing():
           <a class="btn btn-primary" href="{SMS}">Text to book {I['sms']}</a>
           <a class="btn" href="/request">Request service {I['next']}</a>
         </div>
+        <ul class="assure" aria-label="What you get">
+          <li>Unlimited free re-services</li>
+          <li>General pest every two months</li>
+        </ul>
       </div>
     </div>
   </section>
@@ -630,6 +634,11 @@ request_page = f"""    <section class="page-hero plain" aria-labelledby="page-ti
 
     <section class="section req-section">
       <div class="wrap">
+        <ol class="req-steps" aria-label="How it works">
+          <li><span class="mono">01</span><b>Request</b></li>
+          <li><span class="mono">02</span><b>We call</b></li>
+          <li><span class="mono">03</span><b>We treat</b></li>
+        </ol>
         <div class="req-card" id="req">
           <form id="req-form" class="req-form" method="post" action="#" novalidate data-db="{REQUEST_DB}" data-key="{REQUEST_KEY}" data-login="{LOGIN}">
             <p class="req-msg" role="alert" hidden></p>
