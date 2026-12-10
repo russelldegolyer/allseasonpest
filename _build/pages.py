@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261210e"
+CSS_V = "20261210f"
 JS_V = "34"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -733,26 +733,37 @@ def _fact(p, key):
 
 
 def prod_article(n, p):
-    facts = "\n".join(f'            <div><dt>{k}</dt><dd>{_glue(v)}</dd></div>' for k, v in p["facts"])
-    blocks = [("Why we use it", p["why"]), ("In the rodent" if p["id"] == "contrac" else "In the bug", p["bug"]),
-              ("In people and pets", p["body"])]
-    text = "".join(f'\n            <div><h4 class="label">{h}</h4><p>{_glue(t)}</p></div>' for h, t in blocks)
-    if p.get("label"):
-        text += '\n            <div><h4 class="label">Label notes</h4><ul>' + "".join(f"<li>{_glue(x)}</li>" for x in p["label"]) + "</ul></div>"
+    short, how = PRODUCT_LEARN[p["id"]]
+    facts = "\n".join(f'              <div><dt>{k}</dt><dd>{_glue(v)}</dd></div>' for k, v in p["facts"])
+    top = [("Why we use it", p["why"]), ("How to apply it", how)]
+    text = "".join(f'\n            <div><h4 class="label">{h}</h4><p>{_glue(t)}</p></div>' for h, t in top)
     if p.get("extra"):
         h, t = p["extra"]
         text += f'\n            <div class="prod-extra"><h4 class="label">{h}</h4><p>{_glue(t)}</p></div>'
+    deep = [("In the rodent" if p["id"] == "contrac" else "In the bug", p["bug"]), ("In people and pets", p["body"])]
+    more = "".join(f'\n              <div><h4 class="label">{h}</h4><p>{_glue(t)}</p></div>' for h, t in deep)
+    if p.get("label"):
+        more += '\n              <div><h4 class="label">Label notes</h4><ul>' + "".join(f"<li>{_glue(x)}</li>" for x in p["label"]) + "</ul></div>"
     return f"""        <article class="prod" id="{p['id']}" aria-labelledby="{p['id']}-name">
           <header class="prod-head">
             <span class="prod-n">{n:02d}</span>
             <h3 class="prod-name" id="{p['id']}-name">{p['name']}</h3>
             <p class="prod-meta"><span>{p['maker']}</span><span class="prod-kind kind-{_KIND[p['kind']]}">{p['kind']}</span></p>
           </header>
-          <dl class="prod-facts">
-{facts}
-          </dl>
+          <p class="prod-short">{_glue(short)}</p>
           <div class="prod-text">{text}
           </div>
+          <details class="prod-more">
+            <summary>Label facts</summary>
+            <dl class="prod-facts">
+{facts}
+            </dl>
+          </details>
+          <details class="prod-more">
+            <summary>How it works, in the bug and in people</summary>
+            <div class="prod-text">{more}
+            </div>
+          </details>
         </article>
 """
 
@@ -783,26 +794,42 @@ for _gi, _grp in enumerate(_g):
                      f'<span class="ix-kind kind-{_KIND[_p["kind"]]}">{_p["kind"]}</span></a></li>')
 _plan = "".join(f'          <li><span class="plan-n">{i:02d}</span><div><h3 class="plan-name">{t}</h3><p>{_glue(d)}</p></div></li>\n'
                 for i, (t, d) in enumerate(PRODUCT_PLAN, 1))
+_terms = "\n".join(f'          <div><dt>{k}</dt><dd>{_glue(v)}</dd></div>' for k, v in PRODUCT_TERMS)
+_start = "\n".join(f'          <div><dt>{k}</dt><dd>{_glue(v)}</dd></div>' for k, v in PRODUCT_START)
 products_page = f"""    <section class="page-hero plain prod-hero" aria-labelledby="page-title">
       <div class="page-hero-body">
         <span class="label">Product guide</span>
         <h1 class="h1" id="page-title">Products</h1>
-        <p class="lead">What we spray, where, and why, with what each product does inside a bug and inside a person or pet.</p>
+        <p class="lead">{_glue("What we spray, where, and why. Written for a new tech or sales rep learning the products, and for anyone starting a pest control business who wants to know what the job actually is.")}</p>
         <ol class="prod-toc" aria-label="On this page">
-          <li><a href="#shield-sword"><span>A</span>Shield and sword</a></li>
-          <li><a href="#plan"><span>B</span>How we spray</a></li>
-          <li><a href="#list"><span>C</span>All products</a></li>
-          <li><a href="#lineup"><span>01</span>Main lineup</a></li>
-          <li><a href="#next"><span>04</span>Next to buy</a></li>
-          <li><a href="#third"><span>10</span>Third round</a></li>
+          <li><a href="#start"><span>A</span>Start here</a></li>
+          <li><a href="#shield-sword"><span>B</span>Shield and sword</a></li>
+          <li><a href="#plan"><span>C</span>How we spray</a></li>
+          <li><a href="#starting"><span>D</span>Starting a business</a></li>
+          <li><a href="#terms"><span>E</span>Words you’ll hear</a></li>
+          <li><a href="#list"><span>F</span>All products</a></li>
         </ol>
+      </div>
+    </section>
+
+    <section class="section" id="start" aria-labelledby="start-title">
+      <div class="wrap">
+        <div class="prod-sec-head">
+          <span class="prod-sec-n">A</span>
+          <h2 class="prod-sec-title" id="start-title">Start here</h2>
+        </div>
+        <div class="prod-read">
+          <p>{_glue("You don’t need to learn all fourteen products at once. Learn shield and sword, learn the three products we start with, and learn how we use them. That covers most houses on most days.")}</p>
+          <p>{_glue("Each product below starts with one plain line, why we use it and how to apply it. Under that are two sections you can open: the facts from the label, and how the chemical works inside a bug compared with inside a person or pet. Open those when you want the detail.")}</p>
+          <p>{_glue("If anything on this page ever disagrees with the label on the container, the label wins.")}</p>
+        </div>
       </div>
     </section>
 
     <section class="section prod-intro" id="shield-sword" aria-labelledby="ss-title">
       <div class="wrap">
         <div class="prod-sec-head">
-          <span class="prod-sec-n">A</span>
+          <span class="prod-sec-n">B</span>
           <h2 class="prod-sec-title" id="ss-title">Shield and sword</h2>
           <p>Every product we spray is one of two types.</p>
         </div>
@@ -836,7 +863,7 @@ products_page = f"""    <section class="page-hero plain prod-hero" aria-labelled
     <section class="section" id="plan" aria-labelledby="plan-title">
       <div class="wrap">
         <div class="prod-sec-head">
-          <span class="prod-sec-n">B</span>
+          <span class="prod-sec-n">C</span>
           <h2 class="prod-sec-title" id="plan-title">How we spray</h2>
           <p>{_glue("Demand, Alpine WSG and Taurus are the three products every pest control company needs to start. No exceptions. This is how we use them.")}</p>
         </div>
@@ -850,10 +877,35 @@ products_page = f"""    <section class="page-hero plain prod-hero" aria-labelled
       </div>
     </section>
 
+    <section class="section" id="starting" aria-labelledby="starting-title">
+      <div class="wrap">
+        <div class="prod-sec-head">
+          <span class="prod-sec-n">D</span>
+          <h2 class="prod-sec-title" id="starting-title">Starting a business</h2>
+          <p>{_glue("If you’re starting a pest control company, this is what the work takes.")}</p>
+        </div>
+        <dl class="prod-rules">
+{_start}
+        </dl>
+      </div>
+    </section>
+
+    <section class="section" id="terms" aria-labelledby="terms-title">
+      <div class="wrap">
+        <div class="prod-sec-head">
+          <span class="prod-sec-n">E</span>
+          <h2 class="prod-sec-title" id="terms-title">Words you’ll hear</h2>
+        </div>
+        <dl class="prod-rules">
+{_terms}
+        </dl>
+      </div>
+    </section>
+
     <section class="section" id="list" aria-labelledby="list-title">
       <div class="wrap">
         <div class="prod-sec-head">
-          <span class="prod-sec-n">C</span>
+          <span class="prod-sec-n">F</span>
           <h2 class="prod-sec-title" id="list-title">All products</h2>
         </div>
         <ol class="prod-ix">

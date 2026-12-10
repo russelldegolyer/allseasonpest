@@ -477,3 +477,59 @@ PRODUCT_PLAN = [
   ("First reservice request", "The reservice gets Onslaught FastCap."),
   ("The next three regular visits", "Tandem instead of Demand. Watch how many reservices come in over those three visits, then go back to Demand."),
 ]
+
+# /products, the learner layer (Dec 10 2026): for a new tech or sales rep, or someone starting a pest business.
+# Each product gets a one-line plain version and how to apply it; the chemistry folds away under it.
+PRODUCT_LEARN = {
+  "demand": ("The spray that goes around the outside of every house, every visit. It keeps bugs out.",
+             "Mix it in a pump or backpack sprayer at the label rate. Spray a band on the soil and mulch out from the foundation, up the foundation about 2 ft, the underside of the eaves, and a thin line around doors and windows. Not in the rain."),
+  "alpine-wsg": ("The inside spray. Bugs can’t tell it’s there, so they carry it back to where they hide.",
+                 "Dissolve it in water in a hand sprayer. Use low pressure and a narrow stream into cracks and crevices: along baseboards, under sinks, behind appliances, around door frames and into voids. Spot treatments, not wall-to-wall spraying."),
+  "taurus": ("The ant product. It’s the first treatment any time ants come up, and it can only go down twice a year.",
+             "Mix 0.8 fl oz per gallon. Spray a coarse, low-pressure band 1 ft up the foundation and 1 ft out on the ground, all the way around the house. Keep doors and windows shut while you spray, and don’t spray in the rain."),
+  "bifen": ("Granules for the lawn and flower beds.",
+            "Load a broadcast spreader and walk the lawn and beds at the label rate, then water it in. Keep granules off driveways and sidewalks, and sweep stray ones back onto the grass."),
+  "delta-dust": ("A waterproof dust for the gaps and voids a spray can’t reach.",
+                 "Use a bulb or bellows duster. A light puff leaves a thin coat in a weep hole, crack or wall void. Too much dust and bugs walk around it instead of through it."),
+  "fastcap": ("The callback spray. It kills fast, so the customer sees results the same day.",
+              "Mix it like any concentrate and treat where the customer is seeing activity, inside and out. No more than once every 7 days, and never as a fog."),
+  "niban": ("Ant bait in granules.",
+            "Scatter it lightly along the foundation and in beds where ants are trailing. Don’t spray over it or right next to it, or the ants won’t take it."),
+  "wasp-freeze": ("The can for wasp nests.",
+                  "Stand back, up to 15 ft, and soak the nest. Late in the day works best, when most of the wasps are home. Outdoors, in attics and in crawl spaces only."),
+  "contrac": ("Rodent bait blocks that go inside locked stations.",
+              "Slide the blocks onto the rods inside a locking station, lock it, and stake it down along a wall where rodents travel. Check every station on every visit and replace bait that’s been eaten or has gone bad."),
+  "tandem": ("Our step-up spray when a house keeps calling us back.",
+             "It goes on the same places as Demand. We use it for the three regular visits after a first reservice request, then go back to Demand."),
+  "onslaught": ("A long-lasting spray without the fast knockdown of FastCap.",
+                "Mix 0.5 to 1 fl oz per gallon, in water only. Spray surfaces, cracks and crevices, or inject it into wall voids."),
+  "nyguard": ("Birth control for roaches. It goes in the tank with your roach spray.",
+              "Add it to the sprayer along with the product that kills the adults, at the label rate, and treat roach areas as usual."),
+  "advion": ("Gel bait for ants and roaches.",
+             "Put small dots, about ¼ inch, or short lines on ant trails and in the cracks and hinges where roaches hide. Several small placements work better than one big glob. Never on a surface you just sprayed."),
+  "alpine-pt": ("The same chemistry as Alpine WSG, ready to use in a can.",
+                "Put the straw tip right into the crack or void and give it a short burst. It’s flammable, so keep it away from pilot lights and open flames."),
+}
+
+PRODUCT_TERMS = [
+  ("Active ingredient", "The chemical that does the work. The percentage on the label is how much of the product it makes up."),
+  ("Repellent", "A product bugs notice and avoid. We call it a shield."),
+  ("Non-repellent", "A product bugs can’t detect, so they walk through it and carry it home. We call it a sword."),
+  ("Residual", "How long a product keeps working after it dries."),
+  ("Mode of action", "How a product kills. Products are sorted into numbered groups by mode of action (IRAC groups); products in the same group kill the same way."),
+  ("Signal word", "The hazard of the product as sold, printed on the front of the label: Caution is the lowest, then Warning, then Danger."),
+  ("LD50", "The dose that kills half of the test animals, in milligrams per kilogram of body weight. A higher number means less toxic."),
+  ("Crack-and-crevice", "Treating into gaps and seams with a narrow stream or a straw tip, instead of spraying open surfaces."),
+  ("Perimeter band", "The strip treated around the outside of the house, on the ground and up the foundation."),
+  ("Bait", "Food mixed with a slow-acting active. Bugs eat it and carry it back to the nest."),
+  ("Reservice", "A free trip back between regular visits when a customer is still seeing bugs."),
+  ("The label", "The legal instructions printed on the product. It sets where, how much and how often you can apply it. The label is the law."),
+]
+
+PRODUCT_START = [
+  ("Buy these first", "Demand CS, Alpine WSG and Taurus SC. Demand covers the outside, Alpine covers the inside, and Taurus handles ants. Everything else on this page you add as the work calls for it."),
+  ("Get licensed", "You need a state license to apply pesticides for pay, and many of these products are sold only to licensed applicators. Check with your state’s pesticide agency before your first job."),
+  ("Basic gear", "A pump or backpack sprayer for each product you mix, so one doesn’t contaminate the other. A bulb or bellows duster. A broadcast spreader. Locking bait stations and stakes. Gloves, eye protection and long sleeves, plus anything else the label calls for."),
+  ("Read every label", "Before you use a product the first time, read the whole label: rates, where it can and can’t go, how often, and what to wear. The numbers on this page come from the labels, but the label on your container is the one that counts."),
+  ("The job itself", "Find out what the customer is seeing and where. Treat the outside with a shield, treat inside where there’s activity, bait where sprays don’t fit, and come back on schedule. If a customer is still seeing bugs between visits, go back out."),
+]

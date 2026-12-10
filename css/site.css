@@ -4926,3 +4926,23 @@ body:has(.prod-hero) { padding-bottom: 0; }
   .ss-grid { margin-left: 72px; }
   .prod-ix { margin-left: 72px; }
 }
+/* learner layer: plain line first, chemistry folded into two open-able sections */
+:root:root body .prod-short { margin: 16px 0 0; max-width: 40em; font-size: 20px; line-height: 28px; color: var(--ink); text-wrap: pretty; }
+:root:root body .prod-read { display: grid; gap: 16px; max-width: 44em; }
+:root:root body .prod-read p { margin: 0; font-size: 17px; line-height: 28px; color: var(--ink-1); text-wrap: pretty; }
+.prod-more { margin-top: 24px; border-top: 1px solid var(--line); }
+.prod-more + .prod-more { margin-top: 0; }
+.prod-more:last-child { border-bottom: 1px solid var(--line); }
+.prod-more summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 12px 0; list-style: none; cursor: pointer; font-family: var(--mono); font-size: 12px; line-height: 16px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); transition: color .16s var(--ease); }
+.prod-more summary::-webkit-details-marker { display: none; }
+.prod-more summary::after { content: "+"; font-size: 16px; line-height: 16px; color: var(--ink-3); }
+.prod-more[open] summary::after { content: "−"; }
+.prod-more summary:hover { color: var(--ink); }
+.prod-more summary:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.prod-more .prod-facts { margin: 0 0 24px; }
+.prod-more .prod-text { margin: 0 0 24px; }
+.prod-more .prod-facts > div:last-child { border-bottom: 0; }
+@media (min-width: 900px) {
+  :root:root body .prod-short, :root:root body .prod-read, .prod-more { margin-left: 72px; }
+  .prod-more .prod-facts, .prod-more .prod-text { margin-left: 0; }
+}
