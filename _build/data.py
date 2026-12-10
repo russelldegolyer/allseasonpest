@@ -347,7 +347,7 @@ PRODUCT_GROUPS = [
                ("Form", "Capsule suspension (microencapsulated)"), ("Signal word", "Caution"),
                ("Label rate", "0.2 to 0.8 fl oz per gallon (0.015% to 0.06%)"),
                ("Where we use it", "Outside: the foundation band and the underside of the eaves")],
-     "why": "Our shield, and the product on every regular visit. The lambda-cyhalothrin is sealed in tiny capsules that sit on the treated surface, and a bug walking across it picks them up.",
+     "why": "Our shield, and the product on our regular visits. The lambda-cyhalothrin is sealed in tiny capsules that sit on the treated surface, and a bug walking across it picks them up.",
      "bug": "Pyrethroids hold open the sodium channels in a bug’s nerves. The nerve keeps firing until the bug loses control and dies. Lambda-cyhalothrin also repels, which is what makes it a shield: bugs turn away from the band instead of crossing it.",
      "body": "It reaches the same kind of channel in us, but far less happens. Mammals are warmer and much bigger, our sodium channels bind pyrethroids poorly, and the liver splits the molecule at its ester bond and clears it. Pure lambda-cyhalothrin is moderately toxic if swallowed (rat oral LD50 about 56 to 79 mg/kg); the tank mix is 0.015% to 0.06%. Contact can irritate skin, eyes and nose. Cats clear pyrethroids more slowly than dogs. Very toxic to fish and bees.",
      "label": ["Outside, sprays are spot or crack-and-crevice only, with these exceptions: soil and plants, a band up to 7 ft out from the base of the house, up the foundation to 2 ft, the underside of eaves, soffits, doors and windows that rain can’t reach, and a 1-inch band around doors and windows.",
@@ -472,8 +472,8 @@ PRODUCT_GROUPS = [
 ]
 
 PRODUCT_PLAN = [
-  ("First service", "Demand or Taurus. No exceptions. With no ants we lean toward Demand. Any mention of ants, the first treatment is Taurus."),
-  ("Every regular visit after that", "Demand. Every time. We don’t rotate it for gimmicks or seasons."),
+  ("First service", "Demand or Taurus. With no ants we lean toward Demand. If ants come up, the first treatment is Taurus."),
+  ("Every regular visit after that", "Demand. We stick with what works instead of switching products by season."),
   ("First reservice request", "The reservice gets Onslaught FastCap."),
   ("The next three regular visits", "Tandem instead of Demand. Watch how many reservices come in over those three visits, then go back to Demand."),
 ]
@@ -481,7 +481,7 @@ PRODUCT_PLAN = [
 # /products, the learner layer (Dec 10 2026): for a new tech or sales rep, or someone starting a pest business.
 # Each product gets a one-line plain version and how to apply it; the chemistry folds away under it.
 PRODUCT_LEARN = {
-  "demand": ("The spray that goes around the outside of every house, every visit. It keeps bugs out.",
+  "demand": ("The spray that goes around the outside of the house on regular visits. It keeps bugs out.",
              "Mix it in a pump or backpack sprayer at the label rate. Spray a band on the soil and mulch out from the foundation, up the foundation about 2 ft, the underside of the eaves, and a thin line around doors and windows. Not in the rain."),
   "alpine-wsg": ("The inside spray. Bugs can’t tell it’s there, so they carry it back to where they hide.",
                  "Dissolve it in water in a hand sprayer. Use low pressure and a narrow stream into cracks and crevices: along baseboards, under sinks, behind appliances, around door frames and into voids. Spot treatments, not wall-to-wall spraying."),
@@ -527,7 +527,7 @@ PRODUCT_TERMS = [
 ]
 
 PRODUCT_START = [
-  ("Buy these first", "Demand CS, Alpine WSG and Taurus SC. Demand covers the outside, Alpine covers the inside, and Taurus handles ants. Everything else on this page you add as the work calls for it."),
+  ("Buy these first", "Demand CS, Alpine WSG and Taurus SC. Demand covers the outside, Alpine covers the inside, and Taurus handles ants. Add the rest as the work calls for it."),
   ("Get licensed", "You need a state license to apply pesticides for pay, and many of these products are sold only to licensed applicators. Check with your state’s pesticide agency before your first job."),
   ("Basic gear", "A pump or backpack sprayer for each product you mix, so one doesn’t contaminate the other. A bulb or bellows duster. A broadcast spreader. Locking bait stations and stakes. Gloves, eye protection and long sleeves, plus anything else the label calls for."),
   ("Read every label", "Before you use a product the first time, read the whole label: rates, where it can and can’t go, how often, and what to wear. The numbers on this page come from the labels, but the label on your container is the one that counts."),

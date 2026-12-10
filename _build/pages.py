@@ -800,7 +800,7 @@ products_page = f"""    <section class="page-hero plain prod-hero" aria-labelled
       <div class="page-hero-body">
         <span class="label">Product guide</span>
         <h1 class="h1" id="page-title">Products</h1>
-        <p class="lead">{_glue("What we spray, where, and why. Written for a new tech or sales rep learning the products, and for anyone starting a pest control business who wants to know what the job actually is.")}</p>
+        <p class="lead">{_glue("What we spray, where we spray it, how to apply it, and what each product does inside a bug and inside a person.")}</p>
         <ol class="prod-toc" aria-label="On this page">
           <li><a href="#start"><span>A</span>Start here</a></li>
           <li><a href="#shield-sword"><span>B</span>Shield and sword</a></li>
@@ -820,8 +820,7 @@ products_page = f"""    <section class="page-hero plain prod-hero" aria-labelled
         </div>
         <div class="prod-read">
           <p>{_glue("You don’t need to learn all fourteen products at once. Learn shield and sword, learn the three products we start with, and learn how we use them. That covers most houses on most days.")}</p>
-          <p>{_glue("Each product below starts with one plain line, why we use it and how to apply it. Under that are two sections you can open: the facts from the label, and how the chemical works inside a bug compared with inside a person or pet. Open those when you want the detail.")}</p>
-          <p>{_glue("If anything on this page ever disagrees with the label on the container, the label wins.")}</p>
+                    <p>{_glue("If anything on this page ever disagrees with the label on the container, the label wins.")}</p>
         </div>
       </div>
     </section>
@@ -865,12 +864,12 @@ products_page = f"""    <section class="page-hero plain prod-hero" aria-labelled
         <div class="prod-sec-head">
           <span class="prod-sec-n">C</span>
           <h2 class="prod-sec-title" id="plan-title">How we spray</h2>
-          <p>{_glue("Demand, Alpine WSG and Taurus are the three products every pest control company needs to start. No exceptions. This is how we use them.")}</p>
+          <p>{_glue("Demand, Alpine WSG and Taurus are the three products to start with. This is how we use them.")}</p>
         </div>
         <ol class="plan-steps">
 {_plan}        </ol>
         <dl class="prod-rules">
-          <div><dt>Taurus limit</dt><dd>{_glue("Twice a year, no more. The label caps it at two applications a year at 0.06%.")}</dd></div>
+          <div><dt>Taurus limit</dt><dd>{_glue("Up to twice a year. The label caps it at two applications a year at 0.06%.")}</dd></div>
           <div><dt>Groups</dt><dd>{_glue("Demand, Onslaught FastCap and the lambda-cyhalothrin in Tandem are all Group 3A pyrethroids. The thiamethoxam in Tandem (Group 4A) is what changes the mode of action when a house keeps calling us back.")}</dd></div>
           <div><dt>Labels</dt><dd>{_glue("Rates and limits on this page are from the current labels as of December 2026. If a label differs from this page, follow the label.")}</dd></div>
         </dl>
@@ -882,7 +881,6 @@ products_page = f"""    <section class="page-hero plain prod-hero" aria-labelled
         <div class="prod-sec-head">
           <span class="prod-sec-n">D</span>
           <h2 class="prod-sec-title" id="starting-title">Starting a business</h2>
-          <p>{_glue("If you’re starting a pest control company, this is what the work takes.")}</p>
         </div>
         <dl class="prod-rules">
 {_start}
