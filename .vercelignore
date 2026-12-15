@@ -1,5 +1,8 @@
 _build
 README.md
+CLAUDE.md
+AGENTS.md
+*.md
 _demo
 tools
 .githooks

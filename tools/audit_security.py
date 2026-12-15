@@ -186,7 +186,7 @@ def audit():
         add("CRIT", HOST_CONFIG, f"outputDirectory is {cfg.get('outputDirectory')!r}, expected {PUBLISH_DIR_EXPECTED!r}")
     if REPO == "website":
         ign = read(os.path.join(ROOT, ".vercelignore"))
-        for must in ("_build", "README.md", "tools", "_demo"):
+        for must in ("_build", "README.md", "CLAUDE.md", "tools", "_demo"):
             if os.path.exists(os.path.join(ROOT, must)) and must not in ign:
                 add("CRIT", ".vercelignore", f"{must} would be published")
 
