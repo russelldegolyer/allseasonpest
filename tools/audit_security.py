@@ -274,12 +274,14 @@ def audit():
                 for i, msg in check_password_forms(t) + check_inline_handlers(t):
                     add("FAIL", f"{rel(p)}:{line_of(t, i)}", msg)
 
-    # privacy page names every outside service the site uses, and no cookies are set
+    # privacy page describes outside services by role and names no vendors (Russell, Dec 15 2026:
+    # naming them showed how the app is built), and no cookies are set
     if PRIVACY_PAGE:
         pt = read(os.path.join(ROOT, PRIVACY_PAGE)).lower()
-        for svc in ("vercel", "supabase", "resend", "microsoft"):
-            if svc not in pt:
-                add("FAIL", PRIVACY_PAGE, f"privacy page doesn't name {svc}")
+        body = pt.split("<main", 1)[-1]
+        for svc in ("vercel", "supabase", "resend", "microsoft", "jsdelivr", "github"):
+            if svc in body:
+                add("FAIL", PRIVACY_PAGE, f"privacy page names {svc}")
         js = "".join(read(p) for p in walk(["js"], (".js",)))
         if "document.cookie" in js and "no cookies" in pt:
             add("FAIL", PRIVACY_PAGE, "page says no cookies but the script writes document.cookie")
