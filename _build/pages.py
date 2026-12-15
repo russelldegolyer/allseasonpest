@@ -689,11 +689,11 @@ request_page = f"""    <section class="page-hero plain" aria-labelledby="page-ti
 # ======================= PRIVACY =======================
 _priv = [
  ("This website", "No cookies, tracking or ads. The request form goes to our customer system so we can call you."),
- ("Texts and email", "Used only to reply, quote and service you. Email runs on Microsoft 365."),
- ("Customer accounts", "Stored with Supabase. Emails go through Resend, alerts through your browser’s push service."),
- ("Backups", "Backed up every 8 hours to Supabase and GitHub, kept 30 days. Only our team sees your records."),
- ("Sharing", "Never sold, rented or traded. Only the services named here handle it, or as the law requires."),
- ("Hosting", "Vercel hosts the site and app and keeps standard server logs. The 3D Demo loads its 3D engine from jsDelivr."),
+ ("Texts and email", "Used only to reply, quote and service you."),
+ ("Customer accounts", "Stored with a secure cloud database provider. Account emails and alerts go through trusted delivery services."),
+ ("Backups", "Backed up regularly and kept for a limited time. Only our team sees your records."),
+ ("Sharing", "Never sold, rented or traded. Only the providers that run our systems handle it, or as the law requires."),
+ ("Hosting", "Our hosting provider keeps standard server logs, like every website."),
  ("Children", "Our services are for adults 18 and older. We don’t knowingly collect information from anyone under 18."),
  ("Removing your info", f"Text {PHONE_DISPLAY} or <a href=\"mailto:{EMAIL}\">email us</a> and we’ll delete it, except records the law requires."),
  ("Changes", "x"),
