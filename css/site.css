@@ -4406,7 +4406,7 @@ body:has(.prod-hero) { padding-bottom: 0; }
 :root:root body .yr-text { order: 2; margin: 12px 0 0; font-size: 16px; line-height: 24px; color: var(--ink-1); text-wrap: pretty; }
 .yr-side { order: 3; margin-top: 32px; }
 .yr-do { order: 4; margin-top: 32px; }
-.yr-ask { order: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); }
+.yr-ask { order: 5; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); }
 .yr .label { margin: 0; }
 :root:root body .yr-do p:not(.label) { margin: 8px 0 0; font-size: 15px; line-height: 24px; color: var(--ink-2); text-wrap: balance; }
 :root:root body .yr-ask p { margin: 0; font-size: 15px; line-height: 24px; color: var(--ink-1); }
@@ -4448,3 +4448,7 @@ body:has(.prod-hero) { padding-bottom: 0; }
   .yr-tab, .yr-name, .yr-sky i, .yr-m i::after { transition: none; }
   .yr :is(.yr-head, .yr-text, .yr-side, .yr-do, .yr-ask) { animation: none !important; }
 }
+/* phones: question and button on one line; the question drops "at your place" to fit */
+.yr-ask p { white-space: nowrap; }
+.yr-ask .btn { flex: none; }
+@media (max-width: 559px) { .yr-long { display: none; } }

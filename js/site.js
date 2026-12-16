@@ -257,6 +257,22 @@
         x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c;
       }
       var SPR = { winter: sprite("236,243,255"), spring: sprite("214,246,170"), summer: sprite("255,214,110") };
+      // snowflakes: six arms with two pairs of branches each, a soft glow behind
+      function flake() {
+        var c = document.createElement("canvas"); c.width = c.height = 64;
+        var x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 30);
+        g.addColorStop(0, "rgba(220,232,255,.35)"); g.addColorStop(1, "rgba(220,232,255,0)");
+        x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+        x.translate(32, 32); x.strokeStyle = "#f1f6ff"; x.lineCap = "round"; x.lineWidth = 2.6;
+        for (var k = 0; k < 6; k++) {
+          x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -24);
+          x.moveTo(0, -10); x.lineTo(-6, -16); x.moveTo(0, -10); x.lineTo(6, -16);
+          x.moveTo(0, -17); x.lineTo(-4, -21); x.moveTo(0, -17); x.lineTo(4, -21);
+          x.stroke(); x.rotate(Math.PI / 3);
+        }
+        return c;
+      }
+      var FLAKE = flake();
       function size() {
         dpr = Math.min(window.devicePixelRatio || 1, 2);
         W = stage.clientWidth; H = top.offsetHeight + 72;
@@ -267,15 +283,15 @@
       function make(m, anywhere) {
         var z = Math.pow(R(), 1.5); // 0 far, 1 near
         var p = { x: R() * W, y: R() * H, z: z, ph: R() * TAU, s: .4 + R() * .9 };
-        if (m === "winter") { p.r = 1.4 + z * 5.2; p.vy = 10 + z * 30; p.vx = -4 + R() * 3; p.a = .22 + z * .6; p.amp = 4 + z * 10; if (!anywhere) p.y = -8; }
+        if (m === "winter") { p.r = 3 + z * 7; p.vy = 10 + z * 28; p.vx = -4 + R() * 3; p.a = .3 + z * .6; p.amp = 4 + z * 10; p.rot = R() * TAU; p.vr = (-.6 + R() * 1.2); if (!anywhere) p.y = -12; }
         else if (m === "spring") { p.r = 1.6 + z * 4.2; p.vy = -(3 + z * 10); p.vx = 3 + z * 9; p.a = .2 + z * .5; p.amp = 5; if (!anywhere) { p.y = H + 8; } }
         else if (m === "summer") { p.r = 3 + z * 3; p.a = .55 + z * .4; p.vx = -5 + R() * 10; p.vy = -3 + R() * 6; p.amp = 9; if (!anywhere) p.x = R() < .5 ? -10 : W + 10; }
         else { p.r = 4 + z * 5; p.vy = 14 + z * 22; p.vx = -10 + R() * 8; p.a = .45 + z * .45; p.amp = 18; p.rot = R() * TAU; p.vr = -1.2 + R() * 2.4; p.hue = LEAF[(R() * LEAF.length) | 0]; if (!anywhere) p.y = -12; }
         return p;
       }
       function fill() {
-        var area = W * H, n = mode === "winter" ? area / 4200 : mode === "spring" ? area / 7000 : mode === "summer" ? area / 16000 : area / 12000;
-        var cap = mode === "winter" ? [28, 96] : mode === "spring" ? [16, 56] : mode === "summer" ? [7, 18] : [8, 24];
+        var area = W * H, n = mode === "winter" ? area / 6500 : mode === "spring" ? area / 7000 : mode === "summer" ? area / 16000 : area / 12000;
+        var cap = mode === "winter" ? [20, 64] : mode === "spring" ? [16, 56] : mode === "summer" ? [7, 18] : [8, 24];
         n = Math.max(cap[0], Math.min(cap[1], Math.round(n)));
         ps = []; for (var i = 0; i < n; i++) ps.push(make(mode, true));
       }
@@ -295,7 +311,9 @@
           if (p.y > H + 14 || p.y < -14 || p.x < -16 || p.x > W + 16) ps[i] = p = make(mode, false);
           var a = p.a * fade;
           if (mode === "winter") {
-            ctx.globalAlpha = a; ctx.drawImage(spr, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+            p.rot += p.vr * dt;
+            ctx.globalAlpha = a; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+            ctx.drawImage(FLAKE, -p.r, -p.r, p.r * 2, p.r * 2); ctx.restore();
           } else if (mode === "spring") {
             ctx.globalAlpha = a * (.55 + .45 * Math.sin(p.ph * 2.2)); ctx.drawImage(spr, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
           } else if (mode === "summer") {

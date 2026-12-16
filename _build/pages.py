@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261216a"
-JS_V = "35"
+CSS_V = "20261216b"
+JS_V = "36"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -306,7 +306,7 @@ season_panels = "\n".join(f"""          <div class="yr-panel" role="tabpanel" id
               <h3 class="yr-head">{headline}</h3>
               <p class="yr-text">{_tail(text)}</p>
               <div class="yr-do"><p class="label">What we focus on</p><p>{_tail(do)}</p></div>
-              <div class="yr-ask"><p>Seeing these at your place?</p><a class="btn btn-sm" href="{SMS}">Text us a photo {I['sms']}</a></div>
+              <div class="yr-ask"><p>Seeing these<span class="yr-long"> at your place</span>?</p><a class="btn btn-sm" href="{SMS}">Text us a photo {I['sms']}</a></div>
             </div>
             <div class="yr-side">
               <p class="label">Most active</p>
