@@ -4466,3 +4466,26 @@ body:has(.prod-hero) { padding-bottom: 0; }
   :root:root body .svc-rows a:hover .go { background: none; color: var(--ink); }
 }
 @media (max-width: 559px) and (max-height: 700px) { :root:root body .svc-rows a { padding: 8px 0; } }
+
+/* Closing card ("Seeing bugs? Text us.", every page), Dec 16 2026: same family as the season card. Near-black
+   card, a low red brand light rising from the bottom-left edge with a hairline of the same red along the bottom,
+   a faint silver light top-right. The two promises are plain ruled rows with a check, not pills. */
+:root:root body .closing-card.plain {
+  border-color: var(--line);
+  background:
+    linear-gradient(90deg, rgba(224, 78, 62, 0) 0, rgba(224, 78, 62, .85) 22%, rgba(224, 78, 62, 0) 70%) 0 100% / 100% 1px no-repeat,
+    radial-gradient(ellipse 62% 95% at 12% 100%, rgba(196, 55, 43, .3), rgba(196, 55, 43, .08) 55%, rgba(196, 55, 43, 0) 100%),
+    radial-gradient(ellipse 50% 80% at 100% 0, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 100%),
+    linear-gradient(180deg, #151517, #0d0d0f);
+  background-origin: border-box; background-repeat: no-repeat;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 32px 64px -40px rgba(0, 0, 0, .9);
+}
+:root:root body .closing-card.plain::after { opacity: .08; }
+:root:root body .closing-number { text-shadow: none; }
+:root:root body .assure { display: grid; gap: 0; width: 100%; align-self: stretch; margin: 24px 0 0; padding: 0; list-style: none; }
+:root:root body .assure li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--ink-1); font-size: 16px; line-height: 24px; white-space: normal; }
+:root:root body .assure li::before { content: ""; flex: none; width: 5px; height: 10px; margin: -3px 5px 0 3px; border: solid #e8584b; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+@media (min-width: 560px) {
+  :root:root body .assure { display: flex; flex-wrap: wrap; gap: 0 32px; margin-top: 32px; padding-top: 8px; border-top: 1px solid var(--line); }
+  :root:root body .assure li { border-top: 0; white-space: nowrap; }
+}
