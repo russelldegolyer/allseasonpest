@@ -3,7 +3,7 @@
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
 CSS_V = "20261216b"
-JS_V = "36"
+JS_V = "37"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}

@@ -336,7 +336,14 @@
       }
       function kick() { if (!raf && visible && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(draw); } }
       size(); fill();
-      window.addEventListener("resize", function () { size(); fill(); });
+      // Phones fire "resize" while scrolling (the address bar grows and shrinks). Ignore those: only a real
+      // width or layout change resizes the canvas, and the flakes keep their places, stretched to the new size.
+      window.addEventListener("resize", function () {
+        var w0 = W, h0 = H;
+        if (stage.clientWidth === w0 && top.offsetHeight + 72 === h0) return;
+        size();
+        for (var i = 0; i < ps.length; i++) { ps[i].x *= W / (w0 || W); ps[i].y *= H / (h0 || H); }
+      });
       document.addEventListener("visibilitychange", kick);
       if ("IntersectionObserver" in window) {
         new IntersectionObserver(function (es) { visible = es[0].isIntersecting; kick(); }, { rootMargin: "80px" }).observe(stage);
