@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261210f"
-JS_V = "34"
+CSS_V = "20261216a"
+JS_V = "35"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -276,11 +276,20 @@ def faq_block(items, title="Common questions"):
 faq_html = faq_block(FAQ)
 
 # ======================= HOME =======================
+# The season card ("What's out right now"): a wheel of season names over a ruler of the year, then one panel
+# per season. Classes are yr-*; js/site.js turns the wheel, lights the ruler and draws the season air.
+_START_O = {"winter": 0, "spring": 1, "summer": 2, "fall": -1}
+
+
+def _tail(t):
+    """Keep the last three words together so the paragraph never ends on a short line."""
+    w = t.split(" ")
+    return t if len(w) < 6 else " ".join(w[:-3]) + " " + "\u00a0".join(w[-3:])
+
 season_tabs = "\n".join(
-    f'          <button class="season-seg" type="button" role="tab" id="tab-{k}" aria-controls="season-{k}" '
-    f'aria-selected="{"true" if k == "winter" else "false"}" data-season="{k}">'
-    f'<span class="season-name">{n}</span>'
-    f'<span class="season-months">{"".join(f"<span data-month=\"{m}\">{MONTHS[m]}</span>" for m in ms)}</span></button>'
+    f'            <button class="yr-tab" type="button" role="tab" id="tab-{k}" aria-controls="season-{k}" '
+    f'aria-selected="{"true" if k == "winter" else "false"}" data-season="{k}" data-o="{_START_O[k]}">'
+    f'<span class="yr-name">{n}</span><span class="vh">, {MONTHS[ms[0]]} to {MONTHS[ms[-1]]}</span></button>'
     for k, n, ms, *_ in SEASONS)
 
 PEST_URL = {"spiders in garages": "/spider-control", "spiders": "/spider-control", "mice": "/rodent-control", "rats": "/rodent-control",
@@ -292,23 +301,23 @@ def pest_row(x):
     return f'<li><a href="{PEST_URL[x.lower()]}"><span>{x[0].upper() + x[1:]}</span>{I["next"]}</a></li>'
 
 
-season_panels = "\n".join(f"""        <div class="season-panel" role="tabpanel" id="season-{k}" aria-labelledby="tab-{k}" tabindex="0"{"" if k == "winter" else " hidden"}>
-          <div class="season-main">
-            <h3 class="season-head">{headline}</h3>
-            <p class="season-text">{text}</p>
-            <p class="season-do"><span class="label">What we focus on</span>{do}</p>
-            <a class="season-cta" href="{SMS}"><span class="cta-ico">{I['sms']}</span><span>Seeing these at your place? <b>Text us a photo</b></span></a>
-          </div>
-          <div class="season-side">
-            <p class="label">Most active</p>
-            <ul class="pest-list">{"".join(pest_row(x) for x in pests.split(", "))}</ul>
-          </div>
-        </div>""" for k, n, ms, headline, text, pests, do in SEASONS)
+season_panels = "\n".join(f"""          <div class="yr-panel" role="tabpanel" id="season-{k}" aria-labelledby="tab-{k}" tabindex="0"{"" if k == "winter" else " hidden"}>
+            <div class="yr-main">
+              <h3 class="yr-head">{headline}</h3>
+              <p class="yr-text">{_tail(text)}</p>
+              <div class="yr-do"><p class="label">What we focus on</p><p>{_tail(do)}</p></div>
+              <div class="yr-ask"><p>Seeing these at your place?</p><a class="btn btn-sm" href="{SMS}">Text us a photo {I['sms']}</a></div>
+            </div>
+            <div class="yr-side">
+              <p class="label">Most active</p>
+              <ul class="yr-pests">{"".join(pest_row(x) for x in pests.split(", "))}</ul>
+            </div>
+          </div>""" for k, n, ms, headline, text, pests, do in SEASONS)
 
 SEASON_OF = {m: k for k, n, ms, *_ in SEASONS for m in ms}
-year_strip = ('        <div class="year" aria-hidden="true">'
-              + "".join(f'<span class="ym" data-m="{m}" data-s="{SEASON_OF[m]}"><i></i><b>{MONTHS[m]}</b></span>' for m in range(12))
-              + '</div>')
+year_strip = ('          <div class="yr-rule" aria-hidden="true">'
+              + "".join(f'<span class="yr-m" data-m="{m}" data-s="{SEASON_OF[m]}"><i></i><b>{MONTHS[m]}</b></span>' for m in range(12))
+              + '<span class="yr-now" hidden><b>Now</b></span></div>')
 
 rows = "\n".join(f"""          <li><a href="{SVC_URL[s['id']]}">
             <span class="row-name">{s['name']}</span>
@@ -350,11 +359,14 @@ home = f"""    <section class="hero" aria-labelledby="hero-title">
         <div class="section-head">
           <h2 class="h2" id="seasons-title">What’s out right now</h2>
         </div>
-        <div class="season-stage" data-season="winter">
-        <div class="switch" role="tablist" aria-label="Seasons">
+        <div class="yr" data-season="winter">
+          <div class="yr-sky" aria-hidden="true"><i data-s="winter"></i><i data-s="spring"></i><i data-s="summer"></i><i data-s="fall"></i></div>
+          <div class="yr-top">
+            <div class="yr-wheel" role="tablist" aria-label="Seasons">
 {season_tabs}
-        </div>
+            </div>
 {year_strip}
+          </div>
 {season_panels}
         </div>
       </div>

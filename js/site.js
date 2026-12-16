@@ -226,76 +226,94 @@
     }
   });
 
-  // Seasons: open on the current season and mark the current month
-  var tabs = Array.prototype.slice.call(document.querySelectorAll(".season-seg"));
+  // Season card ("What's out right now"): a wheel of season names over a ruler of the year.
+  // Opens on the current season, marks today on the ruler, and turns by tap, arrow keys, swipe or drag.
+  var tabs = Array.prototype.slice.call(document.querySelectorAll(".yr-tab"));
   if (!tabs.length) return;
-
-  var sw = tabs[0].parentNode;
-  var stage = sw.parentNode.classList.contains("season-stage") ? sw.parentNode : null;
+  var wheel = tabs[0].parentNode, stage = wheel.parentNode.parentNode;
+  if (!stage || !stage.classList.contains("yr")) return;
+  var keys = tabs.map(function (t) { return t.dataset.season; });
   var shown = -1;
 
-  // Season air: a few soft particles drifting behind the card. Snow in winter, pollen in spring,
-  // fireflies in summer, leaves in fall. Only runs while the card is on screen, and never for reduced motion.
+  // Season air: drawn only in the sky at the top of the card. Snow with depth in winter, drifting pollen
+  // in spring, fireflies in summer, tumbling leaves in fall. Runs only while the card is on screen, and
+  // never for reduced motion.
   var air = null;
-  if (stage && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     air = (function () {
+      var top = stage.querySelector(".yr-top");
       var cv = document.createElement("canvas");
-      cv.className = "season-air"; cv.setAttribute("aria-hidden", "true");
-      stage.insertBefore(cv, stage.firstChild);
+      cv.className = "yr-air"; cv.setAttribute("aria-hidden", "true");
+      stage.insertBefore(cv, top);
       var ctx = cv.getContext("2d");
       if (!ctx) return null;
       var W = 0, H = 0, dpr = 1, ps = [], mode = "winter", next = null, fade = 0, visible = false, raf = 0, last = 0;
-      var R = Math.random;
+      var R = Math.random, TAU = 6.2832;
+      var LEAF = ["232,128,58", "214,160,70", "196,84,44", "240,176,96"];
+      function sprite(rgb) {
+        var c = document.createElement("canvas"); c.width = c.height = 64;
+        var x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+        g.addColorStop(0, "rgba(" + rgb + ",1)"); g.addColorStop(.22, "rgba(" + rgb + ",.6)"); g.addColorStop(1, "rgba(" + rgb + ",0)");
+        x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c;
+      }
+      var SPR = { winter: sprite("236,243,255"), spring: sprite("214,246,170"), summer: sprite("255,214,110") };
       function size() {
         dpr = Math.min(window.devicePixelRatio || 1, 2);
-        W = stage.clientWidth; H = stage.clientHeight;
+        W = stage.clientWidth; H = top.offsetHeight + 72;
+        cv.style.height = H + "px";
         cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
       function make(m, anywhere) {
-        var p = { x: R() * W, y: anywhere ? R() * H : (m === "spring" ? H + 10 : -10), ph: R() * 6.28, s: .5 + R() };
-        if (m === "winter") { p.r = .7 + R() * 1.6; p.vy = 9 + R() * 16; p.vx = -3 + R() * 6; p.a = .25 + R() * .45; }
-        else if (m === "spring") { p.r = .8 + R() * 1.5; p.vy = -(4 + R() * 9); p.vx = 2 + R() * 7; p.a = .2 + R() * .4; }
-        else if (m === "summer") { p.r = 1 + R() * 1.2; p.vy = -2 + R() * 4; p.vx = -4 + R() * 8; p.a = .5 + R() * .4; p.y = R() * H; }
-        else { p.r = 2.2 + R() * 2.6; p.vy = 14 + R() * 18; p.vx = -8 + R() * 10; p.a = .28 + R() * .34; p.rot = R() * 6.28; p.vr = -1 + R() * 2; p.hue = R() < .5 ? "232,128,58" : "214,160,70"; }
+        var z = Math.pow(R(), 1.5); // 0 far, 1 near
+        var p = { x: R() * W, y: R() * H, z: z, ph: R() * TAU, s: .4 + R() * .9 };
+        if (m === "winter") { p.r = 1.4 + z * 5.2; p.vy = 10 + z * 30; p.vx = -4 + R() * 3; p.a = .22 + z * .6; p.amp = 4 + z * 10; if (!anywhere) p.y = -8; }
+        else if (m === "spring") { p.r = 1.6 + z * 4.2; p.vy = -(3 + z * 10); p.vx = 3 + z * 9; p.a = .2 + z * .5; p.amp = 5; if (!anywhere) { p.y = H + 8; } }
+        else if (m === "summer") { p.r = 3 + z * 3; p.a = .55 + z * .4; p.vx = -5 + R() * 10; p.vy = -3 + R() * 6; p.amp = 9; if (!anywhere) p.x = R() < .5 ? -10 : W + 10; }
+        else { p.r = 4 + z * 5; p.vy = 14 + z * 22; p.vx = -10 + R() * 8; p.a = .45 + z * .45; p.amp = 18; p.rot = R() * TAU; p.vr = -1.2 + R() * 2.4; p.hue = LEAF[(R() * LEAF.length) | 0]; if (!anywhere) p.y = -12; }
         return p;
       }
       function fill() {
-        var n = Math.max(10, Math.min(30, Math.round(W * H / 26000)));
-        if (mode === "summer") n = Math.round(n * .6);
-        if (mode === "fall") n = Math.round(n * .55);
+        var area = W * H, n = mode === "winter" ? area / 4200 : mode === "spring" ? area / 7000 : mode === "summer" ? area / 16000 : area / 12000;
+        var cap = mode === "winter" ? [28, 96] : mode === "spring" ? [16, 56] : mode === "summer" ? [7, 18] : [8, 24];
+        n = Math.max(cap[0], Math.min(cap[1], Math.round(n)));
         ps = []; for (var i = 0; i < n; i++) ps.push(make(mode, true));
       }
       function draw(t) {
         raf = 0;
         if (!visible || document.hidden) return;
         var dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
-        // cross-fade when the season changes
         if (next) { fade -= dt * 3.2; if (fade <= 0) { mode = next; next = null; fill(); fade = 0; } }
-        else if (fade < 1) fade = Math.min(1, fade + dt * 1.6);
+        else if (fade < 1) fade = Math.min(1, fade + dt * 1.4);
         ctx.clearRect(0, 0, W, H);
+        var spr = SPR[mode];
         for (var i = 0; i < ps.length; i++) {
           var p = ps[i];
           p.ph += dt * p.s;
-          p.x += (p.vx + Math.sin(p.ph) * (mode === "fall" ? 16 : mode === "summer" ? 9 : 5)) * dt;
-          p.y += (p.vy + (mode === "summer" ? Math.cos(p.ph * .7) * 7 : 0)) * dt;
-          if (p.y > H + 12 || p.y < -12 || p.x < -14 || p.x > W + 14) { ps[i] = p = make(mode, false); if (mode === "summer") { p.x = R() < .5 ? -8 : W + 8; } }
+          p.x += (p.vx + Math.sin(p.ph) * p.amp) * dt;
+          p.y += (p.vy + (mode === "summer" ? Math.cos(p.ph * .7) * 8 : 0)) * dt;
+          if (p.y > H + 14 || p.y < -14 || p.x < -16 || p.x > W + 16) ps[i] = p = make(mode, false);
           var a = p.a * fade;
           if (mode === "winter") {
-            ctx.fillStyle = "rgba(235,242,255," + a + ")"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill();
+            ctx.globalAlpha = a; ctx.drawImage(spr, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
           } else if (mode === "spring") {
-            ctx.fillStyle = "rgba(200,240,190," + a + ")"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill();
+            ctx.globalAlpha = a * (.55 + .45 * Math.sin(p.ph * 2.2)); ctx.drawImage(spr, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
           } else if (mode === "summer") {
-            var g = Math.pow(Math.max(0, Math.sin(p.ph * 1.3)), 3) * a;
-            var gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 7);
-            gr.addColorStop(0, "rgba(255,226,140," + g + ")"); gr.addColorStop(.25, "rgba(255,200,90," + g * .35 + ")"); gr.addColorStop(1, "rgba(255,200,90,0)");
-            ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 7, 0, 6.28); ctx.fill();
+            var g = Math.pow(Math.max(0, Math.sin(p.ph * 1.2)), 2.5), r = p.r * (1.5 + 3.5 * g);
+            ctx.globalAlpha = a * g * .85; ctx.drawImage(spr, p.x - r, p.y - r, r * 2, r * 2);
+            ctx.globalAlpha = a * (.15 + .85 * g); ctx.fillStyle = "#fff3c4"; ctx.beginPath(); ctx.arc(p.x, p.y, 1.1, 0, TAU); ctx.fill();
           } else {
             p.rot += p.vr * dt;
-            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, .45 + .35 * Math.abs(Math.sin(p.ph)));
-            ctx.fillStyle = "rgba(" + p.hue + "," + a + ")"; ctx.beginPath(); ctx.ellipse(0, 0, p.r * 1.7, p.r, 0, 0, 6.28); ctx.fill(); ctx.restore();
+            var flip = Math.cos(p.ph * 1.5); if (Math.abs(flip) < .18) flip = flip < 0 ? -.18 : .18;
+            ctx.globalAlpha = a;
+            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, flip);
+            ctx.fillStyle = "rgb(" + p.hue + ")"; ctx.beginPath();
+            ctx.moveTo(-p.r, 0); ctx.quadraticCurveTo(0, -p.r * .72, p.r, 0); ctx.quadraticCurveTo(0, p.r * .72, -p.r, 0); ctx.fill();
+            ctx.strokeStyle = "rgba(60,24,8,.55)"; ctx.lineWidth = .6; ctx.beginPath(); ctx.moveTo(-p.r * 1.25, 0); ctx.lineTo(p.r * .7, 0); ctx.stroke();
+            ctx.restore();
           }
         }
+        ctx.globalAlpha = 1;
         raf = requestAnimationFrame(draw);
       }
       function kick() { if (!raf && visible && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(draw); } }
@@ -305,7 +323,6 @@
       if ("IntersectionObserver" in window) {
         new IntersectionObserver(function (es) { visible = es[0].isIntersecting; kick(); }, { rootMargin: "80px" }).observe(stage);
       } else { visible = true; kick(); }
-      if ("ResizeObserver" in window) new ResizeObserver(function () { if (Math.abs(stage.clientHeight - H) > 4) size(); }).observe(stage);
       return {
         season: function (k, instant) {
           if (instant) { mode = k; next = null; fill(); fade = 0; }
@@ -315,23 +332,26 @@
       };
     })();
   }
+
   function show(key, focus, instant, dir) {
-    var idx = tabs.map(function (t) { return t.dataset.season; }).indexOf(key), n = tabs.length;
-    if (stage) {
-      // which way the wheel turns: the short way round, unless a swipe says otherwise
-      if (!dir && shown >= 0) { var d = (idx - shown + n) % n; dir = d === 0 ? "" : d <= n / 2 ? "next" : "prev"; }
-      stage.dataset.season = key;
-      stage.dataset.dir = instant ? "" : (dir || "");
-    }
-    tabs.forEach(function (t, i) {
-      // position on the wheel: 0 is the middle, -1 left, 1 right, 2 is out of sight behind
-      var o = ((i - idx + n + 1) % n) - 1;
-      var was = parseInt(t.dataset.o, 10);
-      t.classList.toggle("no-anim", !!instant || (!isNaN(was) && Math.abs(o - was) > 1));
-      t.dataset.o = o; t.style.setProperty("--o", o);
+    var idx = keys.indexOf(key), n = tabs.length;
+    // which way the wheel turns: the short way round, unless a swipe says otherwise
+    if (!dir && shown >= 0) { var d = (idx - shown + n) % n; dir = d === 0 ? "" : d <= n / 2 ? "next" : "prev"; }
+    stage.dataset.season = key;
+    stage.dataset.dir = instant ? "" : (dir || "");
+    // each name's place on the wheel: 0 is the middle, -1 left, 1 right, and 2 or -2 is out of sight on that side
+    var plan = tabs.map(function (t, i) {
+      var o = ((i - idx + n + 1) % n) - 1, was = parseInt(t.dataset.o, 10), to = o, pre = null;
+      if (isNaN(was)) was = o;
+      if (o === 2) to = was < 0 ? -2 : 2;
+      else if (Math.abs(was) === 2 && Math.abs(was - o) > 1) pre = o < 0 ? -2 : o > 0 ? 2 : (dir === "prev" ? -2 : 2);
+      return { t: t, to: to, pre: pre };
     });
-    sw.offsetWidth;
-    tabs.forEach(function (t) { t.classList.remove("no-anim"); });
+    plan.forEach(function (m) {
+      if (instant || m.pre !== null) { m.t.classList.add("no-anim"); m.t.dataset.o = m.pre !== null ? m.pre : m.to; }
+    });
+    wheel.offsetWidth;
+    plan.forEach(function (m) { m.t.classList.remove("no-anim"); m.t.dataset.o = m.to; });
     shown = idx;
     tabs.forEach(function (t) {
       var on = t.dataset.season === key;
@@ -343,17 +363,17 @@
     if (air) air.season(key, !!instant);
   }
 
-  var month = new Date().getMonth(); // 0 = January
+  var today = new Date(), month = today.getMonth(); // 0 = January
   var current = month === 11 || month <= 1 ? "winter" : month <= 4 ? "spring" : month <= 7 ? "summer" : "fall";
-  var nowMonth = document.querySelector('.season-months [data-month="' + month + '"]');
-  if (nowMonth) {
-    nowMonth.classList.add("is-now");
-    nowMonth.setAttribute("aria-label", nowMonth.textContent + ", this month");
-  }
 
-  // the year strip: this month gets a marker, and tapping any month turns to its season
-  var ym = document.querySelectorAll(".ym");
-  Array.prototype.forEach.call(ym, function (m) {
+  // the ruler: a needle marks today, and tapping any month turns to its season
+  var nowEl = stage.querySelector(".yr-now");
+  if (nowEl) {
+    var dim = new Date(today.getFullYear(), month + 1, 0).getDate();
+    nowEl.style.setProperty("--t", ((month + (today.getDate() - .5) / dim) / 12).toFixed(4));
+    nowEl.hidden = false;
+  }
+  Array.prototype.forEach.call(stage.querySelectorAll(".yr-m"), function (m) {
     if (+m.dataset.m === month) m.classList.add("is-now");
     m.addEventListener("click", function () { show(m.dataset.s); });
   });
@@ -370,38 +390,36 @@
   });
   show(current, false, true);
 
-  // Swipe left or right anywhere on the season card to turn the wheel
-  if (stage) {
-    var sx = 0, sy = 0, tracking = false;
-    // while a finger or the mouse drags, the wheel leans with it
-    function lean(dx) { sw.classList.add("drag"); sw.style.setProperty("--drag", Math.max(-110, Math.min(110, dx * .55)) + "px"); }
-    function settle() { sw.classList.remove("drag"); sw.style.removeProperty("--drag"); }
-    stage.addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true; }, { passive: true });
-    stage.addEventListener("touchmove", function (e) {
-      if (!tracking) return;
-      var dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
-      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) lean(dx); else settle();
-    }, { passive: true });
-    stage.addEventListener("touchcancel", function () { tracking = false; settle(); }, { passive: true });
-    stage.addEventListener("touchend", function (e) {
-      if (!tracking) return; tracking = false; settle();
-      var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-      if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
-      var n = tabs.length, to = (shown + (dx < 0 ? 1 : n - 1)) % n;
-      show(tabs[to].dataset.season, false, false, dx < 0 ? "next" : "prev");
-    }, { passive: true });
+  // Swipe left or right anywhere on the card to turn the wheel; while a finger or the mouse drags, the wheel leans with it
+  var sx = 0, sy = 0, tracking = false;
+  function lean(dx) { wheel.classList.add("drag"); wheel.style.setProperty("--drag", Math.max(-110, Math.min(110, dx * .55)) + "px"); }
+  function settle() { wheel.classList.remove("drag"); wheel.style.removeProperty("--drag"); }
+  function turn(dx) { var n = tabs.length, to = (shown + (dx < 0 ? 1 : n - 1)) % n; show(keys[to], false, false, dx < 0 ? "next" : "prev"); }
+  stage.addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true; }, { passive: true });
+  stage.addEventListener("touchmove", function (e) {
+    if (!tracking) return;
+    var dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+    if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) lean(dx); else settle();
+  }, { passive: true });
+  stage.addEventListener("touchcancel", function () { tracking = false; settle(); }, { passive: true });
+  stage.addEventListener("touchend", function (e) {
+    if (!tracking) return; tracking = false; settle();
+    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    turn(dx);
+  }, { passive: true });
 
-    // the same with a mouse: drag the card left or right
-    var mx = null;
-    stage.addEventListener("pointerdown", function (e) { if (e.pointerType === "mouse" && e.button === 0) { mx = e.clientX; } });
-    stage.addEventListener("pointermove", function (e) { if (mx !== null && Math.abs(e.clientX - mx) > 8) { stage.classList.add("dragging"); lean(e.clientX - mx); } });
-    window.addEventListener("pointerup", function (e) {
-      if (mx === null) return;
-      var dx = e.clientX - mx; mx = null; stage.classList.remove("dragging"); settle();
-      if (Math.abs(dx) < 50) return;
-      var n = tabs.length, to = (shown + (dx < 0 ? 1 : n - 1)) % n;
-      show(tabs[to].dataset.season, false, false, dx < 0 ? "next" : "prev");
-    });
-  }
+  // the same with a mouse: drag the card left or right
+  var mx = null;
+  stage.addEventListener("pointerdown", function (e) { if (e.pointerType === "mouse" && e.button === 0) { mx = e.clientX; } });
+  stage.addEventListener("pointermove", function (e) { if (mx !== null && Math.abs(e.clientX - mx) > 8) { stage.classList.add("dragging"); lean(e.clientX - mx); } });
+  window.addEventListener("pointerup", function (e) {
+    if (mx === null) return;
+    var dx = e.clientX - mx; mx = null; stage.classList.remove("dragging"); settle();
+    if (Math.abs(dx) >= 50) { turn(dx); dragged = Date.now(); }
+  });
+  // a drag that turned the wheel must not also follow the link or tab it started on
+  var dragged = 0;
+  stage.addEventListener("click", function (e) { if (Date.now() - dragged < 250) { e.preventDefault(); e.stopPropagation(); } }, true);
 
 })();
