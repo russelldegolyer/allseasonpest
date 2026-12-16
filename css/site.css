@@ -4452,3 +4452,17 @@ body:has(.prod-hero) { padding-bottom: 0; }
 .yr-ask p { white-space: nowrap; }
 .yr-ask .btn { flex: none; }
 @media (max-width: 559px) { .yr-long { display: none; } }
+
+/* Home "What we treat" on phones (Dec 16 2026): all five rows fit on one screen. Each row is the name with its
+   tag and a small arrow on one line, then the description in two short lines. */
+@media (max-width: 559px) {
+  :root:root body .svc-rows a { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name tag go" "desc desc desc"; align-items: center; gap: 4px 12px; padding: 12px 0; }
+  :root:root body .svc-rows .row-name { font-size: 19px; line-height: 24px; letter-spacing: -.02em; white-space: nowrap; }
+  :root:root body .svc-rows .row-desc { font-size: 15px; line-height: 20px; color: var(--ink-2); max-width: none; }
+  :root:root body .svc-rows .row-tag { margin: 0; font-size: 11px; line-height: 16px; letter-spacing: .04em; white-space: nowrap; }
+  :root:root body section:has(> .wrap > .svc-rows) .section-head { margin-bottom: 24px; }
+  :root:root body .svc-rows .go { width: 24px; height: 24px; border: 0; background: none; box-shadow: none; color: var(--ink-3); }
+  :root:root body .svc-rows .go svg { width: 16px; height: 16px; }
+  :root:root body .svc-rows a:hover .go { background: none; color: var(--ink); }
+}
+@media (max-width: 559px) and (max-height: 700px) { :root:root body .svc-rows a { padding: 8px 0; } }
