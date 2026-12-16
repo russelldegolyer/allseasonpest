@@ -2,7 +2,6 @@
 from urllib.parse import quote
 import json, os
 
-import os
 OUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = "https://www.allseasonpestllc.com"
 PHONE_DISPLAY = "870-919-7114"
@@ -16,7 +15,7 @@ REQUEST_DB = "https://dzafqveyswgcbvyxzrie.supabase.co"
 REQUEST_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR6YWZxdmV5c3dnY2J2eXh6cmllIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDc3NTksImV4cCI6MjEwODk4Mzc1OX0.s_pTT61DzRnfqbOdBBhfPbZ_sx0XvwbreJ5gASgyPZk"
 REQUEST_SERVICES = [("General pest", "Ants, spiders, roaches, crickets and more"), ("Wasps", "Nests around eaves, decks and sheds"),
   ("Rodents", "Mice, voles and rats"), ("Ticks & fleas", "Yard treatment, outside only"),
-  ("German roaches", "Targeted inside treatment"), ("Not sure", "Tell us what you’re seeing")]  # bugRoots: one login for the team CRM and the customer portal
+  ("German roaches", "Targeted inside treatment"), ("Not sure", "Tell us what you’re seeing")]
 GOOGLE = "https://share.google/6zaQ4N0pLayfZ2dnY"
 
 
@@ -30,8 +29,6 @@ FORM = ("Hi! I’m contacting All Season Pest Control.\n\n"
         "Where are you noticing them? (Inside, outside, garage, etc.)\n\n"
         "Additional details or concerns:\n\nPhotos (optional):\n")
 SMS = sms(FORM)
-SMS_PHOTO = SMS
-SMS_AREA = SMS
 MAILTO = f"mailto:{EMAIL}?subject=" + quote("Pest service request") + "&body=" + quote(FORM)
 
 
@@ -141,8 +138,6 @@ REVIEWS = [
     ("Tami K.", "Russell and Zamir were both very polite and professional. Highly recommend."),
     ("H3rro", "Highly recommend! Very polite and take care of me and family from all bugs!"),
 ]
-
-PESTS_TICKER = ["Spiders", "Ants", "Wasps", "Mice", "Rats", "Ticks", "Fleas", "German roaches", "Crickets", "Earwigs", "Silverfish", "Centipedes"]
 
 LD = {
     "@context": "https://schema.org", "@type": "LocalBusiness", "@id": SITE + "/#business",

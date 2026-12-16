@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261216e"
-JS_V = "37"
+CSS_V = "20261216f"
+JS_V = "38"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -612,7 +612,7 @@ def spage_body(p):
           <h2 class="h3">Other services</h2>
           <ul class="link-list">{others}<li><a href="/services">All services</a></li></ul>
         </div>"""
-    head = f"""    <section class="page-hero type-hero" aria-labelledby="page-title">
+    head = """    <section class="page-hero type-hero" aria-labelledby="page-title">
       <div class="page-hero-body">"""
     h1 = big_h1(p['h1'])
     if town:

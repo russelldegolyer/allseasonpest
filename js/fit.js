@@ -4,7 +4,7 @@
   "use strict";
   var fitH = document.querySelector(".type-hero .h1");
   if (fitH) {
-    var hero = fitH.closest(".type-hero"), body = fitH.parentNode, mq = window.matchMedia("(min-width: 900px)");
+    var body = fitH.parentNode, mq = window.matchMedia("(min-width: 900px)");
     var fit = function () {
       fitH.style.fontSize = "";
       // computers: as big as fits the first screen. Phones and tablets: as big as fits across the width.

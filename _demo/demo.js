@@ -4168,8 +4168,7 @@ function doorGlowMap() {
   for (let j = 0; j < 128; j++)
     for (let i = 0; i < 128; i++) {
       let v = 0.55 + 0.45 * (j / 127),
-        fold = 0.82 + 0.18 * Math.sin(i * 0.55 + Math.sin(j * 0.05) * 0.8) * Math.sin(i * 0.13 + 1.1),
-        k = (i * 128 + j) * 0;
+        fold = 0.82 + 0.18 * Math.sin(i * 0.55 + Math.sin(j * 0.05) * 0.8) * Math.sin(i * 0.13 + 1.1);
       let o = ((127 - j) * 128 + i) * 4,
         b = Math.round(255 * Math.min(1, v * fold));
       im.data[o] = b;
@@ -6402,8 +6401,7 @@ function rockerGeometry() {
     seed = 0,
     up = new THREE.Vector3(0, 1, 0),
     put = (g, a, b) => {
-      let d = new THREE.Vector3().subVectors(b, a),
-        L = d.length();
+      let d = new THREE.Vector3().subVectors(b, a);
       g = grainify(g, ++seed);
       g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize()));
       g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
@@ -7150,7 +7148,6 @@ function anthillHeight(x, z, edge = false) {
 }
 ANTHILL.top = anthillHeight(ANTHILL_POS[0] + ANTHILL.rim, ANTHILL_POS[2]);
 /* The mound mesh, kept so the ant path can be laid over its surface. */
-var anthillMound = null;
 function nearAntTrail(s, t, hw = 1.8) {
   for (let e = 0; e < ANT_TRAIL.length - 1; e++) {
     let [n, , o] = ANT_TRAIL[e],
@@ -8545,8 +8542,7 @@ function buildGrounds(s) {
     });
   e.add(rr.mesh);
   {
-    let D = seededRandom(61),
-      F = [];
+    let D = seededRandom(61);
     /* A fire ant mound: a lumpy dome of loose soil pellets pushed up out of the turf, the
        fresh, damp spoil heaped round the entrance on top, and the entrance itself a real hole:
        a crumbly rim, then a throat that drops away into the dark. The shape is the same
@@ -8607,7 +8603,6 @@ function buildGrounds(s) {
       pt = new THREE.Mesh(B, ot);
     pt.receiveShadow = pt.castShadow = true;
     e.add(pt);
-    anthillMound = pt;
     {
       /* Soil pellets: thick round the hole where the ants are dumping fresh spoil, scattered
          over the rest of the dome, and a few spilled into the turf by the trail. */
@@ -13406,15 +13401,6 @@ var wrap01 = (s) => s - Math.floor(s),
       });
     }
   };
-var SITE = {
-  LOGO_SRC: "",
-  FORM_ENDPOINT: "",
-  PORTAL_URL: "",
-  TESTIMONIALS: [],
-  PHONE: "8709197114",
-  PHONE_DISPLAY: "870-919-7114",
-  EMAIL: "gmail@allseasonpestllc.com",
-};
 var FIELD_GUIDE = {
     recluse: [
       "Brown recluse",
