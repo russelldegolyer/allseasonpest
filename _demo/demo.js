@@ -260,7 +260,7 @@ function sidingMaps(s = 512, t = 8, e = [0.78, 0.76, 0.72], n = 6) {
           h = valueNoise2(o * 6, r * 220, 6, t) * 0.05;
         return i + h;
       },
-      colorFn: (o, r, a) => {
+      colorFn: (o, r) => {
         let h = (r * n) % 1 < 0.05 ? 0.45 : 1,
           c =
             (0.82 -
@@ -2201,7 +2201,7 @@ function applyBakeToScene(
   t = {
     value: 1,
   },
-  { vertex: e = (n) => false } = {},
+  { vertex: e = () => false } = {},
 ) {
   if (!lightBake) return 0;
   let n = 0;
@@ -4195,7 +4195,7 @@ function deadLeafAtlas() {
     rnd = seededRandom(404),
     /* half-width of each leaf at s (0 = stem end, 1 = tip), as a fraction of the cell */
     half = [
-      (s, sd) => {
+      (s) => {
         let lobe = Math.pow(0.5 + 0.5 * Math.cos(Math.PI * 2 * (s * 3.6 - 0.15)), 0.55);
         return 0.3 * Math.pow(Math.sin(Math.PI * Math.min(1, s * 1.02)), 0.75) * (0.5 + 0.5 * lobe) * (s > 0.86 ? 1 - (s - 0.86) * 2.4 : 1);
       },
@@ -6639,7 +6639,7 @@ var DustMotes = class {
     this.uniforms.pixelRatio.value = e;
   }
 };
-function strandWeb(s, { seed: t = 2, radius: e = 0.0045, sag: n = 0.25 } = {}) {
+function strandWeb(s, { seed: t = 2, sag: n = 0.25 } = {}) {
   let o = new THREE.Group(),
     r = seededRandom(t),
     a = s.map(([i, h]) => ({
@@ -6720,7 +6720,7 @@ function woodpileWebs({ wall: s, logEndZ: t, slabY: e, x1: n, zFront: o, seed: r
   );
   return a;
 }
-function webClusters({ sets: s, count: t = 60, maxLen: e = 40, radius: n = 0.02, sheets: o = [], seed: r = 7, opacity: a = 0.45, sag: i = [0.03, 0.07] }) {
+function webClusters({ sets: s, count: t = 60, maxLen: e = 40, sheets: o = [], seed: r = 7, opacity: a = 0.45, sag: i = [0.03, 0.07] }) {
   let h = new THREE.Group(),
     l = seededRandom(r),
     c = [],
@@ -6826,7 +6826,7 @@ function buildWebSpider(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = fals
     u = new THREE.SphereGeometry(1, 14, 10);
   u.scale(...o.ceph);
   u.translate(0, o.ceph[1] * 0.6, o.ceph[2] * 0.55);
-  a.push(paintVertices(u, (g, T, R, v) => g.copy(c(o.body)).lerp(c(o.bodyDark), Math.max(0, Math.min(1, 0.6 - R * 2 + (Math.abs(T) < 0.04 ? 0.5 : 0))))));
+  a.push(paintVertices(u, (g, T, R) => g.copy(c(o.body)).lerp(c(o.bodyDark), Math.max(0, Math.min(1, 0.6 - R * 2 + (Math.abs(T) < 0.04 ? 0.5 : 0))))));
   l(u);
   let d = new THREE.SphereGeometry(1, 16, 12);
   d.scale(...o.abd);
@@ -7386,7 +7386,7 @@ function buildNest({ cellR: s = 0.3, radius: t = 5.3, seed: e = 7 } = {}) {
   return o;
 }
 function buildGrounds(s) {
-  let t = null,
+  let t,
     e = new THREE.Group();
   e.name = "grounds";
   let n = s.texSize,
@@ -9176,7 +9176,6 @@ var LimbTubes = class {
     let l = this.layout[this._li++],
       c = this.radial + 1,
       u = l.v0,
-      d = 0,
       p = 0,
       f = this._c,
       m = this._tmp,
@@ -9243,7 +9242,6 @@ var LimbTubes = class {
           this.uv[Yt + 1] = U / this.radial;
         }
         u += c;
-        d++;
       }
     }
     let M = u * 3,
@@ -13910,7 +13908,7 @@ function closeDrawer() {
   try {
     history.replaceState(null, "", location.pathname + location.search);
   } catch {}
-  (lastFocus && document.contains(lastFocus) ? lastFocus : selectOne("#brandLink"))?.focus({
+  (lastFocus && document.contains(lastFocus) ? lastFocus : null)?.focus({
     preventScroll: true,
   });
 }
