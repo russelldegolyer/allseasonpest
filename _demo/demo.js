@@ -27,32 +27,59 @@ function hash4(s, t, e, n) {
 }
 var quinticFade = (s) => s * s * s * (s * (s * 6 - 15) + 10),
   lerp = (s, t, e) => s + (t - s) * e;
-function valueNoise2(s, t, e = 256, n = 1) {
-  let o = Math.floor(s),
-    r = Math.floor(t),
-    a = s - o,
-    i = t - r,
-    h = e,
-    l = ((o % h) + h) % h,
-    c = ((r % h) + h) % h,
-    u = (l + 1) % h,
-    d = (c + 1) % h,
-    p = quinticFade(a),
-    f = quinticFade(i);
-  return lerp(lerp(hash3(l, c, n), hash3(u, c, n), p), lerp(hash3(l, d, n), hash3(u, d, n), p), f);
-}
-function fbm2(s, t, { octaves: e = 5, period: n = 8, seed: o = 1, gain: r = 0.5, lac: a = 2 } = {}) {
-  let i = 0.5,
-    h = 0,
-    l = 0,
-    c = 1;
-  for (let u = 0; u < e; u++) {
-    h += i * valueNoise2(s * c, t * c, n * c, o + u * 17);
-    l += i;
-    i *= r;
-    c *= a;
+/* Smooth noise for a whole picture at once, one value per pixel, repeating every `period` cells: the
+   picture spans fx cells across and fy down. Each column's and row's place in the grid is worked
+   out once, not at every pixel; drawing these pictures was the longest part of starting up on the
+   phones that use them. fbmLayer adds up several, each twice as fine and half as strong. */
+function noiseLayer(size, fx, fy, period, seed, into = new Float64Array(size * size), weight = 1) {
+  let axis = (f) => {
+      let low = new Int32Array(size),
+        high = new Int32Array(size),
+        fade = new Float64Array(size);
+      for (let i = 0; i < size; i++) {
+        let at = (i / size) * f,
+          cell = Math.floor(at);
+        low[i] = ((cell % period) + period) % period;
+        high[i] = (low[i] + 1) % period;
+        fade[i] = quinticFade(at - cell);
+      }
+      return { low, high, fade };
+    },
+    X = axis(fx),
+    Y = axis(fy),
+    row = (cy) => {
+      let values = new Float64Array(period);
+      for (let i = 0; i < period; i++) values[i] = hash3(i, cy, seed);
+      return values;
+    },
+    top = null,
+    bottom = null,
+    { low, high, fade } = X;
+  for (let y = 0, p = 0; y < size; y++) {
+    if (!top || Y.low[y] !== Y.low[y - 1]) {
+      top = row(Y.low[y]);
+      bottom = row(Y.high[y]);
+    }
+    let f = Y.fade[y];
+    for (let x = 0; x < size; x++, p++) {
+      let l = low[x],
+        h = high[x],
+        k = fade[x],
+        a = lerp(top[l], top[h], k);
+      into[p] += weight * lerp(a, lerp(bottom[l], bottom[h], k), f);
+    }
   }
-  return h / l;
+  return into;
+}
+function fbmLayer(size, fx, fy, { octaves: e = 5, period: n = 8, seed: o = 1 } = {}) {
+  let sum = new Float64Array(size * size),
+    total = 0;
+  for (let u = 0, i = 0.5, c = 1; u < e; u++, i *= 0.5, c *= 2) {
+    noiseLayer(size, fx * c, fy * c, n * c, o + u * 17, sum, i);
+    total += i;
+  }
+  for (let p = 0; p < sum.length; p++) sum[p] /= total;
+  return sum;
 }
 function valueNoise3(s, t, e, n = 7) {
   let o = Math.floor(s),
@@ -117,7 +144,8 @@ function makeDataTexture(s, t, e, n = [1, 1]) {
    until a map is first asked for, and the colour and roughness only if they are: with the photo
    textures loaded, most of these are never needed (they are the fallback), or only for their bump
    map, and generating them was the slowest part of starting up. The pixels are the same either
-   way. */
+   way. `heightFn` and `colorFn` are given the picture's size once and return the function that
+   answers for a pixel (u, v from 0 to 1, height, index), so each can prepare its noise first. */
 function proceduralMaps(size, { heightFn, colorFn, roughFn, normalStrength = 2, repeat = [1, 1] }) {
   let count = size * size,
     heights = null,
@@ -125,8 +153,9 @@ function proceduralMaps(size, { heightFn, colorFn, roughFn, normalStrength = 2, 
     surface = null,
     heightField = () => {
       if (!heights) {
+        let at = heightFn(size);
         heights = new Float32Array(count);
-        for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) heights[y * size + x] = heightFn(x / size, y / size);
+        for (let y = 0, p = 0; y < size; y++) for (let x = 0; x < size; x++, p++) heights[p] = at(x / size, y / size, p);
       }
       return heights;
     },
@@ -143,7 +172,7 @@ function proceduralMaps(size, { heightFn, colorFn, roughFn, normalStrength = 2, 
             nx = ((left - right) * normalStrength * size) / 256,
             ny = ((down - up) * normalStrength * size) / 256,
             nz = 1,
-            length = Math.hypot(nx, ny, nz);
+            length = Math.sqrt(nx * nx + ny * ny + 1);
           nx /= length;
           ny /= length;
           nz /= length;
@@ -156,6 +185,7 @@ function proceduralMaps(size, { heightFn, colorFn, roughFn, normalStrength = 2, 
     },
     makeSurface = () => {
       let h = heightField(),
+        colorAt = colorFn(size),
         color = new Uint8Array(count * 4),
         rough = new Uint8Array(count * 4);
       for (let y = 0; y < size; y++)
@@ -163,7 +193,7 @@ function proceduralMaps(size, { heightFn, colorFn, roughFn, normalStrength = 2, 
           let p = y * size + x,
             u = x / size,
             v = y / size,
-            c = colorFn(u, v, h[p]);
+            c = colorAt(u, v, h[p], p);
           color[p * 4] = clamp(c[0]) * 255;
           color[p * 4 + 1] = clamp(c[1]) * 255;
           color[p * 4 + 2] = clamp(c[2]) * 255;
@@ -194,34 +224,26 @@ function cached(s, t) {
 function concreteMaps(s = 512, t = 3, e = [0.42, 0.4, 0.38]) {
   return cached(`concrete2${s}${t}`, () =>
     proceduralMaps(s, {
-      heightFn: (n, o) => {
-        let r = fbm2(n * 3, o * 3, {
-            octaves: 5,
-            period: 3,
-            seed: t,
-          }),
-          a = valueNoise2(n * 3, o * 260, 3, t + 7),
-          i = valueNoise2(n * 220, o * 220, 220, t + 9),
-          h = valueNoise2(n * 40, o * 40, 40, t + 4),
-          l = h > 0.93 ? (h - 0.93) * 5 : 0;
-        return r * 0.25 + a * 0.1 + i * 0.12 - l * 0.35;
+      heightFn: (z) => {
+        let r = fbmLayer(z, 3, 3, { octaves: 5, period: 3, seed: t }),
+          a = noiseLayer(z, 3, 260, 3, t + 7),
+          i = noiseLayer(z, 220, 220, 220, t + 9),
+          h = noiseLayer(z, 40, 40, 40, t + 4);
+        return (n, o, p) => {
+          let l = h[p] > 0.93 ? (h[p] - 0.93) * 5 : 0;
+          return r[p] * 0.25 + a[p] * 0.1 + i[p] * 0.12 - l * 0.35;
+        };
       },
-      colorFn: (n, o, r) => {
-        let a = fbm2(n * 2, o * 2, {
-            octaves: 4,
-            period: 2,
-            seed: t + 2,
-          }),
-          i = fbm2(n * 5, o * 5, {
-            octaves: 3,
-            period: 5,
-            seed: t + 5,
-          }),
-          h = valueNoise2(n * 300, o * 300, 300, t + 11),
-          l = 0.8 + (a - 0.5) * 0.1 + (r - 0.3) * 0.18 - Math.max(0, i - 0.68) * 0.35;
-        if (h > 0.82) l *= 0.88;
-        else if (h < 0.12) l *= 1.06;
-        return [e[0] * l, e[1] * l, e[2] * l];
+      colorFn: (z) => {
+        let a = fbmLayer(z, 2, 2, { octaves: 4, period: 2, seed: t + 2 }),
+          i = fbmLayer(z, 5, 5, { octaves: 3, period: 5, seed: t + 5 }),
+          h = noiseLayer(z, 300, 300, 300, t + 11);
+        return (n, o, r, p) => {
+          let l = 0.8 + (a[p] - 0.5) * 0.1 + (r - 0.3) * 0.18 - Math.max(0, i[p] - 0.68) * 0.35;
+          if (h[p] > 0.82) l *= 0.88;
+          else if (h[p] < 0.12) l *= 1.06;
+          return [e[0] * l, e[1] * l, e[2] * l];
+        };
       },
       roughFn: (n, o, r) => 0.8 + (1 - r) * 0.12,
       normalStrength: 2.2,
@@ -231,18 +253,12 @@ function concreteMaps(s = 512, t = 3, e = [0.42, 0.4, 0.38]) {
 function woodMaps(s = 512, t = 5, e = [0.3, 0.22, 0.16]) {
   return cached(`wood${s}${t}`, () =>
     proceduralMaps(s, {
-      heightFn: (n, o) => {
-        let r =
-            fbm2(n * 2, o * 8, {
-              octaves: 3,
-              period: 2,
-              seed: t,
-            }) * 6,
-          a = Math.sin((o * 40 + r) * Math.PI),
-          i = valueNoise2(n * 8, o * 240, 8, t + 3);
-        return 0.5 + a * 0.18 + i * 0.25;
+      heightFn: (z) => {
+        let r = fbmLayer(z, 2, 8, { octaves: 3, period: 2, seed: t }),
+          i = noiseLayer(z, 8, 240, 8, t + 3);
+        return (n, o, p) => 0.5 + Math.sin((o * 40 + r[p] * 6) * Math.PI) * 0.18 + i[p] * 0.25;
       },
-      colorFn: (n, o, r) => {
+      colorFn: () => (n, o, r) => {
         let a = 0.55 + r * 0.6;
         return [e[0] * a, e[1] * a, e[2] * a];
       },
@@ -254,24 +270,19 @@ function woodMaps(s = 512, t = 5, e = [0.3, 0.22, 0.16]) {
 function sidingMaps(s = 512, t = 8, e = [0.78, 0.76, 0.72], n = 6) {
   return cached(`siding${s}${t}${n}`, () =>
     proceduralMaps(s, {
-      heightFn: (o, r) => {
-        let a = (r * n) % 1,
-          i = a < 0.06 ? (a / 0.06) * 0.3 : 0.3 + (a - 0.06) * 0.7,
-          h = valueNoise2(o * 6, r * 220, 6, t) * 0.05;
-        return i + h;
+      heightFn: (z) => {
+        let h = noiseLayer(z, 6, 220, 6, t);
+        return (o, r, p) => {
+          let a = (r * n) % 1;
+          return (a < 0.06 ? (a / 0.06) * 0.3 : 0.3 + (a - 0.06) * 0.7) + h[p] * 0.05;
+        };
       },
-      colorFn: (o, r) => {
-        let h = (r * n) % 1 < 0.05 ? 0.45 : 1,
-          c =
-            (0.82 -
-              fbm2(o * 4, r * 4, {
-                octaves: 3,
-                period: 4,
-                seed: t + 1,
-              }) *
-                0.25) *
-            h;
-        return [e[0] * c, e[1] * c, e[2] * c];
+      colorFn: (z) => {
+        let a = fbmLayer(z, 4, 4, { octaves: 3, period: 4, seed: t + 1 });
+        return (o, r, i, p) => {
+          let c = (0.82 - a[p] * 0.25) * ((r * n) % 1 < 0.05 ? 0.45 : 1);
+          return [e[0] * c, e[1] * c, e[2] * c];
+        };
       },
       roughFn: () => 0.62,
       normalStrength: 5,
@@ -315,19 +326,23 @@ function shingleMaps(s = 512, t = 11) {
     };
   return cached(`shingles2${s}${t}`, () =>
     proceduralMaps(s, {
-      heightFn: (l, c) => {
-        let u = h(l, c),
-          d = u.f < 0.025 || u.f > 0.995 ? 0.25 : 1,
-          p = valueNoise2(l * 260, c * 260, 260, t) * 0.22;
-        return u.b * 0.7 * d + p;
+      heightFn: (z) => {
+        let p = noiseLayer(z, 260, 260, 260, t);
+        return (l, c, i) => {
+          let u = h(l, c),
+            d = u.f < 0.025 || u.f > 0.995 ? 0.25 : 1;
+          return u.b * 0.7 * d + p[i] * 0.22;
+        };
       },
-      colorFn: (l, c, u) => {
-        let d = h(l, c),
-          p = n[(d.r * 13 + d.c * 7) & 255],
-          f = d.b < 0.14 ? 0.55 + d.b * 3 : 1,
-          m = 0.82 + valueNoise2(l * 420, c * 420, 420, t + 3) * 0.36,
-          b = p * f * m * (0.62 + u * 0.45);
-        return [0.205 * b, 0.195 * b, 0.19 * b];
+      colorFn: (z) => {
+        let g = noiseLayer(z, 420, 420, 420, t + 3);
+        return (l, c, u, i) => {
+          let d = h(l, c),
+            p = n[(d.r * 13 + d.c * 7) & 255],
+            f = d.b < 0.14 ? 0.55 + d.b * 3 : 1,
+            b = p * f * (0.82 + g[i] * 0.36) * (0.62 + u * 0.45);
+          return [0.205 * b, 0.195 * b, 0.19 * b];
+        };
       },
       roughFn: () => 0.92,
       normalStrength: 4,
@@ -337,21 +352,17 @@ function shingleMaps(s = 512, t = 11) {
 function paperMaps(s = 256, t = 17) {
   return cached(`paper2${s}${t}`, () =>
     proceduralMaps(s, {
-      heightFn: (e, n) =>
-        fbm2(e * 4, n * 30, {
-          octaves: 4,
-          period: 4,
-          seed: t,
-        }),
-      colorFn: (e, n, o) => {
-        let r = fbm2(e * 2, n * 12, {
-            octaves: 3,
-            period: 2,
-            seed: t + 5,
-          }),
-          a = r > 0.55 ? [0.64, 0.61, 0.55] : r > 0.42 ? [0.5, 0.46, 0.41] : [0.37, 0.34, 0.3],
-          i = 0.8 + o * 0.4;
-        return [a[0] * i, a[1] * i, a[2] * i];
+      heightFn: (z) => {
+        let h = fbmLayer(z, 4, 30, { octaves: 4, period: 4, seed: t });
+        return (e, n, p) => h[p];
+      },
+      colorFn: (z) => {
+        let r = fbmLayer(z, 2, 12, { octaves: 3, period: 2, seed: t + 5 });
+        return (e, n, o, p) => {
+          let a = r[p] > 0.55 ? [0.64, 0.61, 0.55] : r[p] > 0.42 ? [0.5, 0.46, 0.41] : [0.37, 0.34, 0.3],
+            i = 0.8 + o * 0.4;
+          return [a[0] * i, a[1] * i, a[2] * i];
+        };
       },
       roughFn: () => 0.95,
       normalStrength: 2,
@@ -361,8 +372,12 @@ function paperMaps(s = 256, t = 17) {
 function hairMaps(s = 256, t = 19) {
   return cached(`hair${s}${t}`, () =>
     proceduralMaps(s, {
-      heightFn: (e, n) => valueNoise2(e * 120, n * 12, 120, t) * 0.7 + valueNoise2(e * 240, n * 40, 240, t + 1) * 0.3,
-      colorFn: (e, n, o) => [0.75 + o * 0.25, 0.75 + o * 0.25, 0.75 + o * 0.25],
+      heightFn: (z) => {
+        let a = noiseLayer(z, 120, 12, 120, t),
+          i = noiseLayer(z, 240, 40, 240, t + 1);
+        return (e, n, p) => a[p] * 0.7 + i[p] * 0.3;
+      },
+      colorFn: () => (e, n, o) => [0.75 + o * 0.25, 0.75 + o * 0.25, 0.75 + o * 0.25],
       roughFn: (e, n, o) => 0.45 + o * 0.4,
       normalStrength: 1.6,
     }),
@@ -441,52 +456,15 @@ function dotTexture(s = 64) {
     return o;
   });
 }
-function lawnMaps(s = 512, t = 31) {
-  return cached(`lawn2${s}${t}`, () =>
-    proceduralMaps(s, {
-      heightFn: (e, n) =>
-        valueNoise2(e * 260, n * 260, 260, t) * 0.55 +
-        valueNoise2(e * 90, n * 90, 90, t + 5) * 0.25 +
-        fbm2(e * 6, n * 6, {
-          octaves: 3,
-          period: 6,
-          seed: t + 1,
-        }) *
-          0.2,
-      colorFn: (e, n, o) => {
-        let r = fbm2(e * 3, n * 3, {
-            octaves: 4,
-            period: 3,
-            seed: t + 2,
-          }),
-          a = Math.max(0, r - 0.6) * 1.1,
-          i = 0.74 + o * 0.32;
-        return [(0.085 + a * 0.07) * i, (0.155 + a * 0.02) * i, (0.06 + a * 0.015) * i];
-      },
-      roughFn: () => 0.95,
-      normalStrength: 1.6,
-    }),
-  );
-}
 function barkMaps(s = 512, t = 37) {
   return cached(`bark${s}${t}`, () =>
     proceduralMaps(s, {
-      heightFn: (e, n) =>
-        Math.abs(
-          Math.sin(
-            (e * 18 +
-              fbm2(e * 4, n * 2, {
-                octaves: 3,
-                period: 4,
-                seed: t,
-              }) *
-                3) *
-              Math.PI,
-          ),
-        ) *
-          0.7 +
-        valueNoise2(e * 90, n * 30, 90, t + 1) * 0.3,
-      colorFn: (e, n, o) => {
+      heightFn: (z) => {
+        let r = fbmLayer(z, 4, 2, { octaves: 3, period: 4, seed: t }),
+          a = noiseLayer(z, 90, 30, 90, t + 1);
+        return (e, n, p) => Math.abs(Math.sin((e * 18 + r[p] * 3) * Math.PI)) * 0.7 + a[p] * 0.3;
+      },
+      colorFn: () => (e, n, o) => {
         let r = 0.35 + o * 0.6;
         return [0.27 * r, 0.2 * r, 0.15 * r];
       },
@@ -498,12 +476,13 @@ function barkMaps(s = 512, t = 37) {
 function mulchMaps(s = 512, t = 41) {
   return cached(`mulch${s}${t}`, () =>
     proceduralMaps(s, {
-      heightFn: (n, o) => {
-        let r = valueNoise2(n * 60, o * 14, 60, t),
-          a = valueNoise2(n * 14, o * 60, 14, t + 3);
-        return Math.max(r, a) * 0.8 + valueNoise2(n * 200, o * 200, 200, t + 5) * 0.2;
+      heightFn: (z) => {
+        let r = noiseLayer(z, 60, 14, 60, t),
+          a = noiseLayer(z, 14, 60, 14, t + 3),
+          i = noiseLayer(z, 200, 200, 200, t + 5);
+        return (n, o, p) => Math.max(r[p], a[p]) * 0.8 + i[p] * 0.2;
       },
-      colorFn: (n, o, r) => {
+      colorFn: () => (n, o, r) => {
         let a = 0.25 + r * 0.7;
         return [0.24 * a, 0.14 * a, 0.09 * a];
       },
@@ -515,6 +494,10 @@ function mulchMaps(s = 512, t = 41) {
 if (!THREE.ShaderChunk.opaque_fragment.includes("hdrGuard"))
   THREE.ShaderChunk.opaque_fragment += `
 /* hdrGuard */ gl_FragColor.rgb = min(max(gl_FragColor.rgb, vec3(0.0)), vec3(512.0));`;
+/* A lamp that doesn't reach a pixel (out of range, not lit yet by day, or pointing elsewhere) adds
+   exactly nothing to it, yet its highlight was still worked out there, for every one of the yard's
+   lamps. Leaving those out gives the same picture for a good part less work per pixel. */
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll("RE_Direct( directLight,", "if ( directLight.visible ) RE_Direct( directLight,");
 var dofShader = {
     uniforms: {
       tColor: {
@@ -759,10 +742,22 @@ var dofShader = {
       warm: {
         value: 0,
       },
+      tDepth: {
+        value: null,
+      },
+      lens: {
+        value: new THREE.Vector4(1, 1, 1, 1),
+      },
+      falloff: {
+        value: 0,
+      },
     },
     vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader: `
     precision highp float;
+    #ifdef DIRECT
+    uniform sampler2D tDepth; uniform vec4 lens; uniform float falloff;   // lens: near, far, focus, range
+    #endif
     uniform sampler2D tDiffuse, tShafts; uniform float shaftOn; uniform vec3 shaftCol;
     uniform float time, vignette, grain, ca, grainPx, glow, fade, exposure, warm; uniform vec2 lensScale; varying vec2 vUv;
     uniform sampler2D tHalo, tGlare, tStreak;
@@ -786,6 +781,17 @@ var dofShader = {
       col.r = texture2D(tDiffuse, vUv + off).r;
       col.g = texture2D(tDiffuse, vUv).g;
       col.b = texture2D(tDiffuse, vUv - off).b;
+      #ifdef DIRECT
+      // the scene comes straight in, with no lens pass before this one: the same guard against
+      // stray values, and the same falling away of the out-of-focus ground in close-ups
+      col = vec3(col.r >= 0. ? min(col.r, 512.) : 0., col.g >= 0. ? min(col.g, 512.) : 0., col.b >= 0. ? min(col.b, 512.) : 0.);
+      float d0 = texture2D(tDepth, vUv).x;
+      if (falloff > 0. && d0 < 0.9999) {
+        float z = 2. * lens.x * lens.y / (lens.y + lens.x - (d0 * 2. - 1.) * (lens.y - lens.x));
+        float f = falloff * clamp((abs(z - lens.z) - lens.w * 0.25) / lens.w, 0., 1.);
+        col = mix(col, vec3(dot(col, vec3(.299, .587, .114))), f * 0.8) * (1. - f);
+      }
+      #endif
       if (shaftOn > 0.001) col += texture2D(tShafts, vUv).r * shaftCol * shaftOn;
       #ifdef GLOW
       // the lens answers bright lamps and lit glass: a tight red-orange halo (light scattering back
@@ -796,7 +802,7 @@ var dofShader = {
       col += texture2D(tStreak, vUv).rgb * glow;
       #endif
       col = max(col, 0.);
-      col *= mix(.3, 1., smoothstep(1.3, .2, r2 * vignette * 1.5));
+      col *= mix(.3, 1., 1. - smoothstep(.2, 1.3, r2 * vignette * 1.5));
       col = clamp(neutral(col * exposure), 0., 1.);
       // grade: shadows toward teal and highlights toward amber at golden hour, cooler at blue hour
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -854,6 +860,7 @@ var dofShader = {
         o = {};
       if (e) o.GLOW = 1;
       if (n) o.STREAK = 1;
+      if (t.direct) o.DIRECT = 1;
       super({
         ...gradeShader,
         defines: o,
@@ -892,6 +899,13 @@ var dofShader = {
         t.setRenderTarget(c);
         this.streakQuad.render(t);
       }
+      if (a.direct) {
+        let h = this.uniforms;
+        n = a.mainTarget;
+        h.tDepth.value = n.depthTexture;
+        h.lens.value.set(a.camera.near, a.camera.far, a.dof.focus, a.dof.range);
+        h.falloff.value = 0.14 * a.closeness;
+      }
       super.render(t, e, n, o, r);
     }
   },
@@ -910,14 +924,16 @@ var dofShader = {
       );
       this.aoQuad = new FullScreenQuad(new THREE.ShaderMaterial(aoShader));
       this.shaftQuad = new FullScreenQuad(new THREE.ShaderMaterial(shaftsShader));
-      this.needsSwap = true;
+      this.needsSwap = !t.direct;
     }
     render(t, e) {
       let n = this.engine,
         o = n.mainTarget;
       t.setRenderTarget(o);
-      t.clear();
+      n.unseen?.hide(n.camera, o.height);
       t.render(n.scene, n.camera);
+      n.unseen?.restore();
+      if (n.direct) return;
       let r = n.quality.ao && n.ao.enabled;
       if (r) {
         let h = Math.max(1, o.width >> 1),
@@ -969,9 +985,8 @@ var dofShader = {
       i.far.value = n.camera.far;
       i.focus.value = n.dof.focus;
       i.range.value = n.dof.range;
-      /* how close the lens is working: 1 in the close-ups, 0 from a few metres out. Close-ups get a
-         wider blur on the high tier, and the light falloff where there is no blur at all. */
-      let u = 1 - Math.min(1, Math.max(0, (n.dof.focus - 150) / 450));
+      /* close-ups get a wider blur on the high tier, and the light falloff where there is no blur at all */
+      let u = n.closeness;
       i.maxBlur.value = n.dof.enabled && n.quality.dof ? n.dof.maxBlur * n.pixelRatio * (1 + n.quality.bokeh * u) : 0;
       i.falloff.value = i.maxBlur.value ? 0 : 0.14 * u;
       i.resolution.value.set(o.width, o.height);
@@ -1231,11 +1246,22 @@ var Engine = class {
       cpuMs: [],
       dt: [],
     };
-    this.composer = new EffectComposer(n);
+    /* Small phones have no blur, glow or shafts, so the scene goes straight to the last pass: one
+       full-screen pass fewer. What travels between the passes needs no depth buffer, and there it
+       is already the finished 8-bit picture. */
+    this.direct = !e.bloom && !e.dof && !e.ao && !e.shafts;
+    this.composer = new EffectComposer(
+      n,
+      new THREE.WebGLRenderTarget(1, 1, {
+        type: this.direct ? THREE.UnsignedByteType : THREE.HalfFloatType,
+        depthBuffer: false,
+      }),
+    );
     this.scenePass = new PostPass(this);
     this.composer.addPass(this.scenePass);
     if (e.bloom) {
       this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.28, 0.5, 0.9);
+      for (let o of [this.bloom.renderTargetBright, ...this.bloom.renderTargetsHorizontal, ...this.bloom.renderTargetsVertical]) o.depthBuffer = false;
       this.composer.addPass(this.bloom);
     }
     this.finalPass = new GradePass(this);
@@ -1285,6 +1311,10 @@ var Engine = class {
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
     for (let n of this.resizeHooks || []) n(this.width, this.height);
+  }
+  /* How close the lens is working: 1 in the close-ups, 0 from a few metres out. */
+  get closeness() {
+    return 1 - Math.min(1, Math.max(0, (this.dof.focus - 150) / 450));
   }
   onResize(t) {
     (this.resizeHooks || (this.resizeHooks = [])).push(t);
@@ -1479,7 +1509,8 @@ var Engine = class {
         this._noUpUntil = this.time + 4;
       } else if (r < 1 / 55 && this.time > (this._noUpUntil ?? 0)) {
         if (this.pixelRatio < i - 0.05) {
-          this.setPixelRatio(Math.min(i, this.pixelRatio * 1.15));
+          let l = this.pixelRatio * 1.15;
+          this.setPixelRatio(l > i - 0.06 ? i : l); // all the way: a hair under full size would stay a little soft
           this._lastAdapt = this.time;
         } else if (this.pixelRatio >= a - 0.05 && this.restore()) {
           this._lastAdapt = this.time;
@@ -1691,9 +1722,6 @@ var TEXTURE_DIR = "/demo/textures/",
     bark: {
       size: [60, 60],
     },
-    lawn: {
-      size: [110, 110],
-    },
     mulch: {
       size: [80, 80],
     },
@@ -1750,8 +1778,7 @@ async function loadSkyMap(s) {
     return null;
   }
 }
-var getTextures = () => loadedTextures,
-  getSurface = (s) => (loadedTextures && loadedTextures[s]) || null;
+var getSurface = (s) => (loadedTextures && loadedTextures[s]) || null;
 function loadTexture(s, t, e, n) {
   return new Promise((o) => {
     s.load(
@@ -1789,12 +1816,6 @@ async function loadTextures({ onProgress: s = () => {}, aniso: t = 8, timeout: e
         }),
       );
   }
-  o.push(
-    loadTexture(n, TEXTURE_DIR + "leaf_clusters.webp", true, 4).then((l) => {
-      r.leaves = l;
-      i();
-    }),
-  );
   o.push(
     loadSkyMap(TEXTURE_DIR + "dusk_env.webp").then((l) => {
       r.sky = l;
@@ -1898,116 +1919,454 @@ vWthr = (modelMatrix * vec4(transformed, 1.)).xyz;`,
   s.customProgramCacheKey = () => `${i}|wthr${t}${n}${r}`;
   return s;
 }
-/* The lawn. Its texture coordinates are taken from the world position relative to the camera
-   (snapped to whole tiles, so the picture doesn't move): a plane this big otherwise runs out of
-   float precision in a macro shot and the texture breaks into combs and bands. On top of the
-   photo: patchy macro variation, faint mowing stripes round the house, and, close to the lens,
-   the same photo again at finer scales so the ground never magnifies into blur, shading to the
-   thatch and soil that lie between the blades. */
+/* The lawn, painted once at load instead of worked out per pixel.
+   Three small tiles and one plan of the yard, each one plain RGBA picture holding numbers rather
+   than colors, so a single read gives brightness, dryness and relief together:
+     turf    110 cm of mown grass, drawn blade by blade (brightness, dryness, slope x, slope z)
+     thatch  13.75 cm of what lies under it: dead blades, crumbs of soil, moss (same layout)
+     clumps  440 cm of tufts and thin places (same layout)
+     yard    the whole lot from above (distance to the nearest paving or wall, the way the last mow
+             left the blades leaning, and how worn or how lush each spot is) */
 var lawnSnap = {
     value: new THREE.Vector2(),
   },
   lawnWind = {
     value: 0,
-  };
-function lawnMaterial(s, { period: t = 7, amount: e = 0.25, tile: n = 110 } = {}) {
-  let o = s.onBeforeCompile;
-  s.onBeforeCompile = (a, i) => {
-    o?.call(s, a, i);
-    a.uniforms.lawnSnap = lawnSnap;
-    a.uniforms.lawnWind = lawnWind;
+  },
+  YARD_MAP = { x0: -2400, z0: -2100, size: 4800, reach: 80 },
+  MOW = 53,
+  /* everything the mower goes round: [x0, x1, z0, z1, height] */
+  HARDSCAPE = [
+    [HOUSE.x0, HOUSE.x1, HOUSE.z0, HOUSE.z1, 0],
+    [SPIDER_SITE.slab.x0, SPIDER_SITE.slab.x1, SPIDER_SITE.slab.z0, SPIDER_SITE.slab.z1, SPIDER_SITE.slab.top],
+    [PATIO.x0, PATIO.x1, PATIO.z0, PATIO.z1, PATIO.top],
+    [FRONT_DOOR.x - 60, FRONT_DOOR.x + 60, HOUSE.z1 + 150, HOUSE.z1 + 900, 3],
+    [FRONT_DOOR.x - 90, FRONT_DOOR.x + 90, HOUSE.z1, HOUSE.z1 + 154, 0],
+    [700, 1250, HOUSE.z1 - 300, HOUSE.z1 + 1700, 1.2],
+    [HOUSE.x1 + 45, HOUSE.x1 + 135, -265, -175, 0],
+    [HOUSE.x0, FRONT_DOOR.x - 110, HOUSE.z1, HOUSE.z1 + 112, 0],
+    [FRONT_DOOR.x + 110, HOUSE.x1, HOUSE.z1, HOUSE.z1 + 112, 0],
+    [HOUSE.x0 + 80, PATIO.x0 - 10, HOUSE.z0 - 102, HOUSE.z0, 0],
+  ],
+  /* where people cut across the grass: drive to front steps, and drive round to the patio */
+  FOOTPATHS = [
+    [[708, 800], [560, 742], [390, 652], [252, 604]],
+    [[770, 96], [812, -80], [800, -260], [690, -420], [452, -545]],
+  ];
+/* Distance to the nearest hard edge, negative inside it; `out.along` is 1 where that edge runs
+   along x and 0 where it runs along z. */
+function hardscapeDistance(x, z, out) {
+  let best = 1e9;
+  for (let i = 0; i < HARDSCAPE.length; i++) {
+    let r = HARDSCAPE[i],
+      dx = Math.max(r[0] - x, x - r[1]),
+      dz = Math.max(r[2] - z, z - r[3]),
+      d = dx > 0 && dz > 0 ? Math.sqrt(dx * dx + dz * dz) : Math.max(dx, dz);
+    if (d < best) {
+      best = d;
+      if (out) out.along = dz > dx ? 1 : 0;
+    }
+  }
+  return best;
+}
+function segmentDistance(x, z, a, b) {
+  let dx = b[0] - a[0],
+    dz = b[1] - a[1],
+    t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz));
+  return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+}
+/* Smooth noise that repeats at its edges, blended from a small table of random numbers. Adds
+   `amp` times the noise to `out`; far cheaper than hashing at every pixel. */
+function addNoiseTile(out, size, cells, seed, amp) {
+  let rnd = seededRandom(seed),
+    table = new Float32Array(cells * cells),
+    i0 = new Uint16Array(size),
+    i1 = new Uint16Array(size),
+    f = new Float32Array(size);
+  for (let i = 0; i < table.length; i++) table[i] = rnd();
+  for (let i = 0; i < size; i++) {
+    let u = (i * cells) / size,
+      c = Math.floor(u);
+    i0[i] = c;
+    i1[i] = (c + 1) % cells;
+    f[i] = (u - c) * (u - c) * (3 - 2 * (u - c));
+  }
+  for (let y = 0; y < size; y++) {
+    let r0 = i0[y] * cells,
+      r1 = i1[y] * cells,
+      fy = f[y];
+    for (let x = 0; x < size; x++) {
+      let a = table[r0 + i0[x]],
+        b = table[r1 + i0[x]];
+      a += (table[r0 + i1[x]] - a) * f[x];
+      b += (table[r1 + i1[x]] - b) * f[x];
+      out[y * size + x] += (a + (b - a) * fy) * amp;
+    }
+  }
+  return out;
+}
+/* One blade laid into a tile, wrapping at the edges and hidden where something taller lies over
+   it. Lengths in pixels. Dark at the root, lit toward the tip, creased down the midrib. */
+function layBlade(tile, x, y, angle, len, wide, bend, z, lum, dry) {
+  let { size, depth, data } = tile,
+    mask = size - 1,
+    steps = Math.ceil(len * 1.4),
+    across = Math.max(1, Math.ceil(wide * 0.75)),
+    step = len / steps;
+  for (let i = 0; i <= steps; i++) {
+    let t = i / steps,
+      c = Math.cos(angle),
+      s = Math.sin(angle),
+      half = wide * 0.5 * Math.min(1, 0.55 + t * 1.8) * Math.min(1, (1 - t) * 2.6 + 0.12),
+      top = z + 0.3 * t * (2 - t),
+      shade = lum * (0.5 + 0.5 * Math.min(1, t * 1.6)),
+      tip = dry + (t > 0.86 ? (t - 0.86) * 3.5 : 0);
+    for (let j = -across; j <= across; j++) {
+      let u = j / across,
+        p = ((Math.floor(y + c * u * half) & mask) * size + (Math.floor(x - s * u * half) & mask)) | 0;
+      if (depth[p] > top) continue;
+      depth[p] = top;
+      p *= 4;
+      data[p] = 255 * Math.min(1, shade * (1 - 0.22 * (1 - Math.abs(u))));
+      data[p + 1] = 255 * Math.min(1, tip);
+      data[p + 2] = 127.5 - 92 * s * u;
+      data[p + 3] = 127.5 + 92 * c * u;
+    }
+    x += c * step;
+    y += s * step;
+    angle += bend / steps;
+  }
+}
+function newTile(size) {
+  return { size, depth: new Float32Array(size * size), data: new Uint8Array(size * size * 4) };
+}
+function tileTexture(data, size, aniso) {
+  let t = makeDataTexture(data, size, false);
+  t.anisotropy = aniso;
+  return t;
+}
+function turfTile(size) {
+  let tile = newTile(size),
+    rnd = seededRandom(31),
+    k = size / 110,
+    fine = size > 512;
+  for (let i = 0; i < tile.data.length; i += 4) {
+    tile.data[i] = 26 + rnd() * 26;
+    tile.data[i + 1] = 150;
+    tile.data[i + 2] = tile.data[i + 3] = 128;
+  }
+  /* grass grows in tufts: each has its own tone, height and lean, and its blades fan out of it */
+  for (let i = 0, n = fine ? 1900 : 1250; i < n; i++) {
+    let x = rnd() * size,
+      y = rnd() * size,
+      tone = 0.4 + rnd() * 0.42,
+      z = rnd() * 0.5,
+      dry = rnd() < 0.09 ? 0.42 : 0.03,
+      lean = rnd() * 6.283,
+      r = (1 + rnd() * 2.2) * k;
+    for (let j = 0, m = fine ? 11 : 9; j < m; j++) {
+      let a = lean + (rnd() - 0.5) * 4.4,
+        q = rnd() * r,
+        dead = rnd() < 0.07;
+      layBlade(
+        tile,
+        x + Math.cos(a) * q,
+        y + Math.sin(a) * q,
+        a + (rnd() - 0.5) * 0.9,
+        (2.4 + rnd() * 3.4) * k,
+        (fine ? 0.26 + rnd() * 0.22 : 0.36 + rnd() * 0.22) * k,
+        (rnd() - 0.5) * 1.5,
+        z + rnd() * 0.3,
+        tone * (0.72 + rnd() * 0.56) * (0.72 + z * 0.55),
+        dead ? 0.6 + rnd() * 0.35 : dry + rnd() * 0.16,
+      );
+    }
+  }
+  return tileTexture(tile.data, size, fine ? Math.min(8, textureAnisotropy) : 2);
+}
+/* What the lens sees between the stems: crumbled soil, last year's dead blades lying every way,
+   and a little moss and new growth. Dryness runs green (0), soil (0.5), straw (1). */
+function thatchTile(size) {
+  let tile = newTile(size),
+    { depth, data } = tile,
+    rnd = seededRandom(47),
+    k = size / 13.75,
+    mask = size - 1;
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = 20 + rnd() * 16;
+    data[i + 1] = 128;
+    data[i + 2] = data[i + 3] = 128;
+  }
+  for (let i = 0; i < 5200; i++) {
+    let big = Math.pow(rnd(), 3),
+      r = (0.05 + 0.2 * big) * k,
+      cx = rnd() * size,
+      cy = rnd() * size,
+      z = rnd() * 0.22 + big * 0.12,
+      lum = (0.2 + rnd() * 0.26) * (0.75 + z),
+      tint = rnd() < 0.13 ? 0.16 + rnd() * 0.12 : 0.46 + rnd() * 0.16,
+      n = Math.ceil(r * 1.3),
+      /* crumbs are lumps, not balls: squashed, turned and broken along the edge */
+      ea = 0.75 + rnd() * 0.6,
+      eb = 0.75 + rnd() * 0.6,
+      ec = (rnd() - 0.5) * 1.1;
+    for (let y = -n; y <= n; y++)
+      for (let x = -n; x <= n; x++) {
+        let q = (x * x * ea + y * y * eb + x * y * ec) / (r * r) + (rnd() - 0.5) * 0.3;
+        if (q > 1) continue;
+        q = Math.max(0, q);
+        let p = ((Math.floor(cy + y) & mask) * size + (Math.floor(cx + x) & mask)) | 0,
+          h = z + 0.12 * (1 - q);
+        if (depth[p] > h) continue;
+        depth[p] = h;
+        p *= 4;
+        data[p] = 255 * lum * (1.12 - 0.55 * q);
+        data[p + 1] = 255 * tint;
+        data[p + 2] = 127.5 + (100 * x) / r;
+        data[p + 3] = 127.5 + (100 * y) / r;
+      }
+  }
+  for (let i = 0; i < 210; i++) {
+    let green = rnd() < 0.24,
+      z = 0.14 + rnd() * rnd() * 0.6;
+    layBlade(
+      tile,
+      rnd() * size,
+      rnd() * size,
+      rnd() * 6.283,
+      (1.4 + rnd() * 3.6) * k,
+      (0.07 + rnd() * rnd() * 0.26) * k,
+      (rnd() - 0.5) * 1.8,
+      z,
+      (green ? 0.36 : 0.24 + rnd() * rnd() * 0.46) * (0.62 + z * 0.7),
+      green ? 0.08 + rnd() * 0.14 : 0.72 + rnd() * 0.28,
+    );
+  }
+  return tileTexture(data, size, Math.min(4, textureAnisotropy));
+}
+function clumpTile(size) {
+  let n = size * size,
+    h = new Float32Array(n),
+    dry = new Float32Array(n),
+    data = new Uint8Array(n * 4),
+    mask = size - 1;
+  addNoiseTile(h, size, 46, 5, 0.42);
+  addNoiseTile(h, size, 27, 6, 0.34);
+  addNoiseTile(h, size, 9, 7, 0.24);
+  addNoiseTile(dry, size, 38, 8, 0.45);
+  addNoiseTile(dry, size, 13, 9, 0.55);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      let p = y * size + x;
+      data[p * 4] = 255 * h[p];
+      data[p * 4 + 1] = 255 * dry[p];
+      data[p * 4 + 2] = clamp(0.5 + (h[y * size + ((x - 1) & mask)] - h[y * size + ((x + 1) & mask)]) * 1.6) * 255;
+      data[p * 4 + 3] = clamp(0.5 + (h[((y - 1) & mask) * size + x] - h[((y + 1) & mask) * size + x]) * 1.6) * 255;
+    }
+  return tileTexture(data, size, Math.min(4, textureAnisotropy));
+}
+function yardPlan(size) {
+  let n = size * size,
+    { x0, z0, size: span, reach } = YARD_MAP,
+    data = new Uint8Array(n * 4),
+    dry = new Float32Array(n),
+    lush = new Float32Array(n),
+    wob = new Float32Array(n),
+    cell = span / size,
+    edge = { along: 0 },
+    trees = TREES.filter(([x, z]) => x > x0 - 300 && x < x0 + span + 300 && z > z0 - 300 && z < z0 + span + 300);
+  addNoiseTile(dry, size, 9, 61, 0.5);
+  addNoiseTile(dry, size, 24, 62, 0.32);
+  addNoiseTile(dry, size, 80, 63, 0.18);
+  addNoiseTile(lush, size, 17, 64, 0.6);
+  addNoiseTile(lush, size, 47, 65, 0.4);
+  addNoiseTile(wob, size, 8, 66, 26);
+  for (let j = 0; j < size; j++)
+    for (let i = 0; i < size; i++) {
+      let p = j * size + i,
+        x = x0 + (i + 0.5) * cell,
+        z = z0 + (j + 0.5) * cell,
+        d = hardscapeDistance(x, z, edge);
+      if (d < -30) continue; // under the house
+      let state = 0.75 * smoothstep(0.55, 0.78, dry[p]) - 0.7 * smoothstep(0.6, 0.78, lush[p]);
+      /* the mower goes twice round everything first, then up and down on the diagonal */
+      let laps = 1 - smoothstep(MOW * 2 - 8, MOW * 2 + 8, d),
+        sx = (x + z) * 0.7071 + wob[p],
+        st = Math.sin((sx * Math.PI) / MOW),
+        lap = -Math.sin((d * Math.PI) / MOW),
+        yard = 1 - smoothstep(1500, 2150, Math.hypot(x, z - 250));
+      st = (st / Math.sqrt(st * st + 0.1)) * (1 - laps) * yard;
+      lap = (lap / Math.sqrt(lap * lap + 0.1)) * laps * yard;
+      let lx = -0.7071 * st + (edge.along ? lap : 0),
+        lz = 0.7071 * st + (edge.along ? 0 : lap);
+      if (d < 60 && d > 0) state += (0.55 - state * 0.3) * (1 - smoothstep(4, 60, d)) * (0.4 + dry[p]);
+      for (let path of FOOTPATHS)
+        for (let q = 0; q + 1 < path.length; q++) {
+          let a = path[q],
+            b = path[q + 1];
+          if (x < Math.min(a[0], b[0]) - 70 || x > Math.max(a[0], b[0]) + 70 || z < Math.min(a[1], b[1]) - 70 || z > Math.max(a[1], b[1]) + 70) continue;
+          let w = segmentDistance(x, z, a, b);
+          if (w < 60) state = Math.max(state, 1.05 * (1 - smoothstep(10, 60, w + (lush[p] - 0.5) * 34)));
+        }
+      for (let t of trees) {
+        let tx = x - t[0],
+          tz = z - t[1];
+        if (tx * tx + tz * tz > 6e4) continue;
+        let w = Math.sqrt(tx * tx + tz * tz) - 24 * t[2];
+        state = Math.max(state, 0.95 * (1 - smoothstep(20, 190, w)));
+        d = Math.min(d, w);
+      }
+      p *= 4;
+      data[p] = 255 * clamp(d / reach);
+      data[p + 1] = 127.5 + 127 * lx;
+      data[p + 2] = 127.5 + 127 * lz;
+      data[p + 3] = 127.5 + 127 * clamp(state, -1, 1);
+    }
+  let t = tileTexture(data, size, Math.min(4, textureAnisotropy));
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+var turfSet = (s) =>
+    cached("turfSet", () => ({
+      turfTex: { value: turfTile(s.low ? 512 : 1024) },
+      thatchTex: { value: thatchTile(s.low ? 512 : 1024) },
+      clumpTex: { value: clumpTile(256) },
+      yardTex: { value: yardPlan(s.low ? 320 : 768) },
+      lawnSnap,
+      lawnWind,
+    })),
+  /* shared by the ground and by the tufts standing on it, so the two always match */
+  turfPars = `
+  uniform sampler2D turfTex, clumpTex, yardTex;
+  uniform float lawnWind;
+  vec4 yardAt(vec2 w){ return texture2D(yardTex, (w - vec2(${YARD_MAP.x0.toFixed(1)}, ${YARD_MAP.z0.toFixed(1)})) / ${YARD_MAP.size.toFixed(1)}); }
+  // worn: how much of the green is gone; lush: clover and damp ground; tone: brightness of the clump
+  vec3 turfTint(float worn, float lush, float tone){
+    vec3 c = mix(vec3(0.045, 0.063, 0.020), vec3(0.083, 0.094, 0.030), tone);
+    c = mix(c, vec3(0.036, 0.062, 0.027), lush * 0.75);
+    return mix(c, vec3(0.150, 0.112, 0.058), worn);
+  }
+  // blades pushed over by the mower look pale from behind and dark head on, so each stripe
+  // changes places with its neighbor as the lens comes round the house
+  float turfSheen(vec2 lean, vec2 w){ return dot(lean, normalize(w - cameraPosition.xz + 1e-3)); }
+  float turfGust(vec2 w){
+    return pow(max(sin(w.y * 0.0042 - w.x * 0.0013 + lawnWind * 0.85), 0.), 5.) * (0.6 + 0.4 * sin(lawnWind * 0.31 + w.x * 0.003));
+  }
+`;
+/* Lighting for standing grass. Blades are matte, so the shiny half of the usual light model is
+   left out (nine lights' worth of it: this is what pays for the texture reads on phones), and a
+   light low over the lawn still finds the sides of the blades. The last glow in the sky comes
+   through them from behind. */
+function turfLighting(a, s) {
+  a.fragmentShader = a.fragmentShader
+    .replace(
+      "#include <lights_physical_pars_fragment>",
+      `#include <lights_physical_pars_fragment>
+      float turfOpen = 1., turfAlong = 0., turfThrough = 1.;
+      void RE_Direct_Turf(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+        float nl = dot(geometryNormal, directLight.direction);
+        float side = sqrt(max(1. - nl * nl, 0.));
+        reflectedLight.directDiffuse += (max(nl, 0.) * 0.8 + side * 0.5 * smoothstep(-0.05, 0.2, nl)) * directLight.color * RECIPROCAL_PI * material.diffuseColor;
+      }
+      #undef RE_Direct
+      #define RE_Direct RE_Direct_Turf
+      #undef RE_IndirectSpecular`,
+    )
+    .replace(
+      "#include <lights_fragment_end>",
+      `#include <lights_fragment_end>
+      reflectedLight.indirectDiffuse += iblIrradiance * RECIPROCAL_PI * material.diffuseColor;
+      { vec3 up = viewMatrix[1].xyz;
+        float low = 1. - max(dot(up, geometryViewDir), 0.);
+        // the sky, caught on the tips where the lawn is seen at a low angle
+        reflectedLight.indirectSpecular += iblIrradiance * RECIPROCAL_PI * turfOpen * (0.004 + 0.016 * low * low * low * low) * (1. + 0.5 * turfAlong);
+        #if NUM_DIR_LIGHTS > 0
+        vec3 sun = directionalLights[0].direction;
+        float graze = 1. - clamp(dot(normal, sun), 0., 1.);
+        float back = max(dot(-geometryViewDir, sun), 0.);
+        reflectedLight.directDiffuse += material.diffuseColor * directionalLights[0].color * turfThrough * (vec3(0.095, 0.1, 0.066) * graze + vec3(0.16, 0.15, 0.05) * back * back * back) * ${s.userData.baked ? "bakeGlowVis" : "1."};
+        #endif
+      }`,
+    );
+}
+function lawnMaterial(q) {
+  let s = new THREE.MeshStandardMaterial({
+    roughness: 1,
+    envMapIntensity: 0.35,
+  });
+  s.onBeforeCompile = (a) => {
+    Object.assign(a.uniforms, turfSet(q));
+    /* The fine tiles are placed from the world position relative to the camera (snapped to whole
+       tiles, so the picture doesn't move): a plane this big otherwise runs out of float precision
+       in a macro shot and the texture breaks into combs and bands. */
     a.vertexShader = a.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
 uniform vec2 lawnSnap;
-varying vec2 vLawnW;`,
+varying vec2 vLawnW, vLawnR;`,
       )
       .replace(
         "#include <uv_vertex>",
         `#include <uv_vertex>
-        { vec2 lw = (modelMatrix * vec4(position, 1.)).xz;
-          vLawnW = lw;
-          vec2 rel = (lw - lawnSnap) / ${n.toFixed(1)};
-          #ifdef USE_MAP
-          vMapUv = rel;
-          #endif
-          #ifdef USE_NORMALMAP
-          vNormalMapUv = rel;
-          #endif
-          #ifdef USE_ROUGHNESSMAP
-          vRoughnessMapUv = rel;
-          #endif
-          #ifdef USE_AOMAP
-          vAoMapUv = rel;
-          #endif
-        }`,
+        vLawnW = (modelMatrix * vec4(position, 1.)).xz;
+        vLawnR = (vLawnW - lawnSnap) / 110.;`,
       );
     a.fragmentShader = a.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
-        varying vec2 vLawnW;
-        uniform float lawnWind;
-        float mvH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float mvN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-          return mix(mix(mvH(i), mvH(i + vec2(1, 0)), f.x), mix(mvH(i + vec2(0, 1)), mvH(i + vec2(1, 1)), f.x), f.y); }`,
+        varying vec2 vLawnW, vLawnR;
+        uniform sampler2D thatchTex;
+        vec2 turfSlope = vec2(0.);
+        #ifdef TURF_LOW
+        const float turfBias = 0.;
+        #else
+        const float turfBias = -0.6;
+        #endif
+        ${turfPars}`,
       )
       .replace(
         "#include <map_fragment>",
-        `#include <map_fragment>
-        { vec2 q = vLawnW / ${(n * t).toFixed(1)};
-          float v = mvN(q) * 0.6 + mvN(q * 2.7 + 13.1) * 0.3 + mvN(q * 7.3 + 5.7) * 0.1;
-          diffuseColor.rgb *= 1. + (v - 0.5) * ${(e * 2).toFixed(3)};
-          // drier, yellower patches here and there
-          float dry = smoothstep(0.58, 0.8, mvN(q * 3.1 + 41.7) * 0.7 + mvN(q * 11.3 + 7.9) * 0.3);
-          diffuseColor.rgb *= mix(vec3(1.), vec3(1.16, 1.04, 0.74), dry * 0.5);
-          float dist = length(vViewPosition);
-          // mowing stripes: alternate passes lean the blades opposite ways (the yard only, and
-          // gone before they could shimmer in the distance)
-          { float sx = vLawnW.x * 0.7071 + vLawnW.y * 0.7071 + (mvN(vLawnW / 600.) - 0.5) * 26.;
-            float st = sin(sx * 3.14159265 / 53.);
-            st = st / sqrt(st * st + 0.12);
-            float yard = (1. - smoothstep(1700., 2500., length(vLawnW - vec2(0., -300.)))) * (1. - smoothstep(900., 5200., dist))
-              * (1. - smoothstep(0.2, 0.6, fwidth(sx) / 53.));
-            diffuseColor.rgb *= 1. + st * 0.055 * yard; }
-          // gusts: the same fronts that bend the blades (grassPatch) show on the turf as a paler
-          // band rolling in from the field, where the grass leans over and shows its sheen
-          { float gust = pow(max(sin(vLawnW.y * 0.0042 - vLawnW.x * 0.0013 + lawnWind * 0.85), 0.), 5.) * (0.6 + 0.4 * sin(lawnWind * 0.31 + vLawnW.x * 0.003));
-            diffuseColor.rgb *= 1. + gust * 0.09 * (0.5 + v) * (1. - smoothstep(2500., 9000., dist)); }
-          // the photo again, finer, where the lens is close
-          vec3 mean = vec3(0.1261, 0.1609, 0.0347);
-          float k1 = 1. - smoothstep(70., 420., dist), k2 = 1. - smoothstep(6., 70., dist);
-          if (k1 > 0.001) {
-            vec3 d1 = texture2D(map, vMapUv * 6.7 + vec2(0.37, 0.11)).rgb;
-            diffuseColor.rgb *= mix(vec3(1.), clamp(d1 / mean, 0.35, 2.4), 0.8 * k1);
+        `
+        float turfD = length(vViewPosition);
+        vec4 yd = yardAt(vLawnW), cl = texture2D(clumpTex, vLawnW / 440.), bl = texture2D(turfTex, vLawnR, turfBias);
+        { float edge = yd.r * ${YARD_MAP.reach.toFixed(1)}, state = yd.a * 2. - 1.;
+          turfAlong = turfSheen(yd.gb * 2. - 1., vLawnW);
+          turfSlope = (bl.ba - 0.5) * 0.9 + (cl.ba - 0.5) * 0.8;
+          // bare spots open up between the clumps rather than fading in evenly
+          float worn = smoothstep(0.34, 0.95, bl.g) * 0.8;
+          worn = max(worn, smoothstep(0.25, 1., state * 0.8 + (cl.g - 0.5) * 0.9 + (0.32 - bl.r) * 0.7) * 0.85);
+          vec3 c = turfTint(worn, clamp(-state, 0., 1.), cl.r * 0.7 + cl.g * 0.5 - 0.1);
+          c *= (0.12 + 2.35 * bl.r) * (0.5 + 0.96 * cl.r);
+          c *= 1. + 0.22 * turfAlong;
+          #ifndef TURF_LOW
+          c *= 1. + turfGust(vLawnW) * 0.08 * (1. - smoothstep(2500., 9000., turfD));
+          #endif
+          // a dark line of soil and shade where the grass meets paving, a wall or a trunk
+          c *= mix(0.42, 1., smoothstep(0.5, 7., edge));
+          // close to, look down between the stems
+          float into = 1. - smoothstep(26., 120., turfD);
+          if (into > 0.001) {
+            vec4 th = texture2D(thatchTex, vLawnR * 8.);
+            vec3 g = mix(mix(vec3(0.050, 0.064, 0.020), vec3(0.074, 0.052, 0.034), smoothstep(0.12, 0.45, th.g)), vec3(0.150, 0.112, 0.066), smoothstep(0.55, 0.95, th.g));
+            g *= (0.12 + 2.1 * th.r) * (0.6 + 0.8 * bl.r + 0.2 * cl.r);
+            c = mix(c, g, into);
+            turfSlope = mix(turfSlope, (th.ba - 0.5) * 1.5 + (bl.ba - 0.5) * 0.3, into);
           }
-          if (k2 > 0.001) {
-            vec3 d2 = texture2D(map, vMapUv * 43. + vec2(0.71, 0.53)).rgb;
-            float l2 = dot(d2, vec3(0.3, 0.6, 0.1)) / 0.1378;
-            diffuseColor.rgb *= mix(1., clamp(l2, 0.3, 2.6), 0.85 * k2);
-            // thatch and soil under the blades
-            float soil = 1. - smoothstep(4., 38., dist);
-            float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
-            diffuseColor.rgb = mix(diffuseColor.rgb, lum * vec3(1.5, 1.08, 0.66), 0.7 * soil) * (1. - 0.25 * soil);
-          }
-        }`,
+          turfThrough = smoothstep(25., 160., turfD);
+          turfOpen = turfThrough * (0.4 + 1.2 * bl.r);
+          diffuseColor.rgb = c; }`,
       )
       .replace(
-        "#include <lights_fragment_end>",
-        `#include <lights_fragment_end>
-        #if NUM_DIR_LIGHTS > 0
-        { // a lawn is standing blades, not a flat sheet: under a low sun they catch far more light
-          // than the ground they stand on (so the turf matches the real blades growing out of it)
-          float graze = 1. - clamp(dot(normal, directionalLights[0].direction), 0., 1.);
-          float lawnFar = smoothstep(25., 160., length(vViewPosition));
-          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.95, 1.1, 0.8) * directionalLights[0].color * graze * 0.1 * lawnFar * ${s.userData.baked ? "bakeGlowVis" : "1."};
-        }
-        #endif`,
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+        normal = normalize((viewMatrix * vec4(turfSlope.x, 1., turfSlope.y, 0.)).xyz);`,
       );
+    turfLighting(a, s);
   };
-  let r = s.customProgramCacheKey?.() || "";
-  s.customProgramCacheKey = () => `${r}|lawn${t}${e}`;
+  if (q.low) s.defines = { ...s.defines, TURF_LOW: 1 };
+  s.customProgramCacheKey = () => "lawn";
   return s;
 }
 /* Fine detail for surfaces the lens gets close to: the surface's own photo again at finer scales,
@@ -2126,7 +2485,7 @@ float cfN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   };
   let m = s.customProgramCacheKey?.() || "";
   s.customProgramCacheKey = () => `${m}|cf${t}${e}${n}${o}${r}${a}${ti}${po}${wl}${k}`;
-  return s;
+  return o ? addDoorLight(s) : s;
 }
 function addMacroVariation(s, { period: t = 6, amount: e = 0.22 } = {}) {
   let n = s.onBeforeCompile;
@@ -3831,7 +4190,7 @@ var skyChunk = `
       CLOUD = max(CLOUD, bc);
     }
     // below the horizon: the land (only reflections and the environment see it)
-    col = mix(col, tri3(vec3(0.3, 0.27, 0.2), vec3(0.17, 0.13, 0.12), vec3(0.07, 0.065, 0.08), t), smoothstep(0.0, -0.06, el));
+    col = mix(col, tri3(vec3(0.3, 0.27, 0.2), vec3(0.17, 0.13, 0.12), vec3(0.07, 0.065, 0.08), t), 1. - smoothstep(-0.06, 0.0, el));
     return col;
   }
 `;
@@ -4003,7 +4362,7 @@ var DuskAir = class {
       },
       c = new THREE.Vector3(),
       u = new THREE.Vector3();
-    for (let d of [t.house.lights.front, t.house.lights.back]) l(d, c.set(95, 105, 24), u.set(0, 0, 0), 1, 0.5);
+    for (let d of [t.house.lights.front, t.house.lights.back]) l(d, c.set(95, 105, 24), u.set(0, 0, 0), 1, 0.34);
     t.house.group.updateMatrixWorld(true);
     t.house.group.traverse((d) => {
       let p = d.material?.uniforms;
@@ -4042,6 +4401,9 @@ var DuskAir = class {
             // a halo faces the lens and sits a little toward it, clear of the wall behind the lamp
             vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
             wp = aC + normalize(cameraPosition - aC) * aU.z + r * position.x * aU.x + up * (position.y - 0.25) * aU.y;
+            // the glow is light scattered in the air between, so it builds with distance; close by
+            // the lantern itself is there to look at
+            vK.y *= mix(0.3, 1., smoothstep(800., 2200., length(cameraPosition - aC)));
           }
           gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.);
         }`,
@@ -4049,7 +4411,7 @@ var DuskAir = class {
         uniform float lights; varying vec2 vQ; varying vec2 vK;
         void main(){
           float r2 = dot(vQ, vQ);
-          float a = max(0., exp(-r2 * 4.) - 0.0183) + vK.x * exp(-r2 * 60.) * 0.9;
+          float a = max(0., exp(-r2 * 4.) - 0.0183);
           gl_FragColor = vec4(vec3(1.0, 0.66, 0.36) * a * vK.y * lights, 1.);
         }`,
         blending: THREE.AdditiveBlending,
@@ -4128,6 +4490,8 @@ var DuskAir = class {
     atmosphere.mist.x = e.mist;
     atmosphere.mist.z = this.clock * 0.012;
     this.glow.material.uniforms.lights.value = e.lights;
+    houseGlow.on.value = smoothstep(0.34, 0.8, e.tod);
+    houseGlow.blue.value = smoothstep(0.72, 0.96, e.tod);
     this.glow.visible = e.lights > 0.01;
     if (this.geese) {
       let n = this.geese.material.uniforms,
@@ -4495,11 +4859,14 @@ var roomVertexShader = `
       if (surf == 1 && rd.x > 0. && sq.x < 46. && sq.y < 27.) col = (sq.x < 43. && sq.y < 24.) ? tv * 1.9 : vec3(0.004);
     }
 
-    // the lamp shade, seen directly
-    float s = dot(lamp - ro, rd);
+    // the lamp itself: a drum shade, brightest in the middle, on a thin dark stand
+    float s = (lamp.z - ro.z) / rd.z;
     if (s > 0. && s < t) {
-      float dp = length(ro + rd * s - lamp);
-      col = mix(col, warm * (0.6 + 2.6 * lit), smoothstep(13., 10., dp));
+      vec2 q = (ro + rd * s).xy - lamp.xy;
+      float shade = (1. - smoothstep(11., 12.5, abs(q.y))) * (1. - smoothstep(13., 14.5, abs(q.x) + q.y * 0.3));
+      float stand = (1. - smoothstep(0.9, 1.7, abs(q.x))) * step(q.y, -12.) * step(-58., q.y);
+      col = mix(col, vec3(0.03, 0.022, 0.016), stand);
+      col = mix(col, warm * (0.35 + lit * (2.3 - 0.09 * abs(q.x))), shade);
     }
 
     // curtains just inside the glass, lit from behind
@@ -4511,6 +4878,18 @@ var roomVertexShader = `
       vec3 cc = vec3(0.86, 0.8, 0.7) * fold * (lit * warm * 1.25 + dusk * vec3(0.12, 0.12, 0.15));
       col = mix(col, cc, 0.93);
     }
+
+    // the sky in the glass: faint seen square on, strong at a glancing angle, cut off below by
+    // the dark line of the trees across the yard
+    float day = clamp((dusk - 1.) / 2.2, 0., 1.);
+    float az = rd.x / max(-rd.z, 0.08) * 5. + room.z;
+    float crowns = 0.05 + 0.05 * sin(az * 1.3) * sin(az * 0.71 + 1.) + 0.018 * sin(az * 4.7);
+    vec3 sky = mix(mix(vec3(0.3, 0.23, 0.32), vec3(0.08, 0.1, 0.2), smoothstep(0., 0.5, rd.y)),
+                   mix(vec3(0.75, 0.66, 0.6), vec3(0.3, 0.42, 0.66), smoothstep(0., 0.6, rd.y)), day);
+    sky = mix(vec3(0.012, 0.014, 0.014), sky, smoothstep(crowns - 0.012, crowns + 0.012, rd.y));
+    float f1 = 1. - min(-rd.z, 1.);
+    float glance = f1 * f1 * f1;
+    col = mix(col, sky, 0.09 + 0.7 * glance);
     gl_FragColor = vec4(col, 1.);
   }`,
   ROOM_PALETTES = [
@@ -4624,8 +5003,8 @@ var traceShader = {
     uniform float reveal, time, intensity, hover, fade; uniform vec3 color; varying vec2 vUv;
     void main(){
       float along = vUv.x;
-      float on = smoothstep(reveal, reveal - 0.05, along);
-      float head = smoothstep(0.04, 0., abs(along - reveal)) * step(0.001, reveal) * (1. - step(0.999, reveal));
+      float on = 1. - smoothstep(reveal - 0.05, reveal, along);
+      float head = (1. - smoothstep(0., 0.04, abs(along - reveal))) * step(0.001, reveal) * (1. - step(0.999, reveal));
       float pulse = smoothstep(0.94, 1., fract(along * 5. - time * 0.25)) * 0.5;
       float a = (on * (0.6 + pulse) + head * 1.2) * fade;
       gl_FragColor = vec4(color * intensity * (1. + hover * 1.2), a);
@@ -4989,6 +5368,450 @@ function lapSiding(J, b, top, holes, ridge = null, thick = 1.35) {
   g.computeVertexNormals();
   return g;
 }
+/* The house's own light. What the porch lanterns and the lit windows throw on the walls is worked
+   out once, while the house is built, into one small light map (four strips, one per wall): the
+   lantern's pool with its cap cutting the light off above, the halo round each lit window, and the
+   direction it all comes from, so boards and trim still show their relief in it. Walls, trim and
+   foundation read it with one texture lookup instead of working out every lamp in the scene.
+   on: the lamps coming up at dusk. blue: the last cool light of the sky after sundown. */
+var houseGlow = {
+    map: { value: null },
+    on: { value: 0 },
+    blue: { value: 0 },
+  },
+  LAMP_FALLOFF = "light.color *= getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay );",
+  /* which wall a point is on: x along it, y how far it is from the corner board */
+  wallChunk = `
+vec2 hgWall(vec3 p) {
+  vec2 e = abs(p.xz) - vec2(600., 400.);
+  return e.y > e.x ? vec2(p.x, -2. - e.x) : vec2(p.z, -2. - e.y);
+}
+float hgH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hgN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hgH(i), hgH(i + vec2(1, 0)), f.x), mix(hgH(i + vec2(0, 1)), hgH(i + vec2(1, 1)), f.x), f.y); }`;
+function houseGlowMap(windows, sill, low) {
+  let w = low ? 128 : 256,
+    h = low ? 32 : 64,
+    px = new Uint16Array(w * h * 4 * 4),
+    walls = ["front", "back", "right", "left"],
+    half = THREE.DataUtils.toHalfFloat,
+    ease = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
+  walls.forEach((side, k) => {
+    let out = k % 2 ? -1 : 1,
+      panes = windows.filter((d) => d[1] === side && d[2]).map(([x, , , , pw = 100, ph = 132]) => [x, HOUSE.floor + sill + ph / 2, pw / 2, ph / 2, 1]),
+      lamp = side === "front" ? FRONT_DOOR.x + 78 : side === "back" ? BACK_DOOR.x - 78 : null;
+    if (lamp !== null) panes.push([side === "front" ? FRONT_DOOR.x : BACK_DOOR.x, HOUSE.floor + 152, 30, 35, 0.3]);
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) {
+        let x = ((i + 0.5) / w - 0.5) * 1240,
+          y = ((j + 0.5) / h) * 300,
+          fx = 0,
+          fy = 0,
+          fz = 0,
+          amb = 0;
+        if (lamp !== null) {
+          let dx = lamp - x,
+            dy = HOUSE.floor + 193 - y,
+            d2 = dx * dx + dy * dy + 676,
+            d = Math.sqrt(d2),
+            m = (66e3 / (d2 + 1800)) * (1 - 0.8 * ease(0.55, 0.85, -dy / d));
+          fx += (m * dx) / d;
+          fy += (m * dy) / d;
+          fz += (m * 26) / d;
+          amb += 74e3 / (d2 + 18e3);
+        }
+        for (let [px0, py, hx, hy, g] of panes) {
+          let dx = px0 - x,
+            dy = py - y,
+            r = Math.hypot(Math.max(Math.abs(dx) - hx, 0), Math.max(Math.abs(dy) - hy, 0)),
+            a = 3.4 * g * Math.exp(-r / 28),
+            l = Math.hypot(dx, dy) + 1;
+          fx += (a * 0.6 * dx) / l;
+          fy += (a * 0.6 * dy) / l;
+          fz += a * 0.8;
+          // the sill and the ground outside throw some back up onto the wall below
+          amb += 1.6 * g * Math.exp(-r / 78) * (1 + 0.9 * ease(0, hy + 40, dy));
+        }
+        let q = ((k * h + j) * w + i) * 4;
+        px[q] = half(k < 2 ? fx : fz * out);
+        px[q + 1] = half(fy);
+        px[q + 2] = half(k < 2 ? fz * out : fx);
+        px[q + 3] = half(amb);
+      }
+  });
+  let t = new THREE.DataTexture(px, w, h * 4, THREE.RGBAFormat, THREE.HalfFloatType);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+/* Light a wall material from the map above. lamp and sky scale how strongly it takes the warm and
+   the cool light: dark paint is let up and white trim held back, the way a photographer would
+   expose for both at once. */
+function addHouseGlow(s, { lamp: t = 1, sky: e = 1 } = {}) {
+  let n = s.onBeforeCompile;
+  s.userData.houseGlow = true;
+  s.onBeforeCompile = (o, r) => {
+    n?.call(s, o, r);
+    o.uniforms.hgMap = houseGlow.map;
+    o.uniforms.hgOn = houseGlow.on;
+    o.uniforms.hgBlue = houseGlow.blue;
+    o.fragmentShader = o.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+uniform sampler2D hgMap; uniform float hgOn, hgBlue;
+float hgShade = 0.;   // how deep in the shadow under a board this point is
+${wallChunk}
+vec4 hgRead(vec3 p) {
+  vec2 e = abs(p.xz) - vec2(600., 400.);
+  bool lng = e.y > e.x;
+  float strip = lng ? (p.z > 0. ? 0. : 1.) : (p.x > 0. ? 2. : 3.);
+  vec4 g = texture2D(hgMap, vec2((lng ? p.x : p.z) / 1240. + 0.5, (strip + clamp(p.y / 300., 0.02, 0.98)) * 0.25));
+  return g * (1. - smoothstep(9., 26., max(e.x, e.y)));
+}`,
+      )
+      // the map already holds the lamps by the house, so those cost nothing more here
+      .replace("#include <lights_pars_begin>", () =>
+        THREE.ShaderChunk.lights_pars_begin.replace(LAMP_FALLOFF, (c) => `${c}\n\t\tif ( pointLight.distance > 500. ) light.color = vec3( 0. );`),
+      )
+      .replace("#include <lights_physical_pars_fragment>", () =>
+        THREE.ShaderChunk.lights_physical_pars_fragment.replace(/void RE_Direct_Physical\([^{]*\{/, (c) => `${c}\n\tif ( directLight.color.g <= 0. ) return;`),
+      )
+      .replace(
+        "#include <lights_fragment_end>",
+        `#include <lights_fragment_end>
+        #ifdef USE_FOG
+        { vec3 n = inverseTransformDirection(normal, viewMatrix);
+          vec4 g = hgRead(cameraPosition + vFogRay);
+          float above = clamp(0.3 + g.y / (length(g.xyz) + 1e-3), 0., 1.);
+          float e = max(dot(g.xyz, n), 0.) * (1. - 0.9 * hgShade * above) + g.w * (1. - 0.6 * hgShade);
+          reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * e * hgOn * ${t.toFixed(2)} * mix(vec3(1., 0.44, 0.16), vec3(1., 0.61, 0.31), hgOn);
+          reflectedLight.indirectDiffuse += material.diffuseColor * RECIPROCAL_PI * hgBlue * ${(e * 2.6).toFixed(2)} * vec3(0.64, 0.72, 0.92) * (0.75 + 0.5 * n.y) * (1. - 0.8 * hgShade); }
+        #endif`,
+      );
+  };
+  let a = s.customProgramCacheKey?.() || "";
+  s.customProgramCacheKey = () => `${a}|hg${t}${e}`;
+  return s;
+}
+/* Painted lap siding, on top of the photo: the soft shadow each board throws on the one below and
+   the light on its lower edge (both averaged over the pixel, so they hold as clean lines close up
+   and fade instead of shimmering far off), boards that differ a little in tone, butt joints every
+   12 feet, a bead of caulk at the corner boards, and, up close, set nails and brush marks. */
+function addLapFinish(s) {
+  let t = s.onBeforeCompile;
+  s.onBeforeCompile = (e, n) => {
+    t?.call(s, e, n);
+    e.fragmentShader = e.fragmentShader.replace(
+      "#include <map_fragment>",
+      `#include <map_fragment>
+        #ifdef USE_FOG
+        { vec3 p = cameraPosition + vFogRay;
+          vec2 wl = hgWall(p);
+          float al = wl.x, c = (p.y - 45.5) / 15.;
+          float w = max(fwidth(c), 1e-3), wa = max(fwidth(al), 1e-3), f = fract(c), id = floor(c);
+          float a = c - w * 0.5, b = c + w * 0.5, st = floor(b) - floor(a), fa = fract(a), fb = fract(b);
+          float under = step(inverseTransformDirection(normalize(vNormal), viewMatrix).y, -0.5);
+          float cov = clamp(0.085 * (st + exp((fb - 1.) / 0.085) - exp((fa - 1.) / 0.085)) / w, 0., 1.);
+          float lip = clamp(0.035 * (st + exp(-fa / 0.035) - exp(-fb / 0.035)) / w, 0., 1.) * (1. - under);
+          float seg = al / 366. + hgH(vec2(id, 3.));
+          diffuseColor.rgb *= 1. + (hgH(vec2(id + 7., floor(seg))) - 0.5) * 0.24 * (1. - smoothstep(0.35, 1., w));
+          float joint = (1. - smoothstep(0.1, 0.16 + wa, (0.5 - abs(fract(seg) - 0.5)) * 366.)) * min(1., 0.35 / wa);
+          diffuseColor.rgb *= 1. - 0.5 * joint;
+          float near = 1. - smoothstep(0.03, 0.09, w);
+          if (near > 0.) {
+            float nail = 1. - smoothstep(0.24, 0.36 + wa, length(vec2((fract(al / 40.6) - 0.5) * 40.6, f * 15. - 2.6)));
+            float brush = hgN(vec2(al * 0.5, p.y * 6.)) * 0.6 + hgN(vec2(al * 1.9, p.y * 17.)) * 0.4;
+            diffuseColor.rgb *= 1. + near * ((brush - 0.5) * 0.36 - 0.3 * nail);
+          }
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.195, 0.185), (1. - smoothstep(0.3, 0.4 + wa, abs(wl.y))) * min(1., 0.6 / wa));
+          hgShade = max(cov, under);
+          diffuseColor.rgb *= (1. - 0.62 * cov) * (1. + 0.34 * lip) * (1. - 0.6 * under); }
+        #endif`,
+    );
+  };
+  let o = s.customProgramCacheKey?.() || "";
+  s.customProgramCacheKey = () => `${o}|lap`;
+  return s;
+}
+/* The gap under the siding, where the ants go in: the chipped top edge of the foundation, a ledge
+   that falls away into the dark, and one spot where light from inside the house shows through.
+   That is how a tech finds a way in: if light gets out, bugs get in. */
+function addSillGap(s) {
+  s.onBeforeCompile = (t) => {
+    t.uniforms.hgOn = houseGlow.on;
+    t.fragmentShader = t.fragmentShader
+      .replace("#include <common>", `#include <common>\nuniform float hgOn; float gapLeak = 0.;${wallChunk}`)
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        #ifdef USE_FOG
+        { vec3 p = cameraPosition + vFogRay;
+          float al = hgWall(p).x, wy = fwidth(p.y);
+          float top = 42.4 + 0.3 * hgN(vec2(al * 0.16, 1.)) + 1.5 * max(hgN(vec2(al * 0.33, 3.)) - 0.62, 0.) + 0.16 * hgN(vec2(al * 2.1, 5.));
+          float edge = 1. - smoothstep(top - 0.08, top + 0.08 + wy, p.y);
+          float grit = 0.75 + 0.5 * hgN(vec2(al, p.y) * 4.);
+          vec3 ledge = vec3(0.1, 0.088, 0.074) * grit * exp(-max(p.y - top, 0.) * 2.6);
+          float board = smoothstep(43.9, 44.1, p.y) * (1. - smoothstep(44.9, 45.6, p.y));
+          ledge += vec3(0.02, 0.013, 0.008) * board * (0.4 + 1.2 * hgN(vec2(al * 0.3, p.y * 9.)));
+          diffuseColor.rgb = mix(ledge, vec3(0.14, 0.122, 0.098) * grit, edge);
+          if (p.z < 0.) {
+            vec2 q = vec2(al - 174.2 + 0.9 * (hgN(vec2(p.y * 2.3, 2.)) - 0.5), p.y - 44.1);
+            gapLeak = (exp(-q.x * q.x * 0.55 - q.y * q.y * 6.) + 0.22 * exp(-q.x * q.x * 0.05 - q.y * q.y * 0.9)) * (1. - edge) * hgOn;
+          } }
+        #endif`,
+      )
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1., 0.56, 0.24) * gapLeak;");
+  };
+  s.customProgramCacheKey = () => "sillgap";
+  return s;
+}
+/* Architectural shingles: 14 cm courses of laminated tabs of uneven width, each its own shade,
+   the cut-outs between them a layer down and darker, a shadow under every course. The pattern is
+   averaged away with distance like the siding. After sundown the roof takes the cool light of the
+   whole sky, and the last of the horizon at a glancing angle and along the ridge. */
+function addShingles(s) {
+  s.onBeforeCompile = (t) => {
+    t.uniforms.hgBlue = houseGlow.blue;
+    t.fragmentShader = t.fragmentShader
+      .replace("#include <common>", `#include <common>\nuniform float hgBlue;${wallChunk}`)
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        #ifdef USE_FOG
+        { vec3 p = cameraPosition + vFogRay;
+          float up = (450. - abs(p.z)) * 1.0846, c = up / 14.3, w = max(fwidth(c), 1e-3), id = floor(c);
+          float a = c - w * 0.5, b = c + w * 0.5, st = floor(b) - floor(a), fa = fract(a), fb = fract(b);
+          float cov = clamp(0.13 * (st + exp((fb - 1.) / 0.13) - exp((fa - 1.) / 0.13)) / w, 0., 1.);
+          float u = (p.x + hgH(vec2(id, 1.)) * 97.) / 21., wu = max(fwidth(u), 1e-3), cell = floor(u), fu = fract(u);
+          float cut = 0.35 + 0.4 * hgH(vec2(cell, id));
+          float tab = 1. - smoothstep(cut - wu, cut + wu, fu);
+          float shade = mix(0.62 + 0.2 * hgH(vec2(cell + 3., id)), 0.86 + 0.5 * hgH(vec2(cell, id + 9.)), tab);
+          shade = mix(0.93, shade, 1. - smoothstep(0.45, 1.3, max(w, wu)));
+          float drift = hgN(vec2(p.x, up) / 74.) * 0.6 + hgN(vec2(p.x, up) / 29. + 4.) * 0.4;
+          vec3 grit = mix(vec3(1.), min(sampledDiffuseColor.rgb / max(texture2D(map, vMapUv, 12.).rgb, vec3(0.01)), vec3(2.5)), 0.4);
+          diffuseColor.rgb = vec3(0.054, 0.053, 0.055) * grit * shade * (0.84 + 0.32 * drift) * (1. - 0.6 * cov)
+            * mix(vec3(1.05, 1., 0.94), vec3(0.95, 1., 1.06), hgH(vec2(cell + 11., id))); }
+        #endif`,
+      )
+      .replace(
+        "#include <lights_fragment_end>",
+        `#include <lights_fragment_end>
+        #ifdef USE_FOG
+        { float glance = 1. - clamp(abs(dot(normal, geometryViewDir)), 0., 1.);
+          float ridge = exp(-abs(cameraPosition.z + vFogRay.z) / 42.);
+          reflectedLight.indirectDiffuse += material.diffuseColor * RECIPROCAL_PI * hgBlue * (vec3(1., 1.18, 1.66) + vec3(1.7, 1.4, 1.7) * (glance * glance * glance + 0.6 * ridge)); }
+        #endif`,
+      );
+  };
+  s.customProgramCacheKey = () => "shingles";
+  return s;
+}
+/* Everything else on the house keeps the real lamps, but as lanterns with size, not points: they
+   level off close by instead of burning out, and the lantern's cap keeps its light off the soffit
+   straight above. */
+function softenLamps(s) {
+  let done = new Set();
+  s.traverse((t) => {
+    for (let e of Array.isArray(t.material) ? t.material : [t.material]) {
+      if (!e?.isMeshStandardMaterial || e.userData.houseGlow || done.has(e)) continue;
+      done.add(e);
+      let n = e.onBeforeCompile,
+        o = e.customProgramCacheKey?.() || "";
+      e.onBeforeCompile = (r, a) => {
+        n?.call(e, r, a);
+        r.fragmentShader = r.fragmentShader.replace("#include <lights_pars_begin>", () =>
+          THREE.ShaderChunk.lights_pars_begin.replace(
+            LAMP_FALLOFF,
+            (c) => `${c}
+		if ( pointLight.distance > 500. ) {
+			float d2 = lightDistance * lightDistance;
+			light.color *= d2 / ( d2 + ( pointLight.distance > 700. ? 1800. : 16000. ) );
+			if ( pointLight.distance < 1200. ) light.color *= 1. - 0.75 * smoothstep( 0.5, 0.85, - dot( viewMatrix[ 1 ].xyz, light.direction ) );
+		}`,
+          ),
+        );
+      };
+      e.customProgramCacheKey = () => `${o}|lamps`;
+    }
+  });
+}
+/* Light from the entry hall falling out through the six panes of each door: a faint, soft-edged
+   grid of it stretched down the steps and over the slab. Worked out in the concrete's shader from
+   where the hall light and the glass really are. */
+function addDoorLight(s) {
+  let t = s.onBeforeCompile;
+  s.onBeforeCompile = (e, n) => {
+    t?.call(s, e, n);
+    e.uniforms.hgOn = houseGlow.on;
+    e.fragmentShader = e.fragmentShader.replace("#include <common>", "#include <common>\nuniform float hgOn;").replace(
+      "#include <lights_fragment_end>",
+      `#include <lights_fragment_end>
+        { vec3 p = vec3(vCfW.x - (vCfW.z > 0. ? ${FRONT_DOOR.x.toFixed(1)} : ${BACK_DOOR.x.toFixed(1)}), vCfW.y, abs(vCfW.z));
+          if (p.z > 404. && abs(p.x) < 180.) {
+            float k = (p.z - 402.) / (p.z - 318.);
+            vec2 q = vec2(p.x * (1. - k), mix(p.y, 285., k) - 197.);
+            float soft = 2. + 0.018 * (p.z - 402.);
+            vec2 m = 1. - smoothstep(vec2(30., 35.) - soft, vec2(30., 35.) + soft, abs(q));
+            float bars = max(1. - smoothstep(0.4, 1. + soft, abs(abs(q.x) - 10.)), 1. - smoothstep(0.4, 1. + soft, abs(q.y)));
+            reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * hgOn * vec3(1., 0.62, 0.32) * 1.5 * m.x * m.y * (1. - 0.6 * bars);
+          } }`,
+    );
+  };
+  let o = s.customProgramCacheKey?.() || "";
+  s.customProgramCacheKey = () => `${o}|panes`;
+  return s;
+}
+/* The drip edge under the siding, along x, its back at the wall: a thin lip folded out and down. */
+function dripEdge(L) {
+  let p = new THREE.Shape();
+  for (let [k, [z, y]] of [[1.1, 0.02], [1.6, 0.02], [1.84, -0.78], [1.7, -0.86], [1.46, -0.12], [1.1, -0.12]].entries()) k ? p.lineTo(-z, y) : p.moveTo(-z, y);
+  p.closePath();
+  let g = new THREE.ExtrudeGeometry(p, { depth: L, bevelEnabled: false });
+  g.rotateY(Math.PI / 2);
+  g.translate(-L / 2, 0, 0);
+  return g;
+}
+/* An internet line on the back wall: up out of the ground past the end of the patio, clipped along
+   the first board, and in through a drilled hole just above where the ants go in. */
+function wallCable(mat, b) {
+  let z = HOUSE.z0 - 3.5,
+    y = b + 4.4,
+    x0 = PATIO.x0 - 9,
+    clips = [146, 110, 74, 38, 2, -34, -70, -106, -142],
+    pts = [
+      [x0, -2, z - 1.6],
+      [x0 - 0.4, 24, z - 1.8],
+      [x0 + 0.2, b - 3, z - 1.6],
+      [x0 + 1.6, y - 1.2, z - 0.5],
+      [x0 + 5, y, z],
+    ];
+  for (let x of clips.slice().reverse()) pts.push([x, y, z], [x + 18, y - 0.35, z]);
+  pts.push([178.4, y + 0.1, z - 0.1], [180.6, y + 0.4, z - 0.2], [181.3, y + 0.6, z + 1], [181.4, y + 0.6, z + 3]);
+  let curve = new THREE.CatmullRomCurve3(
+      pts.map((p) => new THREE.Vector3(...p)),
+      false,
+      "centripetal",
+    ),
+    add = (g, x, yy, zz) => {
+      let o = new THREE.Mesh(g, mat);
+      o.position.set(x, yy, zz);
+      return o;
+    };
+  return [
+    add(new THREE.TubeGeometry(curve, 190, 0.33, 6), 0, 0, 0),
+    add(new THREE.CylinderGeometry(0.62, 0.8, 0.5, 12).rotateX(-Math.PI / 2), 181.4, y + 0.6, z + 0.5),
+    ...clips.map((x) => add(softBox(0.9, 1.5, 0.8, 0.25, 1), x, y + 0.2, z + 0.1)),
+  ];
+}
+/* The porch light: a black carriage lantern on a backplate. A bent arm holds a hipped cap over
+   four panes of seeded glass in a tapered frame, open to the bulb inside. The glass is drawn from
+   the bulb's real place in it, so it moves as the camera passes, and shows the far posts and the
+   lit wall behind. The same draw call holds the lit ring of the doorbell beside the door. */
+var lanternGlass = null;
+function porchLantern(blk) {
+  let g = new THREE.Group(),
+    add = (geo, x, y, z) => {
+      let o = new THREE.Mesh(geo, blk);
+      o.position.set(x, y, z);
+      g.add(o);
+      return o;
+    },
+    bar = (a, b, w) => {
+      let p = new THREE.Vector3(...a),
+        q = new THREE.Vector3(...b),
+        o = add(new THREE.BoxGeometry(w, w, p.distanceTo(q) + w * 0.6), 0, 0, 0);
+      o.position.copy(p).lerp(q, 0.5);
+      o.lookAt(q);
+    },
+    cz = 10,
+    top = 5.6,
+    bot = 4.2,
+    y1 = 6,
+    y0 = -10;
+  add(softBox(9, 21, 1.4, 0.6), 0, 2, 0.7);
+  add(
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 6, 1),
+        new THREE.Vector3(0, 12.5, 3),
+        new THREE.Vector3(0, 16.4, 7),
+        new THREE.Vector3(0, 15.4, cz),
+        new THREE.Vector3(0, 12.5, cz),
+      ]),
+      16,
+      0.65,
+      6,
+    ),
+    0,
+    0,
+    0,
+  );
+  add(new THREE.CylinderGeometry(3, 10.6, 4.6, 4, 1).rotateY(Math.PI / 4), 0, y1 + 2.7, cz);
+  add(new THREE.CylinderGeometry(1, 3.6, 2.4, 4, 1).rotateY(Math.PI / 4), 0, y1 + 6, cz);
+  for (let [sx, sz] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
+    let nx = sx === sz ? -sx : sx,
+      nz = sx === sz ? sz : -sz;
+    bar([sx * bot, y0, cz + sz * bot], [sx * top, y1, cz + sz * top], 0.95);
+    bar([sx * bot, y0, cz + sz * bot], [nx * bot, y0, cz + nz * bot], 1.1);
+    bar([sx * top, y1, cz + sz * top], [nx * top, y1, cz + nz * top], 1);
+  }
+  add(new THREE.CylinderGeometry(0.5, 1.3, 1.6, 8), 0, y0 - 0.9, cz);
+  add(softBox(3.4, 7.2, 1.3, 0.5), -16.5, -87, 0.9);
+  lanternGlass ||= new THREE.ShaderMaterial({
+    uniforms: {
+      lights: houseGlow.on,
+    },
+    vertexShader: `
+    varying vec3 vP; varying vec3 vCam;
+    void main(){
+      vP = position; vCam = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+    }`,
+    fragmentShader: `
+    uniform float lights; varying vec3 vP; varying vec3 vCam;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    void main(){
+      vec3 warm = mix(vec3(1., 0.42, 0.14), vec3(1., 0.6, 0.3), lights);
+      float on = 0.12 + 0.88 * lights;
+      if (vP.y < -40.) { gl_FragColor = vec4(vec3(1., 0.93, 0.82) * on, 1.); return; }
+      vec3 rd = normalize(vP - vCam);
+      vec2 q = abs(vP.x) > abs(vP.z) ? vP.zy : vP.xy;
+      // seeds: small bubbles in the glass that bend what is behind them
+      vec2 cell = floor(q * 0.9), b = fract(q * 0.9) - 0.5 - (vec2(h(cell), h(cell + 7.)) - 0.5) * 0.5;
+      float seed = (1. - smoothstep(0.06, 0.24, length(b))) * step(0.55, h(cell + 3.));
+      rd += vec3(b.x, b.y, b.x) * seed * 0.6;
+      rd += step(abs(rd), vec3(1e-3)) * 2e-3;
+      // how near this line of sight passes the bulb
+      vec3 c = vP + rd * max(-dot(vP.xz, rd.xz) / max(dot(rd.xz, rd.xz), 1e-4), 0.);
+      float d = length(vec2(length(c.xz), max(abs(c.y + 0.6) - 1.9, 0.)));
+      float bulb = 1. - smoothstep(0.7, 2.1, d);
+      // what it meets at the far side of the lantern: a post, the lit wall, or the evening
+      vec3 t = (sign(rd) * vec3(4.7, 9., 4.7) - vP) / rd;
+      vec3 far = vP + rd * max(min(t.x, min(t.y, t.z)), 0.);
+      float post = smoothstep(3.7, 4.2, abs(far.x)) * smoothstep(3.7, 4.2, abs(far.z));
+      float wall = 1. - smoothstep(-4.6, -3.6, far.z);
+      float lum = (0.1 + 0.2 * wall) * (1. - 0.8 * post) + 0.62 * exp(-d * 0.36) + seed * 0.08;
+      lum *= 1. - 0.35 * smoothstep(3.2, 5.2, abs(q.x));
+      vec3 col = warm * lum + vec3(1., 0.76, 0.48) * bulb * 1.9;
+      float f = 1. - min(abs(dot(normalize(vP - vCam), abs(vP.x) > abs(vP.z) ? vec3(1., 0., 0.) : vec3(0., 0., 1.))), 1.);
+      gl_FragColor = vec4(col * on + vec3(0.05, 0.055, 0.08) * (0.3 + f * f), 1.);
+    }`,
+  });
+  let ring = new THREE.RingGeometry(0.7, 1.25, 18).translate(-16.5, -84.5, 1.62 - cz);
+  let glass = new THREE.Mesh(
+    mergeGeometries([new THREE.CylinderGeometry(top * Math.SQRT2, bot * Math.SQRT2, y1 - y0, 4, 1).rotateY(Math.PI / 4).translate(0, (y1 + y0) / 2 + 2, 0), ring]),
+    lanternGlass,
+  );
+  glass.position.set(0, -2, cz);
+  g.add(glass);
+  return g;
+}
 function buildHouse(s) {
   let t = new THREE.Group();
   t.name = "house";
@@ -5000,8 +5823,9 @@ function buildHouse(s) {
       roof: getSurface("roof"),
       concrete: getSurface("concrete"),
     },
+    foundMats = {},
     r = (W) =>
-      addConcreteFinish(addGrime(
+      foundMats[W] ||= addHouseGlow(addConcreteFinish(addGrime(
         o.found
           ? addFineDetail(
               addDetailNormal(
@@ -5042,18 +5866,22 @@ function buildHouse(s) {
           streaks: 0,
           damp: 0.18,
         },
-      ), { broom: null, ties: true, wall: true, contrast: 0.55, lift: 1.05, stain: 0.12, key: "found" }),
+      ), { broom: null, ties: true, wall: true, contrast: 0.55, lift: 1.05, stain: 0.12, key: "found" }), { lamp: 0.9, sky: 0.35 }),
     a = sidingMaps(e, 41, [0.2, 0.205, 0.215], 6),
-    i = new THREE.MeshStandardMaterial({
-      color: 14276303,
-      roughness: 0.55,
-    }),
+    i = addHouseGlow(
+      new THREE.MeshStandardMaterial({
+        color: 14276303,
+        roughness: 0.55,
+      }),
+      { lamp: 0.5, sky: 0.22 },
+    ),
     h = sidingMaps(512, 53, [0.85, 0.84, 0.8], 24),
     l = shingleMaps(e, 11),
     c = new THREE.MeshStandardMaterial({
       color: 3879467,
-      roughness: 0.36,
+      roughness: 0.34,
       metalness: 0.25,
+      envMapIntensity: 1.5,
       side: THREE.DoubleSide,
     });
   for (let [W, Y, J, dt] of [
@@ -5087,27 +5915,32 @@ function buildHouse(s) {
     S = HOUSE.soffit - b,
     M = b + S / 2,
     g = (W) => HOUSE.ridge - Math.abs(W) * HOUSE.pitch,
-    T = addGrime(
+    T = addHouseGlow(addLapFinish(addGrime(
       o.siding
         ? new THREE.MeshStandardMaterial({
             ...surfaceMaps(o.siding, {
               perUnit: 90,
             }),
             color: 3816513,
-            normalScale: new THREE.Vector2(0.75, 0.75),
+            normalScale: new THREE.Vector2(0.38, 0.38),
           })
         : new THREE.MeshStandardMaterial({
             ...repeatTextures(a, 1, 1),
-            roughness: 0.62,
-            normalScale: new THREE.Vector2(1.2, 1.2),
+            roughness: 0.74,
+            normalScale: new THREE.Vector2(0.5, 0.5),
           }),
       {
         splash: [HOUSE.floor, HOUSE.floor + 45],
         dust: [0.2, 0.17, 0.13],
-        amount: 0.42,
+        amount: 0.2,
         streaks: 0.12,
       },
-    ),
+    )), { lamp: 2.2, sky: 2 }),
+    gapBar = new THREE.MeshStandardMaterial({
+      color: 1710877,
+      roughness: 0.7,
+    }),
+    gapMat = addSillGap(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 })),
     R = {
       front: {
         len: houseWidth + 2 * f,
@@ -5179,10 +6012,7 @@ function buildHouse(s) {
       Dt = Y.len,
       qt = new THREE.Mesh(
         new THREE.BoxGeometry(Dt, 1.2, f),
-        new THREE.MeshStandardMaterial({
-          color: 1710877,
-          roughness: 0.7,
-        }),
+        gapBar,
       );
     qt.position.set(0, HOUSE.floor + m + 0.6, -f / 2 - 0.2);
     qt.applyMatrix4(new THREE.Matrix4().makeRotationY(Pt));
@@ -5190,14 +6020,18 @@ function buildHouse(s) {
     t.add(qt);
     let te = new THREE.Mesh(
       new THREE.PlaneGeometry(Dt, m + 3.2),
-      new THREE.MeshBasicMaterial({
-        color: 131586,
-      }),
+      gapMat,
     );
     te.position.set(0, HOUSE.floor + m / 2 - 1.5, -f + 0.25);
     te.applyMatrix4(new THREE.Matrix4().makeRotationY(Pt));
     te.position.add(new THREE.Vector3(wt, 0, vt));
     t.add(te);
+    /* The flashing under the first board: a folded metal strip whose lip kicks out over the
+       foundation, the bright line every lap wall has along its bottom edge. */
+    let fl = new THREE.Mesh(dripEdge(Dt + 2.6), c);
+    fl.position.copy(new THREE.Vector3(wt, b, vt));
+    fl.rotation.y = Pt;
+    t.add(fl);
   }
   for (let [W, Y] of [
     [HOUSE.x0, HOUSE.z0],
@@ -5210,16 +6044,17 @@ function buildHouse(s) {
     J.castShadow = true;
     t.add(J);
   }
+  let louvre = new THREE.MeshStandardMaterial({
+    color: 1118481,
+    roughness: 0.8,
+  });
   for (let W of [1, -1]) {
     let Y = new THREE.Mesh(new THREE.BoxGeometry(4, 50, 40), i);
     Y.position.set(W * (houseWidth / 2 + 3), HOUSE.wallTop + 70, 0);
     t.add(Y);
     let J = new THREE.Mesh(
       new THREE.PlaneGeometry(32, 42),
-      new THREE.MeshStandardMaterial({
-        color: 1118481,
-        roughness: 0.8,
-      }),
+      louvre,
     );
     J.position.set(W * (houseWidth / 2 + 5.1), HOUSE.wallTop + 70, 0);
     J.rotation.y = (W * Math.PI) / 2;
@@ -5250,25 +6085,23 @@ function buildHouse(s) {
     E = HOUSE.x0 - v,
     w = HOUSE.x1 + v,
     k = Math.hypot(houseDepth / 2 + HOUSE.overhang, HOUSE.ridge - HOUSE.eaveY),
-    A = o.roof
-      ? addMacroVariation(
-          new THREE.MeshStandardMaterial({
-            ...surfaceMaps(o.roof, {
-              perUnit: 140,
-            }),
-            color: 9342608,
-            side: THREE.DoubleSide,
-          }),
-          {
-            period: 2.5,
-            amount: 0.12,
-          },
-        )
-      : new THREE.MeshStandardMaterial({
-          ...repeatTextures(l, 1, 1),
-          roughness: 0.92,
-          side: THREE.DoubleSide,
-        });
+    A = addShingles(
+      new THREE.MeshStandardMaterial({
+        ...(o.roof ? surfaceMaps(o.roof, { perUnit: 140 }) : repeatTextures(l, 1, 1)),
+        roughness: o.roof ? 1 : 0.92,
+        normalScale: new THREE.Vector2(0.35, 0.35),
+        side: THREE.DoubleSide,
+      }),
+    ),
+    soffitMat = new THREE.MeshStandardMaterial({
+      ...repeatTextures(h, (w - E) / 90, HOUSE.overhang / 90),
+      roughness: 0.75,
+      side: THREE.DoubleSide,
+    }),
+    ventStrip = new THREE.MeshStandardMaterial({
+      color: 2894633,
+      roughness: 0.8,
+    });
   for (let W of [1, -1]) {
     let Y = W * (houseDepth / 2 + HOUSE.overhang),
       J = new THREE.BufferGeometry();
@@ -5287,11 +6120,7 @@ function buildHouse(s) {
     t.add(wt);
     let vt = new THREE.Mesh(
       new THREE.PlaneGeometry(w - E + 3, HOUSE.overhang),
-      new THREE.MeshStandardMaterial({
-        ...repeatTextures(h, (w - E) / 90, HOUSE.overhang / 90),
-        roughness: 0.75,
-        side: THREE.DoubleSide,
-      }),
+      soffitMat,
     );
     vt.rotation.x = Math.PI / 2;
     vt.position.set(0, HOUSE.soffit, W * (houseDepth / 2 + HOUSE.overhang / 2));
@@ -5299,10 +6128,7 @@ function buildHouse(s) {
     t.add(vt);
     let Pt = new THREE.Mesh(
       new THREE.PlaneGeometry(w - E - 40, 6),
-      new THREE.MeshStandardMaterial({
-        color: 2894633,
-        roughness: 0.8,
-      }),
+      ventStrip,
     );
     Pt.rotation.x = Math.PI / 2;
     Pt.position.set(0, HOUSE.soffit - 0.2, W * (houseDepth / 2 + HOUSE.overhang * 0.62));
@@ -5493,11 +6319,18 @@ function buildHouse(s) {
     }
   }
   let L = {
-    w: 7,
-    d: 5,
-    top: 246,
-    outletY: 272,
-  };
+      w: 7,
+      d: 5,
+      top: 246,
+      outletY: 272,
+    },
+    splashMat = addConcreteFinish(
+      new THREE.MeshStandardMaterial({
+        color: 7896177,
+        roughness: 0.92,
+      }),
+      { broom: null, stain: 0.2, key: "splash" },
+    );
   for (let [W, Y] of DOWNSPOUTS) {
     let J = Math.sign(Y),
       dt = Y + J * (f + L.d / 2 + 0.6),
@@ -5570,16 +6403,7 @@ function buildHouse(s) {
         if (yy > 1) sp.setY(k, yy - (zz / 52) * 1.6);
       }
       sg.computeVertexNormals();
-      let se = new THREE.Mesh(
-        sg,
-        addConcreteFinish(
-          new THREE.MeshStandardMaterial({
-            color: 7896177,
-            roughness: 0.92,
-          }),
-          { broom: null, stain: 0.2, key: "splash" },
-        ),
-      );
+      let se = new THREE.Mesh(sg, splashMat);
       se.rotation.y = J > 0 ? 0 : Math.PI;
       se.position.set(W, 0.2, Y + J * 30);
       se.castShadow = se.receiveShadow = true;
@@ -5755,7 +6579,38 @@ function buildHouse(s) {
     let wt = Y === "left" || Y === "right";
     N(wt ? 0 : W, wt ? W : 0, Y, J, dt, ct, tt);
   }
-  let j = (W, Y, J) => {
+  let blk = new THREE.MeshStandardMaterial({ color: 1315860, roughness: 0.42, metalness: 0.5, envMapIntensity: 1.6 }),
+    brass = new THREE.MeshStandardMaterial({
+      color: 11901798,
+      metalness: 0.85,
+      roughness: 0.36,
+    }),
+    knobMat = new THREE.MeshStandardMaterial({
+      color: 12162907,
+      metalness: 0.9,
+      roughness: 0.3,
+    }),
+    threshold = new THREE.MeshStandardMaterial({
+      color: 9211020,
+      metalness: 0.7,
+      roughness: 0.45,
+    }),
+    doorSill = new THREE.MeshStandardMaterial({
+      color: 8487039,
+      roughness: 0.9,
+    }),
+    glass = new THREE.MeshPhysicalMaterial({
+      color: 1708040,
+      roughness: 0.06,
+      metalness: 0,
+      clearcoat: 1,
+      clearcoatRoughness: 0.03,
+      emissive: new THREE.Color(1, 0.7, 0.42),
+      emissiveIntensity: 0.42,
+      emissiveMap: doorGlowMap(),
+      envMapIntensity: 1.4,
+    }),
+    j = (W, Y, J) => {
       let dt = new THREE.Group(),
         ct = 92,
         tt = 205,
@@ -5784,22 +6639,6 @@ function buildHouse(s) {
             color: J,
             roughness: 0.45,
           }),
-          brass = new THREE.MeshStandardMaterial({
-            color: 11901798,
-            metalness: 0.85,
-            roughness: 0.36,
-          }),
-          glass = new THREE.MeshPhysicalMaterial({
-            color: 1708040,
-            roughness: 0.06,
-            metalness: 0,
-            clearcoat: 1,
-            clearcoatRoughness: 0.03,
-            emissive: new THREE.Color(1, 0.7, 0.42),
-            emissiveIntensity: 0.42,
-            emissiveMap: doorGlowMap(),
-            envMapIntensity: 1.4,
-          }),
           add = (g, m, x, yy, z) => {
             let o = new THREE.Mesh(g, m);
             o.position.set(x, yy, z);
@@ -5823,21 +6662,14 @@ function buildHouse(s) {
         let drop = Y === "back" ? 4.5 : 15;
         add(
           new THREE.BoxGeometry(ct + 12, 2.4, 9),
-          new THREE.MeshStandardMaterial({
-            color: 9211020,
-            metalness: 0.7,
-            roughness: 0.45,
-          }),
+          threshold,
           0,
           1.2,
           2,
         );
         add(
           new THREE.BoxGeometry(ct + 22, drop, 9.4),
-          new THREE.MeshStandardMaterial({
-            color: 8487039,
-            roughness: 0.9,
-          }),
+          doorSill,
           0,
           -drop / 2,
           2,
@@ -5853,47 +6685,12 @@ function buildHouse(s) {
         ae.castShadow = true;
         dt.add(ae);
       }
-      let vt = new THREE.Mesh(
-        new THREE.SphereGeometry(3, 12, 8),
-        new THREE.MeshStandardMaterial({
-          color: 12162907,
-          metalness: 0.9,
-          roughness: 0.3,
-        }),
-      );
+      let vt = new THREE.Mesh(new THREE.SphereGeometry(3, 12, 8), knobMat);
       vt.position.set(ct / 2 - 12, 98, 5);
       dt.add(vt);
-      /* The porch light: a black lantern on a backplate, glass panes lit from the bulb
-         inside, a cap and a short finial. */
       {
-        let Pt = new THREE.Group(),
-          blk = new THREE.MeshStandardMaterial({ color: 1315860, roughness: 0.45, metalness: 0.5 }),
-          glow = new THREE.MeshStandardMaterial({
-            color: 789516,
-            emissive: new THREE.Color(1, 0.72, 0.45),
-            emissiveIntensity: 2.2,
-          }),
-          pb = (g, m, x, y, z) => {
-            let o = new THREE.Mesh(g, m);
-            o.position.set(x, y, z);
-            Pt.add(o);
-            return o;
-          };
-        pb(softBox(10, 24, 1.6, 0.6), blk, 0, 0, 0.8);
-        pb(softBox(3, 3, 6, 0.6), blk, 0, 3, 4);
-        pb(new THREE.BoxGeometry(10.5, 15, 10.5), glow, 0, -1, 9.5);
-        for (let [x, z] of [
-          [-5.4, 4.1],
-          [5.4, 4.1],
-          [-5.4, 14.9],
-          [5.4, 14.9],
-        ])
-          pb(new THREE.BoxGeometry(1.1, 16, 1.1), blk, x, -1, z);
-        pb(new THREE.CylinderGeometry(4, 8.4, 4.5, 4, 1).rotateY(Math.PI / 4), blk, 0, 8.8, 9.5);
-        pb(new THREE.CylinderGeometry(0.7, 0.7, 3, 8), blk, 0, 12.2, 9.5);
-        pb(softBox(12.5, 1.6, 12.5, 0.5), blk, 0, -9, 9.5);
+        let Pt = porchLantern(blk);
         Pt.position.set(ct / 2 + 32, tt - 10, 0.5);
-        Pt.traverse((o) => o.isMesh && (o.castShadow = false));
         dt.add(Pt);
       }
       dt.position.set(W, HOUSE.floor, Y === "front" ? HOUSE.z1 + f + 0.5 : HOUSE.z0 - f - 0.5);
@@ -6027,6 +6824,7 @@ function buildHouse(s) {
       we,
     );
   t.add(De);
+  t.add(...wallCable(we, b));
   let ge = new THREE.Mesh(
     new THREE.CylinderGeometry(1.5, 1.5, 8, 8),
     new THREE.MeshStandardMaterial({
@@ -6195,6 +6993,8 @@ function buildHouse(s) {
       group: "utility",
     },
   ];
+  softenLamps(t);
+  houseGlow.map.value = houseGlowMap(d, p, s.low);
   return {
     group: t,
     traces: ps,
@@ -6411,6 +7211,18 @@ varying vec3 vLW;`,
   t.customProgramCacheKey = () => "leafy" + (s.map ? "M" : "");
   return t;
 }
+/* Several shapes, each its own flat color, as one mesh: [geometry, color] pairs. */
+function paintedParts(parts) {
+  return mergeGeometries(
+    parts.map(([g, hex]) => {
+      let c = new THREE.Color(hex),
+        n = g.attributes.position.count,
+        a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) c.toArray(a, i * 3);
+      return g.setAttribute("color", new THREE.BufferAttribute(a, 3));
+    }),
+  );
+}
 function buildDelta(s) {
   let t = new THREE.Group();
   t.name = "delta";
@@ -6579,28 +7391,17 @@ function buildDelta(s) {
     N.position.set(w - 260, 8, -25240);
     t.add(N);
   }
-  let T = new THREE.Group();
-  {
-    let v = new THREE.MeshStandardMaterial({
-        color: 16052972,
-        roughness: 0.6,
-      }),
-      E = new THREE.MeshStandardMaterial({
-        color: 1709586,
-        roughness: 0.6,
-      }),
-      w = new THREE.MeshStandardMaterial({
-        color: 14264618,
-        roughness: 0.5,
-      }),
-      k = (A) => {
-        let _ = new THREE.Group(),
-          q = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), v);
-        q.scale.set(9, 11, 22);
-        q.position.set(0, 62, 0);
-        q.rotation.x = -0.35;
-        _.add(q);
-        let L = new THREE.Mesh(
+  /* four egrets out in the rice, each looking about now and then: one mesh drawn four times */
+  let egrets = [
+      [300, -3080, 2.4, 1],
+      [820, -3260, -0.6, 0.95],
+      [-650, -3400, 1.2, 1.05],
+      [1900, -4300, 0.4, 1],
+    ],
+    T = new THREE.InstancedMesh(
+      paintedParts([
+        [new THREE.SphereGeometry(1, 12, 8).scale(9, 11, 22).rotateX(-0.35).translate(0, 62, 0), 16052972],
+        [
           new THREE.TubeGeometry(
             new THREE.CatmullRomCurve3([
               new THREE.Vector3(0, 66, 14),
@@ -6612,38 +7413,22 @@ function buildDelta(s) {
             2.6,
             6,
           ),
-          v,
-        );
-        _.add(L);
-        let z = new THREE.Mesh(new THREE.SphereGeometry(4, 10, 8), v);
-        z.position.set(0, 106, 24);
-        _.add(z);
-        let G = new THREE.Mesh(new THREE.ConeGeometry(1.3, 14, 6), w);
-        G.rotation.x = Math.PI / 2 + 0.15;
-        G.position.set(0, 105, 34);
-        _.add(G);
-        for (let O of [-3, 3]) {
-          let U = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 60, 5), E);
-          U.position.set(O, 30, -2);
-          _.add(U);
-        }
-        _.scale.setScalar(A);
-        return _;
-      };
-    for (let [A, _, q, L] of [
-      [300, -3080, 2.4, 1],
-      [820, -3260, -0.6, 0.95],
-      [-650, -3400, 1.2, 1.05],
-      [1900, -4300, 0.4, 1],
-    ]) {
-      let z = k(L);
-      z.position.set(A, o.water, _);
-      z.rotation.y = q;
-      z.userData.ry = q;
-      T.add(z);
-    }
-  }
+          16052972,
+        ],
+        [new THREE.SphereGeometry(4, 10, 8).translate(0, 106, 24), 16052972],
+        [new THREE.ConeGeometry(1.3, 14, 6).rotateX(Math.PI / 2 + 0.15).translate(0, 105, 34), 14264618],
+        ...[-3, 3].map((v) => [new THREE.CylinderGeometry(0.9, 0.9, 60, 5).translate(v, 30, -2), 1709586]),
+      ]),
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.6,
+      }),
+      egrets.length,
+    );
+  egrets.forEach(([v, E, w, k], A) => T.setMatrixAt(A, r.compose(h.set(v, o.water, E), a.setFromEuler(i.set(0, w, 0)), l.setScalar(k))));
+  T.computeBoundingSphere();
   t.add(T);
+
   {
     let v = new THREE.MeshStandardMaterial({
         color: 1845782,
@@ -6654,7 +7439,7 @@ function buildDelta(s) {
         let z = seededRandom(L),
           G = [];
         for (let Z = 0; Z < k; Z += 450 + z() * 700) G.push([Z, 380 + z() * 700, _ + q * (0.45 + z() * 0.55)]);
-        let O = 110,
+        let O = s.low ? 170 : 110,
           U = Math.ceil(k / O) + 1,
           N = [],
           j = [],
@@ -6665,9 +7450,11 @@ function buildDelta(s) {
           let at = _ * 0.8;
           for (let ht = Math.max(0, P - 3); ht < Math.min(G.length, P + 8); ht++) {
             let [At, Yt, Ge] = G[ht],
-              we = (st - At) / Yt;
-            if (Math.abs(we) < 1) at = Math.max(at, Ge * Math.sqrt(1 - we * we));
+              we = Math.abs(st - At) / Yt;
+            /* each crown its own outline: some flat-topped, some pointed */
+            if (we < 1) at = Math.max(at, Ge * (1 - Math.pow(we, 1.5 + 1.7 * ((At * 0.0137) % 1))));
           }
+          at *= 0.93 + 0.14 * z();
           let [Tt, Ct] = A(st);
           if ((N.push(Tt, -60, Ct, Tt, at, Ct), Z < U - 1)) {
             let ht = Z * 2;
@@ -6766,31 +7553,23 @@ function buildDelta(s) {
   }
   let R = new THREE.Group();
   {
-    let v = new THREE.MeshStandardMaterial({
-        color: 15250716,
-        roughness: 0.45,
-        metalness: 0.1,
-      }),
-      E = new THREE.MeshStandardMaterial({
-        color: 2236962,
-        roughness: 0.5,
-      }),
-      w = new THREE.Mesh(new THREE.CylinderGeometry(55, 30, 900, 10), v);
-    w.rotation.z = Math.PI / 2;
-    R.add(w);
-    let k = new THREE.Mesh(new THREE.BoxGeometry(260, 14, 1600), v);
-    k.position.set(120, -20, 0);
-    R.add(k);
-    let A = new THREE.Mesh(new THREE.BoxGeometry(140, 10, 520), v);
-    A.position.set(-400, 10, 0);
-    R.add(A);
-    let _ = new THREE.Mesh(new THREE.BoxGeometry(150, 190, 10), v);
-    _.position.set(-410, 100, 0);
-    R.add(_);
-    let q = new THREE.Mesh(new THREE.SphereGeometry(55, 10, 8), E);
-    q.scale.set(1.4, 0.9, 0.8);
-    q.position.set(40, 60, 0);
-    R.add(q);
+    let v = 15250716;
+    R.add(
+      new THREE.Mesh(
+        paintedParts([
+          [new THREE.CylinderGeometry(55, 30, 900, 10).rotateZ(Math.PI / 2), v],
+          [new THREE.BoxGeometry(260, 14, 1600).translate(120, -20, 0), v],
+          [new THREE.BoxGeometry(140, 10, 520).translate(-400, 10, 0), v],
+          [new THREE.BoxGeometry(150, 190, 10).translate(-410, 100, 0), v],
+          [new THREE.SphereGeometry(55, 10, 8).scale(1.4, 0.9, 0.8).translate(40, 60, 0), 2236962],
+        ]),
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.45,
+          metalness: 0.1,
+        }),
+      ),
+    );
     let L = new THREE.Mesh(
       new THREE.CircleGeometry(130, 16),
       new THREE.MeshBasicMaterial({
@@ -6826,92 +7605,1328 @@ function buildDelta(s) {
         R.position.set(k, 1700 - Math.sin(w * Math.PI) * 900, -12e3 - Math.sin(w * Math.PI) * 2500);
         R.rotation.set(0, Math.PI, 0.18 * Math.sin(w * Math.PI * 2));
       }
-      for (let k of T.children) k.rotation.y = k.userData.ry + Math.sin(E * 0.3 + k.position.x) * 0.15;
+      for (let k = 0; k < egrets.length; k++) {
+        let [A, _, q, L] = egrets[k];
+        i.set(0, q + Math.sin(E * 0.3 + A) * 0.15, 0);
+        T.setMatrixAt(k, r.compose(h.set(A, o.water, _), a.setFromEuler(i), l.setScalar(L)));
+      }
+      T.instanceMatrix.needsUpdate = true;
     },
   };
 }
-function buildMyrtle(s, t, e, n, o) {
-  let r = new THREE.MeshStandardMaterial({
-      color: 10782570,
-      roughness: 0.5,
-    }),
-    a = new THREE.MeshStandardMaterial({
-      color: 2901538,
-      roughness: 0.85,
-    }),
-    i = new THREE.MeshStandardMaterial({
-      color: 16777215,
-      roughness: 0.75,
-    }),
-    h = (T, R, v) => new THREE.Vector3(t + T * n, R * n, e + v * n);
-  for (let T = 0; T < 8; T++) {
-    let R = (T / 8) * Math.PI * 2 + o() * 0.5,
-      v = 6 + o() * 8,
-      E = 22 + o() * 14,
-      w = 60 + o() * 30,
-      k = 95 + o() * 50,
-      A = (o() - 0.5) * 0.5,
-      _ = (z, G, O = 0) => h(Math.cos(R + O) * z, G, Math.sin(R + O) * z),
-      q = new THREE.CatmullRomCurve3([_(v, 0), _(E, 110 + o() * 30, A * 0.3), _(w, 230 + o() * 30, A * 0.6)]),
-      L = new THREE.Mesh(new THREE.TubeGeometry(q, 10, (4.5 + o() * 2) * n, 7), r);
-    L.castShadow = true;
-    s.add(L);
-    for (let z of [-0.35, 0.3]) {
-      let G = new THREE.CatmullRomCurve3([_(w, 225, A * 0.6), _((w + k) / 2, 300 + o() * 30, A + z * 0.5), _(k, 360 + o() * 50, A + z)]),
-        O = new THREE.Mesh(new THREE.TubeGeometry(G, 8, (2.6 + o() * 1.2) * n, 6), r);
-      O.castShadow = true;
-      s.add(O);
+/* ---------- Trees, shrubs and the street ----------
+   Every leaf in the yard comes from one small picture painted here (nothing is downloaded): sprays
+   of leaves on their twigs, sixteen to the sheet, growing up from the bottom edge of their square.
+   Trees are grown limb by limb and their sprays hang where the twigs end, so the crowns have real
+   gaps in them. Everything is merged: the trees are two meshes a side, the shrubs one. */
+var LEAVES = {
+  willow: [0, 1, 13],
+  broad: [2, 3, 15],
+  pine: [4, 5],
+  box: [6, 7],
+  myrtle: [8],
+  bloom: 9,
+  shoot: 10,
+  drey: 11,
+  solid: 12,
+  fallen: 14,
+};
+function foliageAtlas(size) {
+  let cv = document.createElement("canvas");
+  cv.width = cv.height = size;
+  let g = cv.getContext("2d"),
+    c = size / 4,
+    r = seededRandom(77),
+    ink = (rgb, k) => `rgb(${rgb.map((v) => Math.min(255, Math.round(v * k))).join()})`,
+    /* one leaf, stem end at x, y, pointing along a */
+    leaf = (x, y, a, len, wid, fill, star) => {
+      g.save();
+      g.translate(x, y);
+      g.rotate(a);
+      g.fillStyle = fill;
+      g.beginPath();
+      g.moveTo(0, 0);
+      if (star)
+        for (let k = 0; k < 9; k++) {
+          let d = len * (k % 2 ? 0.27 : 0.66 - 0.05 * Math.abs(k - 4));
+          g.lineTo(len * 0.34 + Math.cos((k - 4) * 0.52) * d, Math.sin((k - 4) * 0.52) * d);
+        }
+      else {
+        g.quadraticCurveTo(len * 0.42, wid, len, 0);
+        g.quadraticCurveTo(len * 0.42, -wid, 0, 0);
+      }
+      g.fill();
+      g.restore();
+    },
+    /* draw in one square of the sheet, in units of its side */
+    cell = (i, draw) => {
+      g.save();
+      g.beginPath();
+      g.rect((i % 4) * c + 2, Math.floor(i / 4) * c + 2, c - 4, c - 4);
+      g.clip();
+      g.translate((i % 4) * c, Math.floor(i / 4) * c);
+      g.scale(c, c);
+      g.lineCap = "round";
+      draw();
+      g.restore();
+    },
+    /* a main stem with side twigs on alternate sides, leaves along each: a darker layer first,
+       then the lit one over it */
+    spray = (i, { rgb, twigs = 10, leaves = 8, len, wid, star = false, spread = 0.95, reach = 0.44, height = 0.6, droop = 0 }) =>
+      cell(i, () => {
+        let bend = (r() - 0.5) * 0.16;
+        g.strokeStyle = "#372d21";
+        for (let layer = 0; layer < 2; layer++) {
+          g.lineWidth = 0.012;
+          g.beginPath();
+          g.moveTo(0.5, 0.99);
+          g.quadraticCurveTo(0.5, 0.6, 0.5 + bend, 0.98 - height);
+          g.stroke();
+          for (let k = 0; k < twigs; k++) {
+            let t = 0.06 + (0.94 * (k + r() * 0.5)) / twigs,
+              side = (k + layer) % 2 ? 1 : -1,
+              x = 0.5 + bend * t * t,
+              y = 0.98 - height * t,
+              a = -Math.PI / 2 + side * (spread * (1 - 0.45 * t) + (r() - 0.5) * 0.35),
+              L = reach * (1 - 0.5 * t) * (0.7 + r() * 0.5),
+              ex = x + Math.cos(a) * L,
+              ey = y + Math.sin(a) * L + droop * L;
+            g.lineWidth = 0.007;
+            g.beginPath();
+            g.moveTo(x, y);
+            g.lineTo(ex, ey);
+            g.stroke();
+            for (let n = 0; n <= leaves; n++) {
+              let s = 0.12 + (0.88 * n) / leaves,
+                turn = n === leaves ? 0 : (n % 2 ? 1 : -1) * (0.55 + r() * 0.5),
+                size = len * (0.75 + r() * 0.45),
+                k2 = layer ? 0.84 + r() * 0.34 : 0.5 + r() * 0.26;
+              leaf(x + (ex - x) * s, y + (ey - y) * s, a + turn + droop * 0.6 * side, size, (wid * size) / len, ink(rgb, k2), star);
+            }
+          }
+        }
+      });
+  let willow = { rgb: [88, 112, 54], twigs: 11, leaves: 9, len: 0.135, wid: 0.036, reach: 0.42 },
+    broad = { rgb: [84, 114, 52], twigs: 9, leaves: 6, len: 0.128, wid: 0, star: true, reach: 0.42 },
+    box = { rgb: [62, 92, 44], twigs: 12, leaves: 9, len: 0.082, wid: 0.064, reach: 0.4 };
+  spray(0, willow);
+  spray(1, willow);
+  spray(13, { ...willow, spread: 0.7, droop: 0.35 });
+  spray(2, broad);
+  spray(3, broad);
+  spray(15, { ...broad, twigs: 7, spread: 1.15 });
+  spray(6, box);
+  spray(7, box);
+  spray(8, { rgb: [82, 110, 56], twigs: 9, leaves: 7, len: 0.13, wid: 0.09, reach: 0.4 });
+  spray(LEAVES.shoot, { rgb: [106, 134, 64], twigs: 5, leaves: 5, len: 0.13, wid: 0.095, reach: 0.24, spread: 0.7, height: 0.72 });
+  /* loblolly pine: long needles in brushes along the last foot of each branch */
+  for (let i of LEAVES.pine)
+    cell(i, () => {
+      let brush = (x, y, a) => {
+        for (let n = 0; n < 46; n++) {
+          let b = a + (r() - 0.5) * 2.7,
+            L = 0.17 + r() * 0.11;
+          g.strokeStyle = ink([74, 98, 58], 0.5 + r() * 0.65);
+          g.lineWidth = 0.0085;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.quadraticCurveTo(x + Math.cos(b) * L * 0.6, y + Math.sin(b) * L * 0.6, x + Math.cos(b) * L, y + Math.sin(b) * L + 0.02);
+          g.stroke();
+        }
+      };
+      g.strokeStyle = "#3c2c20";
+      g.lineWidth = 0.022;
+      g.beginPath();
+      g.moveTo(0.5, 0.99);
+      g.lineTo(0.5, 0.3);
+      g.stroke();
+      for (let k = 0; k < 7; k++) {
+        let t = k / 6,
+          side = k % 2 ? 1 : -1;
+        brush(0.5 + side * (0.24 - 0.17 * t) * (0.7 + r() * 0.5), 0.76 - t * 0.5, -Math.PI / 2 + side * (0.8 - t * 0.6));
+      }
+    });
+  /* a crape myrtle bloom: a loose cone of crinkled petals over a few leaves */
+  cell(LEAVES.bloom, () => {
+    for (let n = 0; n < 16; n++) leaf(0.5, 0.9 - r() * 0.2, -Math.PI / 2 + (r() - 0.5) * 2.8, 0.2 + r() * 0.1, 0.11, ink([82, 110, 56], 0.6 + r() * 0.5));
+    for (let n = 0; n < 210; n++) {
+      let t = Math.pow(r(), 0.8),
+        w = 0.3 * (1 - t * 0.85) * Math.min(1, 0.4 + t * 5),
+        q = 0.017 + r() * 0.02;
+      g.fillStyle = ink([200, 88, 122], 0.6 + 0.35 * (n / 210) + r() * 0.2);
+      g.beginPath();
+      g.arc(0.5 + (r() + r() - 1) * w, 0.78 - t * 0.68, q, 0, 6.3);
+      g.fill();
+    }
+  });
+  /* a squirrel's nest: last year's leaves wedged in a fork */
+  cell(LEAVES.drey, () => {
+    for (let n = 0; n < 150; n++) {
+      let a = r() * 6.28,
+        d = r() * 0.33;
+      leaf(0.5 + Math.cos(a) * d, 0.52 + Math.sin(a) * d * 0.8, a + (r() - 0.5) * 2, 0.16, 0.075, ink([88, 68, 46], 0.45 + r() * 0.65));
+    }
+  });
+  /* the inside of a clipped shrub: leaves all the way across, no gaps */
+  cell(LEAVES.solid, () => {
+    g.fillStyle = ink([40, 58, 30], 0.6);
+    g.fillRect(0, 0, 1, 1);
+    for (let n = 0; n < 520; n++) leaf(r(), r(), r() * 6.28, 0.085, 0.068, ink([60, 88, 43], 0.32 + 0.62 * (n / 520) + r() * 0.14));
+  });
+  /* one fallen leaf */
+  cell(LEAVES.fallen, () => {
+    leaf(0.5, 0.96, -Math.PI / 2, 0.9, 0.62, "rgb(122,86,46)");
+    leaf(0.52, 0.9, -Math.PI / 2, 0.78, 0.3, "rgb(142,104,58)");
+    g.strokeStyle = "rgb(84,56,30)";
+    g.lineWidth = 0.018;
+    g.beginPath();
+    g.moveTo(0.5, 0.99);
+    g.lineTo(0.5, 0.12);
+    for (let k = 0; k < 5; k++) {
+      let y = 0.8 - k * 0.13;
+      g.moveTo(0.36, y - 0.1);
+      g.lineTo(0.5, y);
+      g.lineTo(0.64, y - 0.1);
+    }
+    g.stroke();
+  });
+  let t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+/* A growing pile of leaf sprays: one flat card each, packed small (24 bytes a corner). lit holds, per
+   corner, tone, warmth, how much open sky the spray sees and how much of the low sun reaches it. */
+var LeafPile = class {
+  constructor() {
+    this.pos = [];
+    this.nor = [];
+    this.uv = [];
+    this.lit = [];
+    this.count = 0;
+  }
+  card(b, side, up, w, h, n, cell, tone, warm, sky = 1, sun = 1) {
+    let cu = cell % 4,
+      cv = 3 - Math.floor(cell / 4);
+    for (let k = 0; k < 4; k++) {
+      let a = (k & 1) - 0.5,
+        v = k >> 1,
+        nx = n.x + side.x * a * 0.8 + up.x * (v - 0.4) * 0.6,
+        ny = n.y + side.y * a * 0.8 + up.y * (v - 0.4) * 0.6,
+        nz = n.z + side.z * a * 0.8 + up.z * (v - 0.4) * 0.6,
+        l = 127 / (Math.hypot(nx, ny, nz) || 1);
+      this.pos.push(b.x + side.x * a * w + up.x * v * h, b.y + side.y * a * w + up.y * v * h, b.z + side.z * a * w + up.z * v * h);
+      this.nor.push(nx * l, ny * l, nz * l, 0);
+      this.uv.push(((cu + 0.02 + (a + 0.5) * 0.96) / 4) * 65535, ((cv + 0.02 + v * 0.96) / 4) * 65535);
+      this.lit.push(tone * 255, warm * 255, sky * 255, sun * 255);
+    }
+    this.count++;
+  }
+  /* a piece of surface between four corners, each [place, normal, sky], filled from the middle of one square */
+  patch(p, cell, tone) {
+    for (let k = 0; k < 4; k++) {
+      let [at, n, sky] = p[k];
+      this.pos.push(at.x, at.y, at.z);
+      this.nor.push(n.x * 127, n.y * 127, n.z * 127, 0);
+      this.uv.push((((cell % 4) + 0.2 + (k & 1) * 0.6) / 4) * 65535, ((3 - Math.floor(cell / 4) + 0.2 + (k >> 1) * 0.6) / 4) * 65535);
+      this.lit.push(tone * 255, 30, sky * 255, sky * 255);
+    }
+    this.count++;
+  }
+  /* What the leaves of one tree hide from each other: count the leaf area in a coarse grid, then walk
+     out of it from every corner, up and to four sides for the sky and toward the low sun. */
+  shade(from, cell) {
+    let P = this.pos,
+      lo = [1e9, 1e9, 1e9],
+      hi = [-1e9, -1e9, -1e9];
+    for (let i = from * 12; i < P.length; i++) {
+      lo[i % 3] = Math.min(lo[i % 3], P[i]);
+      hi[i % 3] = Math.max(hi[i % 3], P[i]);
+    }
+    let N = [0, 1, 2].map((k) => Math.ceil((hi[k] - lo[k]) / cell) + 1),
+      grid = new Float32Array(N[0] * N[1] * N[2]),
+      at = (x, y, z) => {
+        let i = Math.floor((x - lo[0]) / cell),
+          j = Math.floor((y - lo[1]) / cell),
+          k = Math.floor((z - lo[2]) / cell);
+        return i < 0 || j < 0 || k < 0 || i >= N[0] || j >= N[1] || k >= N[2] ? -1 : i + N[0] * (j + N[1] * k);
+      },
+      walk = (x, y, z, dx, dy, dz, steps) => {
+        let sum = 0;
+        for (let s = 1; s <= steps; s++) {
+          let i = at(x + dx * cell * s, y + dy * cell * s, z + dz * cell * s);
+          if (i < 0) break;
+          sum += grid[i];
+        }
+        return sum;
+      };
+    for (let c = from; c < this.count; c++) {
+      let i = c * 12,
+        w = Math.hypot(P[i + 3] - P[i], P[i + 4] - P[i + 1], P[i + 5] - P[i + 2]),
+        h = Math.hypot(P[i + 6] - P[i], P[i + 7] - P[i + 1], P[i + 8] - P[i + 2]),
+        k = at((P[i] + P[i + 9]) / 2, (P[i + 1] + P[i + 10]) / 2, (P[i + 2] + P[i + 11]) / 2);
+      if (k >= 0) grid[k] += (w * h * 0.5) / (cell * cell);
+    }
+    for (let i = from * 12, l = from * 16; i < P.length; i += 3, l += 4) {
+      let x = P[i],
+        y = P[i + 1],
+        z = P[i + 2],
+        open = Math.exp(-0.34 * walk(x, y, z, 0, 1, 0, 5)) * 0.4;
+      for (let [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) open += Math.exp(-0.34 * walk(x, y, z, dx * 0.85, 0.35, dz * 0.85, 5)) * 0.15;
+      this.lit[l + 2] = 255 * open;
+      this.lit[l + 3] = 255 * Math.exp(-0.3 * walk(x, y, z, SUN_AZIMUTH.x, 0.04, SUN_AZIMUTH.z, 7));
     }
   }
-  let l = new THREE.IcosahedronGeometry(1, 1);
-  {
-    let T = l.attributes.position,
-      R = new THREE.Vector3();
-    for (let v = 0; v < T.count; v++) {
-      R.fromBufferAttribute(T, v);
-      R.multiplyScalar(1 + fbm3(R.x * 3, R.y * 3, R.z * 3, 3, 8) * 0.35);
-      T.setXYZ(v, R.x, R.y, R.z);
-    }
-    l.computeVertexNormals();
+  mesh(mat) {
+    let g = new THREE.BufferGeometry(),
+      n = this.count,
+      ix = new (n * 4 > 65535 ? Uint32Array : Uint16Array)(n * 6);
+    for (let c = 0; c < n; c++) ix.set([c * 4, c * 4 + 1, c * 4 + 2, c * 4 + 2, c * 4 + 1, c * 4 + 3], c * 6);
+    g.setIndex(new THREE.BufferAttribute(ix, 1));
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.pos), 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(this.nor), 4, true));
+    g.setAttribute("uv", new THREE.BufferAttribute(new Uint16Array(this.uv), 2, true));
+    g.setAttribute("aLit", new THREE.BufferAttribute(new Uint8Array(this.lit), 4, true));
+    let m = new THREE.Mesh(g, mat);
+    m.castShadow = true;
+    return m;
   }
-  let c = new THREE.Matrix4(),
-    u = new THREE.Quaternion(),
-    d = new THREE.Euler(),
-    p = new THREE.Vector3(),
-    f = 64,
-    m = 90,
-    b = new THREE.InstancedMesh(l, a, f),
-    S = new THREE.InstancedMesh(l, i, m),
-    M = {
-      y: 350,
-      rx: 175,
-      ry: 85,
+};
+/* Trunks and limbs: tapered tubes through a list of points, all in one mesh. */
+var WoodPile = class {
+  constructor() {
+    this.pos = [];
+    this.nor = [];
+    this.uv = [];
+    this.lit = [];
+    this.idx = [];
+  }
+  /* lobes: how far the first rings swell into root buttresses. bark: how much of the bark photo shows */
+  tube(pts, radii, sides, rgb, { lobes = 0, phase = 0, bark = 1 } = {}) {
+    let first = this.pos.length / 3,
+      T = new THREE.Vector3(),
+      A = new THREE.Vector3(),
+      B = new THREE.Vector3(),
+      whole = new THREE.Vector3().subVectors(pts[pts.length - 1], pts[0]).normalize(),
+      ref = Math.abs(whole.y) > 0.8 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0),
+      v = 0,
+      wraps = Math.max(1, Math.round((6.28 * radii[0]) / 70));
+    for (let i = 0; i < pts.length; i++) {
+      T.subVectors(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)]).normalize();
+      A.crossVectors(T, ref).normalize();
+      B.crossVectors(T, A);
+      if (i) v += pts[i].distanceTo(pts[i - 1]) / 70;
+      let swell = lobes * Math.max(0, 1 - i / 3);
+      for (let k = 0; k <= sides; k++) {
+        let a = (k / sides) * Math.PI * 2,
+          cs = Math.cos(a),
+          sn = Math.sin(a),
+          R = radii[i] * (1 + swell * Math.cos(a * 4 + phase));
+        this.pos.push(pts[i].x + (A.x * cs + B.x * sn) * R, pts[i].y + (A.y * cs + B.y * sn) * R, pts[i].z + (A.z * cs + B.z * sn) * R);
+        this.nor.push((A.x * cs + B.x * sn) * 127, (A.y * cs + B.y * sn) * 127, (A.z * cs + B.z * sn) * 127, 0);
+        this.uv.push((k / sides) * wraps, v);
+        for (let c of rgb) this.lit.push(Math.sqrt(c) * 255);
+        this.lit.push(255 * bark);
+        if (i && k < sides) {
+          let q = first + i * (sides + 1) + k,
+            p = q - sides - 1;
+          this.idx.push(p, q, p + 1, p + 1, q, q + 1);
+        }
+      }
+    }
+  }
+  mesh(mat) {
+    let g = new THREE.BufferGeometry();
+    g.setIndex(this.idx);
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.pos), 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(this.nor), 4, true));
+    g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(this.uv), 2));
+    g.setAttribute("aLit", new THREE.BufferAttribute(new Uint8Array(this.lit), 4, true));
+    let m = new THREE.Mesh(g, mat);
+    m.castShadow = true;
+    return m;
+  }
+};
+/* How each kind of tree grows, in centimeters at scale 1. top: height; clear: bare trunk below the
+   first limb; lead: how far up the trunk runs before it breaks into limbs; wide: longest reach;
+   env: reach by height; rise: how steeply limbs climb; bow: 0 out then up, 1 up then out. */
+var SPECIES = {
+    /* willow oak: the tall, fine-leaved shade tree of the older streets here */
+    willow: { cells: LEAVES.willow, bark: [0.105, 0.09, 0.076], top: 800, clear: 225, lead: 0.8, girth: 22, wide: 300, limbs: 24, sub: 5, leafs: 6, card: 96, bow: 0.72, droop: 0.24, twig: 0.12, bare: 0.24, env: (u) => Math.pow(Math.sin(Math.PI * (0.2 + 0.72 * u)), 0.75), rise: (u) => 0.02 + 0.85 * u + 0.6 * u * u },
+    /* white or post oak: low, heavy limbs, broad and open */
+    oak: { cells: LEAVES.broad, bark: [0.12, 0.105, 0.088], top: 780, clear: 240, lead: 0.62, girth: 26, wide: 345, limbs: 18, sub: 5, leafs: 6, card: 104, bow: 0.3, droop: 0, twig: 0.3, bare: 0.28, env: (u) => (0.78 + 0.22 * Math.sin(Math.PI * Math.min(1, u * 1.6))) * (1 - 0.55 * u * u), rise: (u) => 0.14 + 0.7 * u + 1.2 * u * u },
+    /* sweetgum: one straight leader, a tall cone */
+    gum: { cells: LEAVES.broad, bark: [0.1, 0.086, 0.074], top: 830, clear: 210, lead: 0.97, girth: 18, wide: 205, limbs: 28, sub: 4, leafs: 5, card: 90, bow: 0.4, droop: 0.05, twig: 0.15, bare: 0.25, env: (u) => (1 - 0.84 * u) * (0.72 + 0.28 * Math.min(1, u * 5)), rise: (u) => 0.28 + 0.3 * u },
+    /* loblolly pine: a long bare pole, needles in clumps at the ends of the limbs */
+    pine: { cells: LEAVES.pine, bark: [0.13, 0.08, 0.055], top: 960, clear: 500, lead: 0.98, girth: 16, wide: 185, limbs: 24, sub: 4, leafs: 4, card: 100, bow: 0.15, droop: 0, twig: 0.35, bare: 0.5, env: (u) => (0.8 + 0.2 * Math.sin(u * 9)) * (1 - 0.68 * u), rise: (u) => 0.05 + 0.45 * u },
+  },
+  /* the kind of each of the yard's TREES, in their order; the two by the road are limbed up high */
+  TREE_KINDS = [
+    SPECIES.willow,
+    SPECIES.gum,
+    SPECIES.oak,
+    SPECIES.gum,
+    SPECIES.pine,
+    SPECIES.pine,
+    SPECIES.oak,
+    SPECIES.willow,
+    { ...SPECIES.gum, clear: 420, wide: 215 },
+    { ...SPECIES.oak, clear: 400, wide: 270, rise: (u) => 0.4 + 0.5 * u + 0.8 * u * u },
+  ];
+/* detail 0 (low tier) to 2 (computers); far: a street tree nobody gets near, a fraction of the leaves */
+function growTree(wood, leaves, [x, z, B], sp, seed, detail, far = false) {
+  let r = seededRandom(seed),
+    V = (a, b, c) => new THREE.Vector3(a, b, c),
+    Y = V(0, 1, 0),
+    from = leaves.count,
+    H = sp.top * B,
+    clear = sp.clear * B,
+    lead = H * sp.lead,
+    ph = r() * 6.28,
+    lx = (r() - 0.5) * 0.07 * H,
+    lz = (r() - 0.5) * 0.07 * H,
+    axis = (y) => {
+      let t = y / H;
+      return V(x + lx * t * t + Math.sin(t * 5 + ph) * 0.011 * H * Math.min(1, t * 4), y, z + lz * t * t + Math.cos(t * 4.3 + ph) * 0.011 * H * Math.min(1, t * 4));
+    },
+    girth = (y) => sp.girth * B * Math.pow(Math.max(0.02, 1 - y / (lead * 1.03)), 0.62),
+    spare = far ? 0.45 : [0.75, 0.9, 1][detail],
+    limbs = Math.round(sp.limbs * spare),
+    subs = far ? 2 : detail ? sp.sub : sp.sub - 1,
+    leafs = far ? 3 : [sp.leafs - 2, sp.leafs - 1, sp.leafs][detail],
+    size = sp.card * Math.pow(B, 0.7) * (far ? 1.7 : [1.22, 1.06, 0.94][detail]),
+    C = V(x, (clear + H) / 2, z),
+    n = V(0, 0, 0),
+    side = V(0, 0, 0),
+    up = V(0, 0, 0),
+    b = V(0, 0, 0),
+    spray = (p, dir, k = 1) => {
+      let s = size * k * (0.78 + r() * 0.44);
+      up.set(dir.x * 0.85 + (r() - 0.5) * 0.9, dir.y * 0.85 + 0.1 - sp.droop + (r() - 0.5) * 0.7, dir.z * 0.85 + (r() - 0.5) * 0.9).normalize();
+      side.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(up).normalize();
+      n.set((p.x - C.x) / (sp.wide * B), (p.y - C.y) / ((H - clear) * 0.55) + 0.2, (p.z - C.z) / (sp.wide * B)).normalize().multiplyScalar(0.8).addScaledVector(dir, 0.35);
+      b.copy(p).addScaledVector(up, -s * 0.42);
+      leaves.card(b, side, up, s, s, n, sp.cells[Math.floor(r() * sp.cells.length)], 0.32 + r() * 0.4, r() * r() * 0.5);
     };
-  for (let T = 0; T < f; T++) {
-    p.set(o() - 0.5, o() * 0.9 - 0.25, o() - 0.5).normalize();
-    let R = 0.55 + o() * 0.45,
-      v = (40 + o() * 32) * n;
-    b.setMatrixAt(
-      T,
-      c.compose(h(p.x * M.rx * R, M.y + p.y * M.ry * R, p.z * M.rx * R), u.setFromEuler(d.set(o(), o() * 6, o())), new THREE.Vector3(v, v * 0.7, v)),
+  {
+    let hs = [0, 0.012, 0.035, 0.09],
+      flare = [1.75, 1.36, 1.12, 1],
+      steps = far ? 3 : 6;
+    for (let k = 1; k <= steps; k++) hs.push(0.09 + ((sp.lead - 0.09) * k) / steps);
+    wood.tube(
+      hs.map((h) => axis(h * H)),
+      hs.map((h, i) => girth(h * H) * (flare[i] ?? 1)),
+      far ? 5 : detail ? 10 : 7,
+      sp.bark,
+      { lobes: far ? 0 : 0.16, phase: ph },
     );
   }
-  let g = new THREE.Color();
-  for (let T = 0; T < m; T++) {
-    p.set(o() - 0.5, 0.35 + o() * 0.65, o() - 0.5).normalize();
-    let R = (11 + o() * 9) * n;
-    S.setMatrixAt(
-      T,
-      c.compose(
-        h(p.x * M.rx * 0.95, M.y + 15 + p.y * M.ry * 1.05, p.z * M.rx * 0.95),
-        u.setFromEuler(d.set((o() - 0.5) * 0.4, o() * 6, (o() - 0.5) * 0.4)),
-        new THREE.Vector3(R, R * 1.7, R),
-      ),
-    );
-    S.setColorAt(T, g.setRGB(0.78 + o() * 0.12, 0.2 + o() * 0.1, 0.36 + o() * 0.1));
+  for (let i = 0; i < limbs; i++) {
+    let u = Math.pow((i + r() * 0.8) / limbs, 0.9),
+      a = i * 2.39996 + ph + (r() - 0.5) * 0.8,
+      y0 = lerp(clear, lead * 0.98, u),
+      /* one side always gets more light than the other, and now and then a limb came down in a storm */
+      reach = sp.env(u) * sp.wide * B * (0.78 + r() * 0.38) * (1 + 0.16 * Math.cos(a - ph)) * (r() < 0.12 ? 0.5 : 1),
+      y1 = Math.min(H, y0 + reach * sp.rise(u)) + (r() - 0.5) * 0.05 * H,
+      ca = Math.cos(a),
+      sa = Math.sin(a),
+      p0 = axis(y0),
+      p1 = V(p0.x + ca * reach * 0.45, lerp(y0, y1, sp.bow), p0.z + sa * reach * 0.45),
+      p2 = V(p0.x + ca * reach, y1, p0.z + sa * reach),
+      along = (t) => p0.clone().multiplyScalar((1 - t) * (1 - t)).addScaledVector(p1, 2 * t * (1 - t)).addScaledVector(p2, t * t),
+      R = Math.max(2.6 * B, girth(y0) * (0.62 - 0.12 * u)),
+      segs = far ? 2 : detail ? 4 : 3,
+      pts = [],
+      radii = [];
+    for (let k = 0; k <= segs; k++) {
+      let t = k / segs,
+        p = along(t);
+      if (k && k < segs) p.add(V((r() - 0.5) * 0.09 * reach, (r() - 0.5) * 0.07 * reach, (r() - 0.5) * 0.09 * reach));
+      pts.push(p);
+      radii.push(R * (1 - 0.82 * t) + 0.5 * B);
+    }
+    wood.tube(pts, radii, far || !detail ? 4 : 6, sp.bark.map((c) => c * 0.7));
+    let point = (t) => {
+      let k = Math.min(segs - 1, Math.floor(t * segs));
+      return pts[k].clone().lerp(pts[k + 1], t * segs - k);
+    };
+    for (let j = 0; j < subs; j++) {
+      let t = sp.bare + (0.97 - sp.bare) * ((j + r() * 0.7) / subs),
+        p = point(t),
+        T = point(Math.min(1, t + 0.12)).sub(point(Math.max(0, t - 0.12))).normalize(),
+        lat = T.clone().cross(Y).normalize().multiplyScalar(j % 2 ? 1 : -1),
+        dir = T.clone().multiplyScalar(0.6).addScaledVector(lat, 0.6 + r() * 0.35).addScaledVector(Y, sp.twig + (r() - 0.5) * 1.1).normalize(),
+        L = Math.max(48 * B, reach * (0.52 - 0.26 * t) * (0.75 + r() * 0.5)),
+        end = p.clone().addScaledVector(dir, L);
+      end.y -= sp.droop * L * 0.35;
+      if (!far && (detail || j < 1)) wood.tube([p, p.clone().lerp(end, 0.55).addScaledVector(Y, L * 0.05), end], [radii[segs] + (R - radii[segs]) * (1 - t) * 0.55, 1.5 * B, 0.6 * B], detail > 1 ? 4 : 3, sp.bark.map((c) => c * 0.55));
+      for (let k = 0; k < leafs; k++) spray(p.clone().lerp(end, 0.3 + (0.78 * (k + r() * 0.8)) / leafs), dir);
+    }
+    let tip = point(1),
+      T = tip.clone().sub(point(0.7)).normalize();
+    for (let k = 0; k < (far ? 2 : 3); k++) spray(tip.clone().addScaledVector(T, (k - 1) * size * 0.3), T);
   }
-  b.castShadow = S.castShadow = true;
-  s.add(b, S);
+  if (!far && sp === SPECIES.willow) {
+    /* a squirrel's nest, wedged where two high limbs leave the trunk */
+    let p = axis(lead * 0.9);
+    for (let k = 0; k < 3; k++) {
+      let a = (k / 3) * Math.PI;
+      leaves.card(V(p.x + 16 * B, p.y - 24 * B, p.z), V(Math.cos(a), 0, Math.sin(a)), Y, 64 * B, 52 * B, V(0, 0.6, 0), LEAVES.drey, 0.25, 0.2);
+    }
+  }
+  leaves.shade(from, 62 * B);
+}
+/* Crape myrtle: a vase of smooth, bare trunks from one root, leafing out and blooming at the top. */
+function growMyrtle(wood, leaves, [x, z, B], seed, detail) {
+  let r = seededRandom(seed),
+    V = (a, b, c) => new THREE.Vector3(x + a * B, b * B, z + c * B),
+    from = leaves.count,
+    Y = new THREE.Vector3(0, 1, 0),
+    n = new THREE.Vector3(),
+    side = new THREE.Vector3(),
+    up = new THREE.Vector3(),
+    size = (detail ? 46 : 60) * B,
+    tan = [0.2, 0.135, 0.085];
+  for (let T = 0; T < 7; T++) {
+    let a = (T / 7) * 6.28 + r() * 0.5,
+      out = 24 + r() * 12,
+      w = 62 + r() * 30,
+      ring = (d, y, o = 0) => V(Math.cos(a + o) * d, y, Math.sin(a + o) * d),
+      fork = ring(w, 215 + r() * 30, 0.15);
+    wood.tube([ring(6 + r() * 6, -4), ring(out * 0.7, 60), ring(out, 120), fork], [5.4 * B, 4.6 * B, 4 * B, 3.2 * B], detail ? 7 : 5, tan, { bark: 0 });
+    for (let o of [-0.42, 0.02, 0.4]) {
+      let end = ring(w + 30 + r() * 62, 318 + r() * 78, o + (r() - 0.5) * 0.2),
+        mid = fork.clone().lerp(end, 0.5).addScaledVector(Y, 14 * B);
+      wood.tube([fork, mid, end], [2.7 * B, 1.9 * B, 1 * B], detail ? 5 : 4, tan, { bark: 0 });
+      let cards = detail ? 13 : 8;
+      for (let k = 0; k <= cards; k++) {
+        let bloom = k === cards || (k === cards - 1 && r() < 0.5),
+          p = bloom ? end.clone() : mid.clone().lerp(end, 0.25 + 0.8 * r()),
+          s = size * (bloom ? 0.85 : 0.8 + r() * 0.5);
+        up.subVectors(end, fork).normalize().multiplyScalar(0.7).add(n.set((r() - 0.5) * 1.1, bloom ? 0.7 : (r() - 0.35) * 0.9, (r() - 0.5) * 1.1)).normalize();
+        side.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(up).normalize();
+        n.set((p.x - x) / (150 * B), (p.y - 300 * B) / (90 * B), (p.z - z) / (150 * B)).normalize();
+        if (!bloom) p.add(side.clone().multiplyScalar((r() - 0.5) * 60 * B));
+        leaves.card(p, side, up, s * (bloom ? 0.8 : 1), s, n, bloom ? LEAVES.bloom : LEAVES.myrtle[0], 0.4 + r() * 0.35, bloom ? 0 : r() * 0.3);
+      }
+    }
+  }
+  leaves.shade(from, 38 * B);
+}
+/* Wind in the leaves: the gust fronts that bend the grass and cross the lawn (grassPatch, lawnMaterial)
+   reach the shrubs and crowns too, on the same clock, which stops under reduced motion. */
+var leafWind = `
+uniform float lawnWind;
+float leafGust(vec2 p) { return pow(max(sin(p.y * 0.0042 - p.x * 0.0013 + lawnWind * 0.85), 0.), 5.) * (0.6 + 0.4 * sin(lawnWind * 0.31 + p.x * 0.003)); }
+vec3 leafLean(vec3 p, float gust) {
+  float flex = clamp((p.y - 60.) / 1000., 0., 1.);
+  float sway = 0.45 * sin(lawnWind * 0.9 + p.x * 0.0021 + p.z * 0.0017) + 0.25 * sin(lawnWind * 1.7 + p.x * 0.005) + 1.3 * gust;
+  return vec3(sway * 3., 0., -sway * 11.) * flex;
+}`,
+  /* Only the lights that reach a tree out in the yard: the low sun and the sky. The porch lamps and
+     the film light stop short of them, so far foliage skips those sums. */
+  farLights = `
+vec3 geometryPosition = - vViewPosition, geometryNormal = normal, geometryViewDir = normalize( vViewPosition ), geometryClearcoatNormal = vec3( 0. );
+IncidentLight directLight;
+#if NUM_DIR_LIGHTS > 0
+  directLight.direction = directionalLights[ 0 ].direction;
+  directLight.color = directionalLights[ 0 ].color;
+  directLight.visible = true;
+  RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+#endif
+vec3 iblIrradiance = vec3( 0. ), irradiance = getAmbientLightIrradiance( ambientLightColor );
+#if NUM_HEMI_LIGHTS > 0
+  irradiance += getHemisphereLightIrradiance( hemisphereLights[ 0 ], geometryNormal );
+#endif`;
+/* far: the trees (cheap light, big sway). Otherwise the shrubs: full light, baked ambient, small sway. */
+function leafMaterial(atlas, q, far) {
+  let m = new (far ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial)({
+    map: atlas,
+    alphaTest: 0.42,
+    alphaToCoverage: q.samples > 0,
+    side: THREE.DoubleSide,
+  });
+  if (!far) m.roughness = 0.62;
+  m.onBeforeCompile = (s) => {
+    s.uniforms.lawnWind = lawnWind;
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", `#include <common>\nattribute vec4 aLit; varying vec4 vLit; varying vec3 vLeafW; varying float vGust;${leafWind}`)
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        vLit = aLit; vLeafW = position; vGust = leafGust(position.xz);
+        { float fl = lawnWind * 3.1 + dot(position, vec3(0.05, 0.031, 0.067));
+          transformed += leafLean(position, vGust) ${far ? "+ vec3(sin(fl), sin(fl * 1.3 + 1.), 0.) * (0.8 + 2.4 * vGust)" : "* 2.2 + vec3(sin(fl), 0., cos(fl * 0.9)) * (0.12 + 0.5 * vGust) * smoothstep(8., 70., position.y)"}; }`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec4 vLit; varying vec3 vLeafW; varying float vGust;")
+      .replace(
+        "#include <map_fragment>",
+        `{ // the sheet is clear between the leaves, so its average colour is already weighted by cover: divide
+          // that out. Farther mips thin the leaves; give the cover back so crowns do not go bald with distance
+          vec4 lf = texture2D(map, vMapUv);
+          vec2 lx = dFdx(vMapUv) * ${atlas.image.width.toFixed(1)}, ly = dFdy(vMapUv) * ${atlas.image.width.toFixed(1)};
+          float lod = max(0., 0.5 * log2(max(dot(lx, lx), dot(ly, ly)) + 1e-6));
+          diffuseColor.rgb = min(lf.rgb / max(lf.a, 0.05), vec3(1.)) * (0.55 + 0.9 * vLit.x) * ${far ? "vec3(0.46, 0.48, 0.52)" : "vec3(0.62, 0.64, 0.7)"};
+          diffuseColor.rgb *= mix(vec3(0.94, 1., 0.98), vec3(1.3, 1.1, 0.62), vLit.y);
+          diffuseColor.a = lf.a * (1. + 0.12 * lod); }
+        // a gust turns the leaves over and shows their paler undersides
+        diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * vec3(1.45, 1.6, 1.2), vGust * ${far ? "0.5" : "0.28"} * vLit.z);`,
+      )
+      .replace("#include <normal_fragment_begin>", "float faceDirection = 1.; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;")
+      .replace(
+        "#include <aomap_fragment>",
+        `#include <aomap_fragment>
+        reflectedLight.indirectDiffuse *= ${far ? "0.1 + 1.25 * vLit.z" : "0.06 + 0.94 * vLit.z"};
+        reflectedLight.directDiffuse *= ${far ? "vLit.w" : "0.15 + 0.85 * vLit.z"};
+        ${far ? "" : "reflectedLight.indirectSpecular *= 0.4 * vLit.z; reflectedLight.directSpecular *= vLit.z * vLit.z;"}
+        { // the afterglow coming through the thin edge of the leaves
+          float thru = pow(max(dot(normalize(vLeafW - cameraPosition), hazeSun), 0.), 4.) * vLit.w * vLit.w;
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.2, 1.1, 0.55) * hazeSunCol * thru * ${far ? "0.95" : "0.3"}; }`,
+      );
+    if (far) s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_begin>", farLights);
+  };
+  m.customProgramCacheKey = () => (far ? "treeleaf" : "shrubleaf");
+  return m;
+}
+function barkMaterial(q) {
+  let bark = getSurface("bark"),
+    m = new THREE.MeshLambertMaterial({ map: bark ? bark.map : null, normalMap: bark && !q.low ? bark.normalMap : null });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.lawnWind = lawnWind;
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", `#include <common>\nattribute vec4 aLit; varying vec4 vLit;${leafWind}`)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLit = aLit; transformed += leafLean(position, leafGust(position.xz));");
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec4 vLit;")
+      .replace(
+        "#include <map_fragment>",
+        `#ifdef USE_MAP
+          // the bark photo as light and dark only; its colour comes from the kind of tree
+          float bk = dot(texture2D(map, vMapUv).rgb, vec3(0.3, 0.6, 0.1)) / 0.21;
+          diffuseColor.rgb = vLit.rgb * vLit.rgb * mix(1., clamp(bk, 0.3, 2.2), vLit.a * 0.85);
+        #else
+          diffuseColor.rgb = vLit.rgb * vLit.rgb;
+        #endif`,
+      )
+      .replace("#include <lights_fragment_begin>", farLights);
+  };
+  m.customProgramCacheKey = () => "treebark";
+  return m;
+}
+/* All the trees, in an east and a west half so the half behind the lens can be skipped (one mesh of
+   each on the low tier, where every draw counts). */
+function buildTrees(q, atlas) {
+  let out = new THREE.Group(),
+    detail = q.low ? 0 : q.mobile ? 1 : 2,
+    leafMat = leafMaterial(atlas, q, true),
+    woodMat = barkMaterial(q),
+    halves = (q.low ? [0] : [0, 1]).map(() => [new WoodPile(), new LeafPile()]),
+    half = (x) => halves[x < 0 ? 0 : halves.length - 1];
+  TREES.forEach((t, i) => growTree(...half(t[0]), t, TREE_KINDS[i], 500 + i, detail));
+  STREET_TREES.forEach(([x, z, B, kind], i) => growTree(...half(x), [x, z, B], SPECIES[kind], 600 + i, detail, true));
+  PROPS.myrtles.forEach((t, i) => growMyrtle(...half(t[0]), t, 700 + i, detail));
+  for (let [wood, leaves] of halves) out.add(wood.mesh(woodMat), leaves.mesh(leafMat));
+  /* leave them out of mergeStatic, which would drop what the shaders need */
+  for (let m of out.children) {
+    m.userData.dynamic = true;
+    /* the film light reaches the trees only in the wide shots, and their shadows fall out of the
+       picture: the low tier does without them */
+    m.castShadow = !q.low;
+  }
+  return out;
+}
+/* Foundation shrubs: clipped boxwood that has had a few weeks to grow out. lobes are [x, y, z, size], three
+   to a bush. Sprays of small leaves lie over a dark, solid middle; the clipped top is flatter than the
+   sides, and new shoots stand up through it, longer and yellower than the rest. */
+function buildShrubs(lobes, atlas, q) {
+  let r = seededRandom(211),
+    detail = q.low ? 0 : q.mobile ? 1 : 2,
+    leaves = new LeafPile(),
+    per = [104, 140, 210][detail],
+    size = [18.5, 17.5, 16.5][detail],
+    dir = new THREE.Vector3(),
+    p = new THREE.Vector3(),
+    n = new THREE.Vector3(),
+    up = new THREE.Vector3(),
+    side = new THREE.Vector3(),
+    /* how far the clipped surface stands from the middle of a lobe in one direction: a ball with
+       its top and sides squared off a little, and uneven */
+    skin = (d, i) => (1.12 / Math.pow(Math.pow(Math.abs(d.x), 2.5) + Math.pow(Math.abs(d.y) * 1.16, 2.5) + Math.pow(Math.abs(d.z), 2.5), 0.4)) * (1 + 0.09 * fbm3(d.x * 2.2 + i, d.y * 2.2, d.z * 2.2, 2, 5)),
+    /* how deep a point is inside the other two lobes of the same bush (1: on their surface) */
+    depth = (v, i) => {
+      let best = 9;
+      for (let k = Math.floor(i / 3) * 3; k < Math.floor(i / 3) * 3 + 3; k++) {
+        if (k === i) continue;
+        let [x, y, z, s] = lobes[k];
+        n.set((v.x - x) / s, (v.y - y) / (s * 0.85), (v.z - z) / s);
+        best = Math.min(best, n.length() / skin(up.copy(n).normalize(), k));
+      }
+      return best;
+    };
+  lobes.forEach(([x, y, z, s], i) => {
+    for (let k = 0; k < per; k++) {
+      let cy = 1 - r() * 1.62,
+        a = r() * 6.28,
+        sr = Math.sqrt(Math.max(0, 1 - cy * cy));
+      dir.set(sr * Math.cos(a), cy, sr * Math.sin(a));
+      let R = skin(dir, i),
+        shoot = cy > 0.1 && r() < 0.07,
+        lie = shoot ? 1 : 0.9 + r() * 0.12;
+      p.set(x + dir.x * s * R * lie, y + dir.y * s * 0.85 * R * lie, z + dir.z * s * R * lie);
+      if (p.y < 5) p.y = 5 + r() * 7;
+      let inner = depth(p, i);
+      if (inner < 0.86) continue;
+      /* sky each spray sees: open on top, close and dark at the skirt and in the folds between lobes */
+      let sky = (0.3 + 0.7 * smoothstep(-0.7, 0.75, cy)) * smoothstep(-6, 34, p.y) * (0.4 + 0.6 * smoothstep(0.84, 1.18, inner)) * (0.55 + 0.45 * smoothstep(0.88, 1, lie)),
+        w = size * (shoot ? 0.8 : 0.8 + r() * 0.45);
+      if (shoot) up.set(dir.x * 0.5 + (r() - 0.5) * 0.5, 1, dir.z * 0.5 + (r() - 0.5) * 0.5).normalize();
+      else {
+        /* half the sprays lie along the clipped face, the rest poke out of it */
+        let out = r() < 0.5 ? 0.25 : 0.95;
+        up.set(dir.x * out + (r() - 0.5) * 1.3, dir.y * out + (r() - 0.35) * 1.1, dir.z * out + (r() - 0.5) * 1.3).normalize();
+      }
+      side.set(r() - 0.5, r() - 0.5, r() - 0.5).addScaledVector(dir, -0.4).cross(up).normalize();
+      n.copy(dir).addScaledVector(up, 0.2);
+      p.addScaledVector(up, -w * (shoot ? 0.25 : 0.45));
+      leaves.card(p, side, up, w * (shoot ? 0.75 : 1), w * (shoot ? 1.15 : 1), n, shoot ? LEAVES.shoot : LEAVES.box[k % 2], 0.28 + r() * 0.42, shoot ? 0.25 : r() * r() * 0.35, sky);
+    }
+    /* the body: a ball of the same small leaves with no gaps in it, lit like the sprays */
+    let rings = detail ? 8 : 6,
+      segs = detail ? 14 : 10,
+      ball = (j, k) => {
+        let th = 0.05 + (j / rings) * 2.25,
+          a = (k / segs) * 6.2832,
+          v = new THREE.Vector3(Math.sin(th) * Math.cos(a), Math.cos(th), Math.sin(th) * Math.sin(a)),
+          R = skin(v, i) * 0.93,
+          at = new THREE.Vector3(x + v.x * s * R, Math.max(3.2, y + v.y * s * 0.85 * R), z + v.z * s * R),
+          sky = (0.2 + 0.62 * smoothstep(-0.7, 0.75, v.y)) * smoothstep(-6, 38, at.y) * (0.25 + 0.75 * smoothstep(0.86, 1.16, depth(at, i)));
+        return [at, v, sky];
+      };
+    for (let j = 0; j < rings; j++) for (let k = 0; k < segs; k++) leaves.patch([ball(j, k + 1), ball(j, k), ball(j + 1, k + 1), ball(j + 1, k)], LEAVES.solid, 0.4);
+  });
+  return leaves;
+}
+/* ---------- the neighborhood ----------
+   The street in front, the houses either side and across it, the pole line and the trees along the
+   edge of town: one mesh for everything solid, one for lit windows and lamps, one for the glow round
+   the lamps, one for the wires (not on the low tier). The road bends gently round the lot; streetZ is its middle. */
+var streetZ = (x) => 2380 + (x > 900 ? 0.05 * (x - 900) : x > -1900 ? -170 * ((x - 900) / 2800) ** 2 : -170 + 0.12 * (x + 1900)),
+  STREET_HALF = 265,
+  /* trees along the street that nobody gets near: x, z, scale, kind */
+  STREET_TREES = [
+    [-5000, -900, 1.5, "oak"],
+    [-6900, 1000, 1.35, "willow"],
+    [-6500, 2500, 1.5, "oak"],
+    [-9300, 1900, 1.4, "willow"],
+    [-10400, -500, 1.6, "pine"],
+    [-10900, -900, 1.75, "pine"],
+    [-12500, 1500, 1.7, "oak"],
+    [-2500, 4700, 1.6, "oak"],
+    [500, 5300, 1.7, "pine"],
+    [900, 5000, 1.5, "pine"],
+    [3000, 5200, 1.7, "willow"],
+    [5600, 900, 1.6, "oak"],
+  ],
+  POLES = [-3800, -7600, -11600].map((x) => [x, streetZ(x) + STREET_HALF + 75]);
+/* Boxes, slopes and round things with a flat color each, gathered into one mesh. gr: how uneven the
+   surface is; add 0.5 for lapped siding. Every quad can be darker at some corners (under an eave). */
+var Solids = class {
+  constructor() {
+    this.pos = [];
+    this.nor = [];
+    this.col = [];
+    this.idx = [];
+    this.m = new THREE.Matrix4();
+    this.v = [0, 1, 2, 3].map(() => new THREE.Vector3());
+    this.a = new THREE.Vector3();
+    this.b = new THREE.Vector3();
+  }
+  at(x, z, ry = 0) {
+    this.m.makeRotationY(ry).setPosition(x, 0, z);
+    return this;
+  }
+  /* corners counterclockwise as seen from the front */
+  quad(p, rgb, gr = 0.2, dim = null) {
+    let f = this.pos.length / 3,
+      n = p.length;
+    for (let i = 0; i < n; i++) this.v[i].set(p[i][0], p[i][1], p[i][2]).applyMatrix4(this.m);
+    this.a.subVectors(this.v[1], this.v[0]);
+    this.b.subVectors(this.v[n - 1], this.v[0]);
+    this.a.cross(this.b).normalize().multiplyScalar(127);
+    for (let i = 0; i < n; i++) {
+      this.pos.push(this.v[i].x, this.v[i].y, this.v[i].z);
+      this.nor.push(this.a.x, this.a.y, this.a.z, 0);
+      for (let c of rgb) this.col.push(255 * Math.sqrt(c * (dim ? dim[i] : 1)));
+      this.col.push(255 * gr);
+    }
+    this.idx.push(f, f + 1, f + 2);
+    if (n === 4) this.idx.push(f, f + 2, f + 3);
+  }
+  box(x0, x1, y0, y1, z0, z1, rgb, gr = 0.2) {
+    this.quad([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], rgb, gr);
+    this.quad([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], rgb, gr);
+    this.quad([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], rgb, gr);
+    this.quad([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], rgb, gr);
+    this.quad([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], rgb, gr);
+    if (y0 > 40) this.quad([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], rgb, gr, [0.4, 0.4, 0.4, 0.4]);
+  }
+  /* a round bar from a to b */
+  bar(a, b, ra, rb, sides, rgb, caps = false) {
+    let d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(),
+      s = new THREE.Vector3(Math.abs(d.y) > 0.8 ? 1 : 0, Math.abs(d.y) > 0.8 ? 0 : 1, 0).cross(d).normalize(),
+      t = d.clone().cross(s),
+      ring = (c, r, k) => {
+        let w = (k / sides) * Math.PI * 2;
+        return [0, 1, 2].map((i) => c[i] + (s.getComponent(i) * Math.cos(w) + t.getComponent(i) * Math.sin(w)) * r);
+      };
+    for (let k = 0; k < sides; k++) {
+      this.quad([ring(a, ra, k), ring(a, ra, k + 1), ring(b, rb, k + 1), ring(b, rb, k)], rgb, 0.2);
+      if (caps) {
+        this.quad([b, ring(b, rb, k), ring(b, rb, k + 1)], rgb, 0.2);
+        this.quad([a, ring(a, ra, k + 1), ring(a, ra, k)], rgb, 0.2);
+      }
+    }
+  }
+  mesh(mat) {
+    let g = new THREE.BufferGeometry();
+    g.setIndex(this.idx);
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.pos), 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(this.nor), 4, true));
+    g.setAttribute("aCol", new THREE.BufferAttribute(new Uint8Array(this.col), 4, true));
+    return new THREE.Mesh(g, mat);
+  }
+};
+/* Lit windows, from one small picture: lace curtains with a lamp behind, drapes half drawn, blinds, and
+   a plain bright square for lamps and bulbs. */
+function windowSheet() {
+  let cv = document.createElement("canvas");
+  cv.width = 256;
+  cv.height = 128;
+  let g = cv.getContext("2d"),
+    r = seededRandom(19);
+  for (let i = 0; i < 4; i++) {
+    let x = i * 64;
+    g.save();
+    g.beginPath();
+    g.rect(x, 0, 64, 128);
+    g.clip();
+    if (i === 3) {
+      g.fillStyle = "#fff";
+      g.fillRect(x, 0, 64, 128);
+      g.restore();
+      continue;
+    }
+    let l = g.createRadialGradient(x + 22 + i * 12, 74, 4, x + 32, 70, 86);
+    l.addColorStop(0, i === 2 ? "#cfc3b4" : "#fff4e0");
+    l.addColorStop(0.45, "#a8937c");
+    l.addColorStop(1, "#4a3c30");
+    g.fillStyle = l;
+    g.fillRect(x, 0, 64, 128);
+    if (i === 2) {
+      g.fillStyle = "rgba(40,30,22,0.45)";
+      for (let y = 0; y < 128; y += 7) g.fillRect(x, y, 64, 3);
+    } else {
+      let gap = i ? 17 : 0;
+      for (let s = 0; s < 64; s += 4) {
+        if (Math.abs(s - 30) < gap) continue;
+        g.fillStyle = `rgba(${i ? "70,40,30" : "120,96,72"},${(i ? 0.5 : 0.18) + r() * 0.3})`;
+        g.fillRect(x + s, 0, 2 + r() * 3, 128);
+      }
+      if (i) {
+        /* a lampshade in the gap, and the edge of a chair */
+        g.fillStyle = "#fffaf0";
+        g.beginPath();
+        g.moveTo(x + 26, 62);
+        g.lineTo(x + 36, 62);
+        g.lineTo(x + 41, 80);
+        g.lineTo(x + 21, 80);
+        g.fill();
+        g.fillStyle = "rgba(20,12,8,0.75)";
+        g.fillRect(x + 14, 104, 36, 24);
+      }
+    }
+    g.fillStyle = "rgba(10,8,8,0.92)";
+    g.fillRect(x, 61, 64, 5);
+    g.fillRect(x + 30, 0, 3, 128);
+    g.fillRect(x, 0, 64, 3);
+    g.fillRect(x, 125, 64, 3);
+    g.fillRect(x, 0, 3, 128);
+    g.fillRect(x + 61, 0, 3, 128);
+    g.restore();
+  }
+  let t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+/* One of the older houses on the street, front toward +z before it is turned: a ranch or a bungalow on
+   a low foundation, gable ends left and right, deep eaves, trim, a porch, sometimes a carport. */
+function neighborHouse(S, lit, { x, z, ry, w = 1300, d = 880, h = 290, rise = 190, wall, trim = [0.34, 0.33, 0.31], roof = [0.07, 0.067, 0.07], windows = [], door = 60, porch = null, carport = 0, chimney = null }) {
+  let X = w / 2,
+    Z = d / 2,
+    k = rise / Z,
+    ov = 42,
+    eave = h - ov * k + 10,
+    ridge = h + rise + 10,
+    gx = X + 34,
+    ez = Z + ov,
+    /* a flat panel on one wall: f front, r right, l left; u along the wall, off out from it */
+    spot = (side, u, y, off) => (side === "f" ? [u, y, Z + off] : side === "r" ? [X + off, y, -u] : [-X - off, y, u]),
+    panel = (side, u, y, pw, ph, off) => [spot(side, u - pw / 2, y - ph / 2, off), spot(side, u + pw / 2, y - ph / 2, off), spot(side, u + pw / 2, y + ph / 2, off), spot(side, u - pw / 2, y + ph / 2, off)];
+  S.at(x, z, ry);
+  S.box(-X - 2, X + 2, 0, 42, -Z - 2, Z + 2, [0.12, 0.115, 0.11], 0.3);
+  /* walls, darker up under the eaves; the gable ends run on up to the ridge */
+  let up = [1, 1, 0.45, 0.45];
+  S.quad([[-X, 42, Z], [X, 42, Z], [X, h, Z], [-X, h, Z]], wall, 0.7, up);
+  S.quad([[X, 42, -Z], [-X, 42, -Z], [-X, h, -Z], [X, h, -Z]], wall, 0.7, up);
+  S.quad([[X, 42, Z], [X, 42, -Z], [X, h, -Z], [X, h, Z]], wall, 0.7);
+  S.quad([[-X, 42, -Z], [-X, 42, Z], [-X, h, Z], [-X, h, -Z]], wall, 0.7);
+  S.quad([[X, h, Z], [X, h, -Z], [X, h + rise, 0]], wall, 0.7, [0.8, 0.8, 0.5]);
+  S.quad([[-X, h, -Z], [-X, h, Z], [-X, h + rise, 0]], wall, 0.7, [0.8, 0.8, 0.5]);
+  for (let s of [1, -1]) {
+    let e = (px, py, pz) => [px * s, py, pz * s];
+    S.quad([e(-gx, eave, ez), e(gx, eave, ez), e(gx, ridge, 0), e(-gx, ridge, 0)], roof, 0.35);
+    S.quad([e(gx, eave - 13, ez), e(-gx, eave - 13, ez), e(-gx, ridge - 13, 0), e(gx, ridge - 13, 0)], trim, 0.1, [0.4, 0.4, 0.4, 0.4]);
+    S.quad([e(-gx, eave - 14, ez), e(gx, eave - 14, ez), e(gx, eave, ez), e(-gx, eave, ez)], trim, 0.1);
+    /* rake boards up both sides of the gables */
+    S.quad([e(gx, eave - 14, ez), e(gx, ridge - 16, 0), e(gx, ridge, 0), e(gx, eave, ez)], trim, 0.1);
+    S.quad([e(-gx, eave, ez), e(-gx, ridge, 0), e(-gx, ridge - 16, 0), e(-gx, eave - 14, ez)], trim, 0.1);
+    /* the louvered attic vent, and corner boards */
+    S.quad(panel(s > 0 ? "r" : "l", 0, h + rise * 0.42, 62, 46, 3), trim, 0.1);
+    S.quad(panel(s > 0 ? "r" : "l", 0, h + rise * 0.42, 46, 32, 5), [0.02, 0.02, 0.02], 0.1);
+    for (let u of [-Z + 6, Z - 6]) S.quad(panel(s > 0 ? "r" : "l", u, (h + 42) / 2, 12, h - 42, 2), trim, 0.1);
+    S.quad(panel("f", s * (X - 6), (h + 42) / 2, 12, h - 42, 2), trim, 0.1, up);
+  }
+  /* side, place along the wall, width, height, picture (or -1: dark glass), brightness */
+  for (let [side, u, ww, wh, pic, lum] of windows) {
+    let y = 200;
+    S.quad(panel(side, u, y, ww + 20, wh + 20, 2), trim, 0.1);
+    S.quad(panel(side, u, y - wh / 2 - 13, ww + 32, 7, 6), trim, 0.1);
+    if (pic < 0) {
+      S.quad(panel(side, u, y, ww, wh, 3), [0.016, 0.02, 0.03], 0);
+      S.quad(panel(side, u, y, ww, 5, 4), trim, 0.1);
+    } else lit.pane(S, panel(side, u, y, ww, wh, 4), pic, lum);
+  }
+  S.quad(panel("f", door, 148, 118, 226, 2), trim, 0.1);
+  S.quad(panel("f", door, 144, 92, 208, 4), [0.09, 0.03, 0.022], 0.1);
+  S.box(door - 90, door + 90, 0, 24, Z, Z + 130, [0.16, 0.155, 0.145], 0.3);
+  if (porch) {
+    /* a gabled porch on turned posts, or a plain flat hood on two */
+    let [pw, pd] = porch,
+      a = door - pw / 2,
+      b = door + pw / 2,
+      f = Z + pd,
+      top = h - 34;
+    S.box(a, b, 0, 36, Z, f, [0.16, 0.155, 0.145], 0.3);
+    for (let px of [a + 12, b - 12]) S.box(px - 8, px + 8, 36, top, f - 22, f - 6, trim, 0.1);
+    S.box(a - 14, b + 14, top, top + 20, f - 26, f, trim, 0.1);
+    let py = top + 20,
+      pr = pw * 0.24,
+      back = -Z * 0.2;
+    S.quad([[a - 14, py, f], [b + 14, py, f], [door, py + pr, f]], wall, 0.7, [0.8, 0.8, 0.6]);
+    for (let s of [1, -1]) {
+      let o = [[door + s * (pw / 2 + 34), py - 10, f + 22], [door + s * (pw / 2 + 34), py - 10, back], [door, py + pr + 8, back], [door, py + pr + 8, f + 22]];
+      S.quad(s > 0 ? o : o.reverse(), roof, 0.35);
+      let t = [[door + s * (pw / 2 + 34), py - 24, f + 23], [door, py + pr - 8, f + 23], [door, py + pr + 8, f + 23], [door + s * (pw / 2 + 34), py - 10, f + 23]];
+      S.quad(s > 0 ? t.reverse() : t, trim, 0.1);
+    }
+  }
+  if (chimney) {
+    let [cx, cz] = chimney;
+    S.box(cx - 34, cx + 34, 0, ridge + 55, cz - 26, cz + 26, [0.13, 0.062, 0.045], 0.45);
+    S.box(cx - 40, cx + 40, ridge + 45, ridge + 60, cz - 32, cz + 32, [0.2, 0.19, 0.18], 0.2);
+  }
+  if (carport) {
+    /* a flat roof on steel posts off the right end, open front and back */
+    let cx = X + carport;
+    S.box(X, cx + 20, 244, 262, -Z + 150, Z + 20, trim, 0.1);
+    S.box(X, cx, 0, 5, -Z + 150, Z + 60, [0.17, 0.165, 0.155], 0.35);
+    for (let pz of [-Z + 170, Z - 220, Z]) S.box(cx - 4, cx + 4, 5, 244, pz - 4, pz + 4, trim, 0.1);
+  }
+}
+/* A pickup, nose toward -z, built where the current house's ground plan puts it. */
+function pickup(S, ox, oz, rgb) {
+  let at = (p) => p.map(([a, b, c]) => [a + ox, b, c + oz]),
+    glass = [0.012, 0.015, 0.02],
+    dark = [0.012, 0.012, 0.012],
+    chrome = [0.3, 0.3, 0.31],
+    side = (s, p, c, g = 0.05, dim = null) => {
+      let o = at(p.map(([y, zz, inset = 0]) => [s * (96 - inset), y, zz]));
+      S.quad(s > 0 ? o : o.reverse(), c, g, dim);
+    };
+  S.box(ox - 96, ox + 96, 42, 104, oz - 268, oz - 110, rgb, 0.05);
+  S.box(ox - 96, ox + 96, 42, 112, oz - 110, oz + 62, rgb, 0.05);
+  S.box(ox - 96, ox + 96, 42, 124, oz + 62, oz + 268, rgb, 0.05);
+  S.quad(at([[-86, 125, 254], [86, 125, 254], [86, 125, 76], [-86, 125, 76]]), dark, 0);
+  /* the cab, narrower at the roof, glass all round */
+  for (let s of [1, -1]) {
+    side(s, [[112, 62], [112, -110], [182, -52, 16], [182, 50, 16]], rgb);
+    side(s, [[118, 50, 0], [118, -92, 0], [174, -48, 13], [174, 42, 13]].map(([y, zz, i]) => [y, zz, i - 1.5]), glass, 0);
+  }
+  S.quad(at([[-96, 112, 62], [96, 112, 62], [80, 182, 50], [-80, 182, 50]]), rgb, 0.05);
+  S.quad(at([[-80, 122, 62], [80, 122, 62], [70, 174, 53], [-70, 174, 53]]), glass, 0);
+  S.quad(at([[96, 112, -110], [-96, 112, -110], [-80, 182, -52], [80, 182, -52]]), glass, 0);
+  S.quad(at([[-80, 182, 50], [80, 182, 50], [80, 182, -52], [-80, 182, -52]]), rgb, 0.05);
+  for (let zz of [-178, 172])
+    for (let s of [-1, 1]) {
+      S.bar([ox + s * 98, 37, oz + zz], [ox + s * 74, 37, oz + zz], 37, 37, 10, dark, true);
+      S.bar([ox + s * 99, 37, oz + zz], [ox + s * 97, 37, oz + zz], 19, 19, 8, chrome, true);
+    }
+  S.box(ox - 97, ox + 97, 44, 62, oz + 268, oz + 282, chrome, 0.05);
+  for (let s of [-1, 1]) S.quad(at([[s * 86 - 8, 78, 269], [s * 86 + 8, 78, 269], [s * 86 + 8, 114, 269], [s * 86 - 8, 114, 269]]), [0.16, 0.008, 0.006], 0);
+  S.quad(at([[-24, 84, 269], [24, 84, 269], [24, 100, 269], [-24, 100, 269]]), [0.2, 0.2, 0.2], 0);
+}
+function buildNeighborhood(q) {
+  let S = new Solids(),
+    out = new THREE.Group(),
+    r = seededRandom(83),
+    lamps = [],
+    halos = [],
+    strike = { value: 0 },
+    lit = {
+      pos: [],
+      uv: [],
+      col: [],
+      pane(solid, p, pic, lum) {
+        let v = new THREE.Vector3(),
+          c = [lum, lum * 1.15, lum * 1.35];
+        for (let i of [0, 1, 2, 0, 2, 3]) {
+          v.set(p[i][0], p[i][1], p[i][2]).applyMatrix4(solid.m);
+          this.pos.push(v.x, v.y, v.z);
+          this.uv.push((pic + (i === 1 || i === 2 ? 0.985 : 0.015)) / 4, i > 1 ? 1 : 0);
+          this.col.push(...c);
+        }
+      },
+    },
+    world = (p) => new THREE.Vector3(...p).applyMatrix4(S.m),
+    /* a lamp: a small bright face, light on the walls round it, a halo in the air and a pool below */
+    lamp = (p, size, reach, k, pool = 0) => {
+      let [a, b, c] = p,
+        w = world(p);
+      lit.pane(S, [[a - size, b - size, c], [a + size, b - size, c], [a + size, b + size, c], [a - size, b + size, c]], 3, 2.6 * k);
+      lamps.push([w, reach, k]);
+      halos.push([w, 105 * k, 0, [1, 1, 1].map((n) => n * 0.5 * k)]);
+      if (pool) halos.push([new THREE.Vector3(w.x, 6, w.z), pool, 1, [0.05 * k, 0.052 * k, 0.036 * k]]);
+    };
+  /* next door to the west: a green ranch with a carport and the truck home for the night. Its front
+     is dark, because the story text sits over it at the booking stop; the light is out at the carport */
+  neighborHouse(S, lit, {
+    x: -3600, z: -1200, ry: 0.3, wall: [0.075, 0.095, 0.075], carport: 350, chimney: [-420, -120], porch: [330, 170], door: -40,
+    trim: [0.17, 0.17, 0.16],
+    windows: [["f", -430, 120, 120, -1, 0], ["f", 250, 170, 120, -1, 0], ["f", 500, 90, 110, -1, 0], ["r", 150, 90, 110, -1, 0], ["r", -230, 90, 110, 0, 0.7]],
+  });
+  pickup(S, 830, 60, [0.05, 0.012, 0.012]);
+  lamp([830, 236, -60], 9, 520, 0.6, 300);
+  /* a basketball goal at the end of the slab, and the trash cart */
+  S.bar([1040, 0, 470], [1040, 330, 470], 5, 5, 6, [0.1, 0.1, 0.1]);
+  S.box(975, 1095, 290, 370, 492, 496, [0.2, 0.2, 0.2], 0.1);
+  for (let k = 0; k < 8; k++) {
+    let a = (k / 8) * 6.2832,
+      b = ((k + 1) / 8) * 6.2832;
+    S.bar([1035 + Math.cos(a) * 23, 305, 520 + Math.sin(a) * 23], [1035 + Math.cos(b) * 23, 305, 520 + Math.sin(b) * 23], 1.4, 1.4, 3, [0.3, 0.07, 0.02]);
+  }
+  S.box(690, 750, 8, 100, 350, 415, [0.02, 0.045, 0.03], 0.1);
+  S.box(686, 754, 100, 110, 344, 421, [0.016, 0.035, 0.024], 0.1);
+  /* farther down the same side: a bungalow with its porch light on, then a small gable */
+  neighborHouse(S, lit, {
+    x: -5400, z: 560, ry: 0.14, w: 1080, d: 940, rise: 260, wall: [0.2, 0.18, 0.15], porch: [520, 230], door: 90, chimney: [-300, 90],
+    windows: [["f", -330, 150, 130, 1, 0.8], ["r", 230, 95, 130, 0, 0.75], ["r", -210, 95, 130, -1, 0], ["r", 20, 60, 90, 2, 0.4]],
+  });
+  lamp([90 + 100, 226, 482], 7, 430, 0.8, 260);
+  neighborHouse(S, lit, {
+    x: -8400, z: 280, ry: 0.12, w: 1150, d: 800, rise: 170, wall: [0.11, 0.115, 0.14], door: 0, porch: [300, 150],
+    windows: [["f", -340, 130, 120, 0, 0.7], ["f", 320, 130, 120, -1, 0], ["r", 100, 95, 120, 1, 0.8]],
+  });
+  neighborHouse(S, lit, { x: -12800, z: -200, ry: 0.12, w: 1200, d: 800, rise: 200, wall: [0.2, 0.19, 0.17], windows: [["f", 300, 130, 120, 0, 0.8], ["r", 0, 95, 120, 0, 0.7]] });
+  /* east */
+  neighborHouse(S, lit, {
+    x: 3500, z: -1500, ry: -0.2, wall: [0.13, 0.065, 0.05], chimney: [380, -100], porch: [300, 150], door: 40,
+    windows: [["f", -380, 160, 120, 0, 0.8], ["f", 360, 110, 120, 1, 0.7], ["l", 60, 95, 120, 0, 0.6]],
+  });
+  neighborHouse(S, lit, { x: 4300, z: 1150, ry: -0.05, wall: [0.19, 0.18, 0.16], porch: [360, 170], windows: [["f", -380, 150, 120, 1, 0.8], ["f", 380, 110, 120, -1, 0], ["l", 80, 95, 120, 0, 0.6]] });
+  /* across the street, fronts to us */
+  neighborHouse(S, lit, {
+    x: -1000, z: 4350, ry: 3.2, wall: [0.13, 0.12, 0.1], porch: [460, 220], door: 120, chimney: [360, 60], rise: 230,
+    windows: [["f", -340, 170, 125, 1, 0.9], ["f", 440, 95, 120, 0, 0.6]],
+  });
+  lamp([215, 226, 452], 7, 430, 0.8, 260);
+  neighborHouse(S, lit, { x: 1700, z: 4500, ry: 3.12, wall: [0.08, 0.1, 0.12], carport: 330, porch: [280, 140], windows: [["f", -380, 140, 120, 0, 0.7], ["f", 330, 160, 120, -1, 0]] });
+  pickup(S, 815, 40, [0.12, 0.12, 0.125]);
+  /* the street: worn asphalt between a gutter and a rolled curb, dropped at each drive */
+  S.at(0, 0);
+  {
+    let drives = [[600, 1350], [-2900, -2450], [-4700, -4300], [2300, 2750]],
+      asphalt = [0.05, 0.05, 0.053],
+      curb = [0.1, 0.097, 0.092],
+      grade = [[-1, 0.5], [-0.95, 0.5], [-0.93, 9], [-0.87, 8.5], [-0.85, 1.2], [-0.77, 1.5], [0, 5], [0.77, 1.5], [0.85, 1.2], [0.87, 8.5], [0.93, 9], [0.95, 0.5], [1, 0.5]],
+      row = (x) => {
+        let near = drives.some(([a, b]) => x > a - 1 && x < b + 1),
+          h = STREET_HALF / 0.85,
+          z = streetZ(x);
+        return grade.map(([t, y]) => [x, y > 6 && t < 0 && near ? 2.4 : y, z + t * h]);
+      },
+      xs = [],
+      x = -15000;
+    while (x < 9000) {
+      xs.push(x);
+      x += x < -6000 || x > 3500 ? 900 : 300;
+    }
+    for (let [a, b] of drives) xs.push(a - 60, a, b, b + 60);
+    xs.sort((a, b) => a - b);
+    for (let i = 0; i < xs.length - 1; i++) {
+      let a = row(xs[i]),
+        b = row(xs[i + 1]);
+      if (xs[i + 1] - xs[i] < 5) continue;
+      for (let k = 1; k < grade.length - 2; k++) {
+        let road = k > 4 && k < 7;
+        S.quad([a[k + 1], b[k + 1], b[k], a[k]], road ? asphalt : curb, road ? 0.34 : 0.28);
+      }
+    }
+    /* the apron where the gravel drive meets the gutter, two patched trenches and a manhole */
+    let z = streetZ(975) - STREET_HALF;
+    S.quad([[640, 2.2, z + 2], [1310, 2.2, z + 2], [1262, 2, z - 120], [688, 2, z - 120]], [0.19, 0.185, 0.175], 0.35);
+    for (let [px, w] of [[-420, 130], [-3300, 160], [1900, 110]]) S.quad([[px, 5.4, streetZ(px) + 200], [px + w, 5.4, streetZ(px) + 200], [px + w, 5.4, streetZ(px) - 60], [px, 5.4, streetZ(px) - 60]], [0.028, 0.028, 0.03], 0.2);
+    /* gravel drives to the houses west */
+    for (let [x0, z0, x1] of [[-2670, -900, -2670], [-4780, 700, -4500]]) {
+      let z1 = streetZ(x1) - STREET_HALF - 20;
+      S.quad([[x1 - 130, 1.6, z1], [x1 + 130, 1.6, z1], [x0 + 130, 1.6, z0], [x0 - 130, 1.6, z0]], [0.085, 0.08, 0.066], 0.4);
+    }
+  }
+  /* our own mailbox at the end of the drive: a post with an arm, the box, its flag down */
+  {
+    let [mx, mz] = PROPS.mailbox,
+      wood = [0.11, 0.08, 0.055],
+      tin = [0.05, 0.052, 0.056];
+    S.at(mx, mz);
+    S.box(-5, 5, 0, 128, -30, -20, wood, 0.3);
+    S.box(-4, 4, 92, 100, -44, 30, wood, 0.3);
+    S.box(-11, 11, 101, 114, -24, 28, tin, 0.08);
+    for (let k = 0; k < 6; k++) {
+      let a = (k / 6) * Math.PI,
+        b = ((k + 1) / 6) * Math.PI,
+        A = [Math.cos(a) * 11, 114 + Math.sin(a) * 10],
+        B = [Math.cos(b) * 11, 114 + Math.sin(b) * 10];
+      S.quad([[A[0], A[1], 28], [A[0], A[1], -24], [B[0], B[1], -24], [B[0], B[1], 28]], tin, 0.08);
+      S.quad([[0, 114, 28], [A[0], A[1], 28], [B[0], B[1], 28]], tin, 0.08);
+      S.quad([[0, 114, -24], [B[0], B[1], -24], [A[0], A[1], -24]], tin, 0.08);
+    }
+    S.box(11, 12, 110, 113, -14, 4, [0.2, 0.02, 0.016], 0.05);
+    S.box(11, 12, 108, 116, 2, 9, [0.2, 0.02, 0.016], 0.05);
+  }
+  /* the pole line down the street, a street lamp on the nearest pole */
+  let cable = [],
+    strand = (a, b, sag) => {
+      for (let k = 0; k < 14; k++)
+        for (let t of [k / 14, (k + 1) / 14]) cable.push(lerp(a[0], b[0], t), lerp(a[1], b[1], t) - sag * 4 * t * (1 - t), lerp(a[2], b[2], t));
+    },
+    pine = [0.1, 0.078, 0.058];
+  S.at(0, 0);
+  POLES.forEach(([px, pz], i) => {
+    S.bar([px, 0, pz], [px, 930, pz], 17, 10, 8, pine);
+    S.box(px - 5, px + 5, 868, 880, pz - 110, pz + 110, pine, 0.3);
+    for (let o of [-96, 40, 96]) S.bar([px, 880, pz + o], [px, 896, pz + o], 4, 3, 5, [0.22, 0.2, 0.18]);
+    if (i === 0) {
+      /* the transformer, the lamp on its curved arm, and the guy wire that holds the end of the line */
+      S.bar([px + 34, 742, pz + 6], [px + 34, 828, pz + 6], 23, 23, 10, [0.2, 0.2, 0.2], true);
+      let last = [px, 742, pz];
+      for (let k = 1; k <= 5; k++) {
+        let next = [px, 742 + 66 * Math.sin((k / 5) * 1.5), pz - 200 * (k / 5)];
+        S.bar(last, next, 3, 3, 5, [0.2, 0.2, 0.2]);
+        last = next;
+      }
+      S.box(px - 13, px + 13, 800, 815, pz - 262, pz - 194, [0.24, 0.24, 0.24], 0.05);
+      halos.push([new THREE.Vector3(px + 14, 794, pz - 230), 210, 2, [1.5, 1.5, 1.45]], [new THREE.Vector3(px, 7, pz - 230), 900, 3, [0.075, 0.08, 0.075]]);
+      strand([px, 850, pz], [px + 520, 0, pz + 60], 0);
+    } else {
+      let [ox, oz] = POLES[i - 1];
+      for (let o of [-96, 40, 96]) strand([ox, 898, oz + o], [px, 898, pz + o], 75);
+      strand([ox, 660, oz - 14], [px, 660, pz - 14], 95);
+      strand([ox, 640, oz - 14], [px, 640, pz - 14], 100);
+      if (i === 1 && !q.low)
+        /* birds settling on the phone line for the night, in twos and threes */
+        for (let t of [0.05, 0.056, 0.071, 0.105, 0.112, 0.118, 0.124, 0.152, 0.19, 0.196, 0.24]) {
+          let b = [lerp(ox, px, t), 661 - 95 * 4 * t * (1 - t), lerp(oz, pz, t) - 14],
+            f = r() < 0.5 ? 1 : -1;
+          S.bar([b[0], b[1] + 3, b[2] - f * 7], [b[0], b[1] + 16, b[2] + f * 3], 2.5, 5.5, 5, [0.012, 0.012, 0.014], true);
+          S.bar([b[0], b[1] + 16, b[2] + f * 3], [b[0], b[1] + 21, b[2] + f * 8], 4.4, 1, 5, [0.012, 0.012, 0.014]);
+        }
+    }
+  });
+  /* the edge of town: a far line of trees from the west round by the south to the east */
+  {
+    let last = null,
+      n = q.low ? 620 : 1000,
+      crown = { at: 0, half: 1, top: 1 };
+    for (let i = 0; i <= n; i++) {
+      let t = lerp(Math.PI + 0.06, -0.06, i / n),
+        R = 33000 + 2500 * Math.sin(t * 3.1),
+        a = t * R;
+      if (Math.abs(a - crown.at) > crown.half) {
+        let half = 190 + r() * 260;
+        crown = { at: a - half * 0.85, half, top: 0.72 + r() * 0.34 };
+      }
+      let u = Math.abs(a - crown.at) / crown.half,
+        y = (760 + 260 * fbm3(t * 7, 0.5, 0.5, 3, 9)) * Math.max(0.68, crown.top * (1 - 0.4 * u * u * u)) * (0.95 + r() * 0.1),
+        p = [Math.cos(t) * R, y, Math.sin(t) * R];
+      if (last) S.quad([[p[0], -40, p[2]], [last[0], -40, last[2]], last, p], [0.03, 0.042, 0.026], 0.3, [0.5, 0.5, 1, 1]);
+      last = p;
+    }
+  }
+  /* lit panes and lamp faces */
+  let glass = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(1, 0.6, 0.32).multiplyScalar(1.4),
+      map: windowSheet(),
+      vertexColors: true,
+      side: THREE.DoubleSide,
+    }),
+    pane = new THREE.BufferGeometry();
+  pane.setAttribute("position", new THREE.Float32BufferAttribute(lit.pos, 3));
+  pane.setAttribute("uv", new THREE.Float32BufferAttribute(lit.uv, 2));
+  pane.setAttribute("color", new THREE.Float32BufferAttribute(lit.col, 3));
+  /* everything solid. The four porch and carport lamps light the walls near them in the shader; their
+     strength is the window color itself, which the film turns up at dusk (World.applyTimeOfDay) */
+  let paint = new THREE.MeshLambertMaterial(),
+    N = lamps.length;
+  paint.onBeforeCompile = (s) => {
+    s.uniforms.lampAt = { value: lamps.map(([p, reach]) => new THREE.Vector4(p.x, p.y, p.z, reach)) };
+    s.uniforms.lampK = { value: lamps.map((l) => l[2]) };
+    s.uniforms.lampCol = { value: glass.color };
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec4 aCol; varying vec4 vCol; varying vec3 vNbW; varying vec3 vNbN;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCol = aCol; vNbW = position; vNbN = normal;");
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying vec4 vCol; varying vec3 vNbW; varying vec3 vNbN;
+uniform vec4 lampAt[${N}]; uniform float lampK[${N}]; uniform vec3 lampCol;
+float nbH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float nbN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(nbH(i), nbH(i + vec2(1, 0)), f.x), mix(nbH(i + vec2(0, 1)), nbH(i + vec2(1, 1)), f.x), f.y); }`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `diffuseColor.rgb = vCol.rgb * vCol.rgb;
+        { // stains and wear, broad and fine; above 0.5 the wall is lapped boards, a shadow under each
+          float lap = step(0.5, vCol.a), gr = vCol.a - 0.5 * lap;
+          vec2 q = vNbW.xz + vNbW.y * vec2(0.7, 0.4);
+          float fine = 1. - smoothstep(0.3, 1.2, fwidth(q.x) * 0.09 + fwidth(q.y) * 0.09);
+          diffuseColor.rgb *= 1. + gr * ((nbN(q * 0.011) - 0.5) * 1.2 + (nbN(q * 0.09) - 0.5) * 1.1 * fine);
+          float by = vNbW.y / 17., bw = fwidth(by);
+          diffuseColor.rgb *= 1. - lap * 0.4 * (1. - smoothstep(0.08, 0.2 + bw, fract(by))) * (1. - smoothstep(0.25, 0.7, bw));
+        }`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        for (int i = 0; i < ${N}; i++) {
+          vec3 L = lampAt[i].xyz - vNbW;
+          float d = length(L), near = max(0., 1. - d / lampAt[i].w);
+          totalEmissiveRadiance += diffuseColor.rgb * lampCol * lampK[i] * near * near * (0.25 + 0.75 * max(dot(L / max(d, 1.), vNbN), 0.)) * 3. / (1. + d * d / 16000.);
+        }`,
+      )
+      .replace("#include <lights_fragment_begin>", farLights);
+  };
+  paint.customProgramCacheKey = () => "street";
+  out.add(S.mesh(paint), new THREE.Mesh(pane, glass), lampGlow(halos, glass.color, strike));
+  if (!q.low) {
+    /* no wires (or birds on them) on the low tier: without multisampling, hairlines crawl as the film moves */
+    let wires = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x0c0c0e }));
+    wires.geometry.setAttribute("position", new THREE.Float32BufferAttribute(cable, 3));
+    out.add(wires);
+  }
+  return { group: out, glass, strike };
+}
+/* The light a lamp puts in the air and on the ground: one additive mesh. kind 0: a halo facing the
+   lens; 1: a pool on the ground; 2 and 3: the same for the street lamp, which has its own switch
+   (strike, 0 to 1): it comes on after the porch lights, violet and unsteady, then warms to amber. */
+function lampGlow(spots, lampCol, strike) {
+  let pos = [],
+    corner = [],
+    hue = [],
+    idx = [];
+  spots.forEach(([p, size, kind, rgb], i) => {
+    for (let [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      pos.push(p.x, p.y, p.z);
+      corner.push(a, b, size, kind);
+      hue.push(...rgb);
+    }
+    idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+  });
+  let g = new THREE.BufferGeometry();
+  g.setIndex(idx);
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("corner", new THREE.Float32BufferAttribute(corner, 4));
+  g.setAttribute("hue", new THREE.Float32BufferAttribute(hue, 3));
+  let m = new THREE.Mesh(
+    g,
+    new THREE.ShaderMaterial({
+      uniforms: { lampCol: { value: lampCol }, strike, lawnWind },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec4 corner; attribute vec3 hue;
+        uniform vec3 lampCol; uniform float strike, lawnWind;
+        varying vec2 vQ; varying vec3 vC; varying float vPool;
+        void main() {
+          float street = step(1.5, corner.w), pool = mod(corner.w, 2.);
+          vec4 mv = viewMatrix * vec4(position + pool * vec3(corner.x, 0., -corner.y) * corner.z, 1.);
+          mv.xy += (1. - pool) * corner.xy * corner.z;
+          float warm = smoothstep(0.35, 1., strike);
+          float hunt = 1. - 0.5 * (1. - warm) * step(0.55, fract(sin(floor(lawnWind * 5.) * 12.9898) * 43758.5453));
+          vec3 lamp = mix(vec3(0.5, 0.34, 0.72), vec3(1.4, 0.86, 0.45), warm) * smoothstep(0., 0.6, strike) * hunt;
+          vC = hue * mix(lampCol, lamp, street) * exp(-length(mv.xyz) * 5e-5);
+          vQ = corner.xy; vPool = pool;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        varying vec2 vQ; varying vec3 vC; varying float vPool;
+        void main() {
+          float r = length(vQ), edge = 1. - smoothstep(0.4, 1., r);
+          float halo = exp(-r * r * 90.) + 0.16 * exp(-r * r * 9.) + 0.035 * edge;
+          gl_FragColor = vec4(vC * mix(halo, exp(-r * r * 4.5), vPool) * edge, 1.);
+        }`,
+    }),
+  );
+  m.renderOrder = 2;
+  return m;
+}
+/* Soft dark footings under things that stand on the ground: one quad each, one draw. */
+function footShadows(spots) {
+  let pos = [],
+    dark = [],
+    idx = [];
+  spots.forEach(([x, z, r, y, k], i) => {
+    for (let [a, b] of [[-1, -1], [-1, 1], [1, 1], [1, -1]]) {
+      pos.push(x + a * r, y, z + b * r);
+      dark.push(a, b, k);
+    }
+    idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+  });
+  let g = new THREE.BufferGeometry();
+  g.setIndex(idx);
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("dark", new THREE.Float32BufferAttribute(dark, 3));
+  let m = new THREE.Mesh(
+    g,
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+      vertexShader: `attribute vec3 dark; varying vec3 vD; varying float vFar;
+        void main() { vD = dark; vec4 mv = modelViewMatrix * vec4(position, 1.); vFar = exp(-length(mv.xyz) * 7e-5); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying vec3 vD; varying float vFar;
+        void main() { float r = length(vD.xy), e = max(0., 1. - r); gl_FragColor = vec4(0., 0., 0., e * e * (3. - 2. * e) * vD.z * vFar); }`,
+    }),
+  );
+  m.renderOrder = 1;
+  m.userData.noOcclude = true;
+  return m;
 }
 /* Wood parts for the porch furniture. softBox: a board with every edge rounded over (the
    way a sanded, painted or stained part catches light). grainify: records each part's own
@@ -6986,7 +9001,7 @@ float wgG = 0.5;`,
   float warp = wgN(q * vec3(0.04, 0.5, 0.5)) * 3.;
   float ring = fract((q.y + q.z * 0.6) * 0.9 + warp);
   float fib = wgN(q * vec3(0.08, 6., 6.));
-  wgG = smoothstep(0.0, 0.35, ring) * smoothstep(1.0, 0.55, ring);
+  wgG = smoothstep(0.0, 0.35, ring) * (1. - smoothstep(0.55, 1.0, ring));
   diffuseColor.rgb *= 1. - ${tone.toFixed(2)} * (0.55 * (1. - wgG) + 0.45 * fib);
 }`,
       )
@@ -7103,53 +9118,7 @@ function buildRocker(s, t, e, n, o, r) {
   a.rotation.y = n;
   s.add(a);
 }
-function buildMailbox(s, t, e) {
-  let n = new THREE.Mesh(
-    new THREE.BoxGeometry(10, 110, 10),
-    new THREE.MeshStandardMaterial({
-      color: 5916210,
-      roughness: 0.9,
-    }),
-  );
-  n.position.set(t, 55, e);
-  n.castShadow = true;
-  s.add(n);
-  let o = new THREE.Mesh(
-    new THREE.CylinderGeometry(11, 11, 50, 16, 1, false, Math.PI / 2, Math.PI),
-    new THREE.MeshStandardMaterial({
-      color: 3093046,
-      metalness: 0.6,
-      roughness: 0.45,
-      side: THREE.DoubleSide,
-    }),
-  );
-  o.rotation.x = Math.PI / 2;
-  o.position.set(t, 112, e);
-  o.castShadow = true;
-  s.add(o);
-  let r = new THREE.Mesh(
-    new THREE.BoxGeometry(22, 4, 50),
-    new THREE.MeshStandardMaterial({
-      color: 3093046,
-      metalness: 0.6,
-      roughness: 0.45,
-    }),
-  );
-  r.position.set(t, 112, e);
-  s.add(r);
-  let a = new THREE.Mesh(
-    new THREE.BoxGeometry(1, 12, 6),
-    new THREE.MeshStandardMaterial({
-      color: 11739168,
-      roughness: 0.6,
-    }),
-  );
-  a.position.set(t - 12, 124, e - 10);
-  s.add(a);
-}
 function buildProps(s, t) {
-  let e = seededRandom(88);
-  for (let [o, r, a] of PROPS.myrtles) buildMyrtle(s, o, r, a, e);
   let n = addWoodGrain(
     new THREE.MeshPhysicalMaterial({
       color: 6834735,
@@ -7160,7 +9129,6 @@ function buildProps(s, t) {
     { tone: 0.5, key: "rocker" },
   );
   for (let [o, r, a] of PROPS.rockers) buildRocker(s, o, r, Math.PI + a, t, n);
-  buildMailbox(s, ...PROPS.mailbox);
 }
 var DustMotes = class {
   constructor({
@@ -7955,14 +9923,14 @@ function nearAntTrail(s, t, hw = 1.8) {
   }
   return Math.hypot(s - ANTHILL_POS[0], t - ANTHILL_POS[2]) < 12;
 }
-function grassPatch({ cx: s, cz: t, w: e, d: n, count: o, seed: r = 3, height: a = [4, 10], avoid: i = null, segs: sg = 4 }) {
+function grassPatch({ cx: s, cz: t, w: e, d: n, count: o, seed: r = 3, height: a = [4, 10], avoid: i = null, segs: sg = 4, wide = 1 }) {
   let h = seededRandom(r),
     l = new THREE.PlaneGeometry(1, 1, 1, sg);
   l.translate(0, 0.5, 0);
   let c = l.attributes.position;
   for (let v = 0; v < c.count; v++) {
     let E = c.getY(v);
-    c.setX(v, c.getX(v) * (1 - E * 0.9));
+    c.setX(v, c.getX(v) * Math.min(1, 0.55 + E * 1.8) * Math.min(1, (1 - E) * 2.2 + 0.07));
     c.setZ(v, E * E * 0.3);
   }
   l.computeVertexNormals();
@@ -7983,9 +9951,7 @@ function grassPatch({ cx: s, cz: t, w: e, d: n, count: o, seed: r = 3, height: a
         "#include <common>",
         `#include <common>
 uniform float time;
-varying float vGH;
-varying float vBX;
-varying float vBH;`,
+varying float vGH, vBX, vBH, vCut, vFar;`,
       )
       .replace(
         "#include <beginnormal_vertex>",
@@ -8007,24 +9973,30 @@ varying float vBH;`,
         vBH = fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453);
         float bow = (0.06 + 0.5 * vBH * vBH) * position.y * position.y;
         transformed.z += bow * length(instanceMatrix[1].xyz);
-        transformed.y -= bow * 0.3;`,
+        transformed.y -= bow * 0.3;
+        // two in five were cut by the mower and end square, the rest taper to a point
+        vCut = step(0.6, fract(vBH * 13.7));
+        transformed.x *= 1. + 6. * vCut * step(0.99, position.y);
+        // seen from across the yard they sink into the lawn they grow out of
+        vFar = smoothstep(400., 1150., distance(ip.xyz, cameraPosition));
+        transformed *= 1. - vFar;`,
       );
     let E = u.userData.baked ? "bakeGlowVis" : "1.";
     v.fragmentShader = v.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
-varying float vGH;
-varying float vBX;
-varying float vBH;`,
+varying float vGH, vBX, vBH, vCut, vFar;`,
       )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
         // dark down among the stems, lighter and a little dry toward the tip; a midrib and fine veins
-        diffuseColor.rgb *= mix(0.34, 1., smoothstep(0., 0.7, vGH));
-        diffuseColor.rgb *= (0.84 + 0.16 * smoothstep(0.03, 0.2, abs(vBX))) * (1. + 0.05 * sin(vBX * 44.));
+        diffuseColor.rgb *= mix(mix(0.2, 1., smoothstep(0., 0.75, vGH)), 0.8, vFar);
+        diffuseColor.rgb *= (0.8 + 0.2 * smoothstep(0.03, 0.2, abs(vBX))) * (1. + 0.05 * sin(vBX * 44.));
         diffuseColor.rgb *= mix(vec3(1.), vec3(1.22, 1.1, 0.72), smoothstep(0.72, 1., vGH) * 0.4);
+        // the end the mower tore dries to tan
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19, 0.145, 0.085), smoothstep(0.88, 0.97, vGH + 0.03 * sin(vBX * 31. + vBH * 40.)) * (0.35 + 0.5 * vCut));
         // the odd blade gone to straw, and a paler underside
         diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * vec3(2.1, 1.7, 0.85), smoothstep(0.9, 0.97, fract(vBH * 7.31)) * 0.75);
         diffuseColor.rgb *= gl_FrontFacing ? 1. : 0.86;`,
@@ -8040,7 +10012,7 @@ varying float vBH;`,
         #endif`,
       );
   };
-  u.customProgramCacheKey = () => "grass4";
+  u.customProgramCacheKey = () => "grass5";
   let p = new THREE.InstancedMesh(l, u, o),
     f = new THREE.Matrix4(),
     m = new THREE.Quaternion(),
@@ -8052,24 +10024,29 @@ varying float vBH;`,
   for (let v = 0; v < o / 40; v++) T.push([s + (h() - 0.5) * e, t + (h() - 0.5) * n]);
   let R = 0;
   for (let v = 0; v < o; v++) {
+    /* seven in ten grow in a tuft and arch out of the middle of it */
+    let fan = null;
     if (h() < 0.7) {
       let q = T[Math.floor(h() * T.length)],
         L = h() * 6.283,
-        z = Math.pow(h(), 0.7) * 5;
+        z = Math.pow(h(), 0.7) * 3.6;
       M.set(q[0] + Math.cos(L) * z, 0, q[1] + Math.sin(L) * z);
+      fan = 1.571 - L;
     } else M.set(s + (h() - 0.5) * e, 0, t + (h() - 0.5) * n);
     if (Math.abs(M.x - s) > e / 2 || Math.abs(M.z - t) > n / 2 || (i && i(M.x, M.z))) continue;
     let E = Math.min(1 - Math.abs(M.x - s) / (e / 2), 1 - Math.abs(M.z - t) / (n / 2));
     if (E < 0.4 && h() > Math.pow(E / 0.4, 1.5)) continue;
-    b.set((h() - 0.5) * 0.35, h() * Math.PI * 2, (h() - 0.5) * 0.35);
+    let tiltX = (h() - 0.5) * 0.35,
+      turn = h();
+    b.set(tiltX, fan === null ? turn * Math.PI * 2 : fan + (turn - 0.5) * 1.8, (h() - 0.5) * 0.35);
     m.setFromEuler(b);
     let w = fbm3(M.x / 140, 0.5, M.z / 140, 3, 21),
       k = (a[0] + h() * (a[1] - a[0])) * (0.55 + 0.45 * Math.min(1, E / 0.4)) * (1 + w * 0.25);
-    S.set(0.35 + h() * 0.3, k, 1);
+    S.set((0.21 + h() * 0.21) * wide, k, 1);
     p.setMatrixAt(R, f.compose(M, m, S));
     let A = h() < 0.08 + Math.max(0, -w) * 0.2 ? 1 : 0,
       _ = Math.max(0, fbm3(M.x / 60 + 9, 1.5, M.z / 60, 2, 5)) * 0.6;
-    g.setRGB(0.06 + h() * 0.035 + A * 0.07 + _ * 0.035, 0.11 + h() * 0.06 + A * 0.035 + w * 0.025 + _ * 0.02, 0.036 + h() * 0.022 - _ * 0.01);
+    g.setRGB(0.062 + h() * 0.036 + A * 0.075 + _ * 0.035, 0.092 + h() * 0.05 + A * 0.04 + w * 0.02 + _ * 0.02, 0.029 + h() * 0.018 + A * 0.012 - _ * 0.008);
     p.setColorAt(R, g);
     R++;
   }
@@ -8082,104 +10059,412 @@ varying float vBH;`,
     uniforms: d,
   };
 }
+/* A paper wasp nest, seen from below: one open comb of six-sided cells hung from a short stalk.
+   Each cell is a mouth with a rounded lip, a wall going up into the dark (the darkness is painted
+   into the vertices, so it costs nothing) and a short skirt outside, so cells of different depth
+   leave no gaps; the cells round the edge carry their full outer wall. The paper is chewed wood,
+   laid down in strips from whatever wood was handy, so it runs in grey and brown bands and one
+   patch of comb differs from the next. In the middle the cells are capped with silk (pupae),
+   beside them grubs sit head down inside open cells, and the newest cells are empty. */
 function buildNest({ cellR: s = 0.3, radius: t = 5.3, seed: e = 7 } = {}) {
   let n = seededRandom(e),
     o = new THREE.Group(),
-    r = paperMaps(),
-    a = [],
-    i = Math.sqrt(3) * s,
-    h = Math.ceil(t / i) + 1;
-  for (let w = -h; w <= h; w++)
-    for (let k = -h; k <= h; k++) {
-      let A = i * (w + k / 2),
-        _ = s * 1.5 * k,
-        q = Math.hypot(A * 0.9, _ * 1.1);
-      if (!(q > t * (0.9 + n() * 0.12)))
-        a.push({
-          x: A,
-          z: _,
-          d: q,
-        });
-    }
-  let l = new THREE.CylinderGeometry(s * 0.97, s * 0.97, 1, 6, 1, true);
-  l.translate(0, -0.5, 0);
-  l.rotateY(Math.PI / 6);
-  let c = new THREE.MeshStandardMaterial({
-      color: 10524810,
-      map: r.map,
-      normalMap: r.normalMap,
-      side: THREE.DoubleSide,
-      roughness: 0.95,
-    }),
-    u = new THREE.InstancedMesh(l, c, a.length),
-    d = new THREE.Matrix4(),
-    p = new THREE.Color(),
-    f = new THREE.Quaternion(),
-    m = [],
-    b = [];
-  a.forEach((w, k) => {
-    let A = 1.1 + (1 - w.d / t) * 1 + n() * 0.15;
-    w.depth = A;
-    f.setFromEuler(new THREE.Euler((n() - 0.5) * 0.06, 0, (n() - 0.5) * 0.06));
-    u.setMatrixAt(k, d.compose(new THREE.Vector3(w.x, 0, w.z), f, new THREE.Vector3(1, A, 1)));
-    p.setScalar(0.7 + n() * 0.45);
-    u.setColorAt(k, p);
-    let _ = n();
-    if (w.d < t * 0.55 && _ < 0.2) m.push(w);
-    else if (_ < 0.36) b.push(w);
-  });
-  u.castShadow = true;
-  u.receiveShadow = true;
-  o.add(u);
-  let S = new THREE.RingGeometry(s * 0.7, s * 1.02, 6, 1);
-  S.rotateX(Math.PI / 2);
-  let M = new THREE.InstancedMesh(
-    S,
-    new THREE.MeshStandardMaterial({
-      color: 12432806,
-      map: r.map,
-      roughness: 0.9,
-      side: THREE.DoubleSide,
-    }),
-    a.length,
-  );
-  a.forEach((w, k) => {
-    p.setScalar(0.8 + n() * 0.35);
-    M.setColorAt(k, p);
-    M.setMatrixAt(k, d.compose(new THREE.Vector3(w.x, -w.depth - 0.01, w.z), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)));
-  });
-  o.add(M);
-  let g = new THREE.SphereGeometry(s * 0.86, 20, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-    T = new THREE.InstancedMesh(
-      g,
+    detail = creatureSense.detail(),
+    maps = paperMaps(),
+    at = new THREE.Vector3(),
+    size = new THREE.Vector3(),
+    turn = new THREE.Quaternion(),
+    pitch = Math.sqrt(3) * s,
+    reach = Math.ceil(t / pitch) + 1,
+    cells = new Map(),
+    paper = (options) =>
       new THREE.MeshStandardMaterial({
-        color: 12169113,
-        roughness: 0.88,
+        map: maps.map,
+        normalMap: detail > 0 ? maps.normalMap : null,
+        vertexColors: true,
+        roughness: 0.95,
+        ...options,
       }),
-      m.length,
-    );
-  m.forEach((w, k) => T.setMatrixAt(k, d.compose(new THREE.Vector3(w.x, -w.depth, w.z), new THREE.Quaternion(), new THREE.Vector3(1, 0.5, 1))));
-  o.add(T);
-  let R = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(s * 0.48, 18, 12),
-    new THREE.MeshPhysicalMaterial({
-      color: 13221542,
-      roughness: 0.4,
-      clearcoat: 0.5,
-    }),
-    b.length,
+    /* rings of [radius, height, shade] round a six-sided axis, joined into a skin */
+    hexSkin = (rings, corners = 6) => {
+      let g = new THREE.BufferGeometry(),
+        across = corners + 1,
+        pos = [],
+        uv = [],
+        col = [],
+        index = [];
+      rings.forEach(([radius, y, shade], row) => {
+        for (let i = 0; i < across; i++) {
+          let a = (i / corners) * Math.PI * 2,
+            hex = lerp(0.95, Math.cos(Math.PI / 6) / Math.cos(((a + 1e-6) % (Math.PI / 3)) - Math.PI / 6), Math.min(1, (radius / s) ** 2));
+          pos.push(Math.sin(a) * radius * hex, y, Math.cos(a) * radius * hex);
+          uv.push(i / corners, y * 1.4 + radius);
+          col.push(shade, shade, shade);
+          if (row && i < corners) {
+            let b = row * across + i,
+              c = b - across;
+            index.push(c, b, c + 1, c + 1, b, b + 1);
+          }
+        }
+      });
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+      g.setIndex(index);
+      return weldNormals(g);
+    };
+  for (let row = -reach; row <= reach; row++)
+    for (let k = -reach; k <= reach; k++) {
+      let x = pitch * (row + k / 2),
+        z = s * 1.5 * k,
+        d = Math.hypot(x * 0.9, z * 1.1);
+      if (d <= t * (0.9 + n() * 0.12)) cells.set(row + "," + k, { row, k, x, z, d, depth: 1.1 + (1 - d / t) + n() * 0.15 });
+    }
+  let list = [...cells.values()],
+    edge = list.filter(({ row, k }) => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]].some(([a, b]) => !cells.has(row + a + "," + (k + b)))),
+    capped = [],
+    grubs = [];
+  for (let c of list) {
+    let brood = c.d / t + 0.16 * fbm3(c.x * 0.5, 3.1, c.z * 0.5, 2, 13);
+    if (brood > 0.14 && brood < 0.4 && n() < 0.55) capped.push(c);
+    else if (brood < 0.66 && n() < 0.55) grubs.push(c);
+  }
+  let m = new THREE.Matrix4(),
+    tint = new THREE.Color(),
+    grey = new THREE.Color(0xb4aa9a),
+    brown = new THREE.Color(0x8a6f52),
+    /* one draw call for all the cells of a kind */
+    scatter = (geometry, material, where, place, shade) => {
+      let mesh = new THREE.InstancedMesh(geometry, material, where.length);
+      where.forEach((c, i) => {
+        place(c);
+        mesh.setMatrixAt(i, m.compose(at, turn, size));
+        mesh.setColorAt(i, shade(c));
+      });
+      mesh.receiveShadow = true;
+      o.add(mesh);
+      return mesh;
+    },
+    patch = (c) => tint.copy(grey).lerp(brown, smoothstep(-0.35, 0.45, fbm3(c.x * 0.45, 7.7, c.z * 0.45, 2, 29))).multiplyScalar(0.8 + 0.3 * hash3(c.row, c.k, 3)),
+    hang = (c) => (at.set(c.x, 0, c.z), size.set(1, c.depth, 1)),
+    comb = paper();
+  scatter(
+    hexSkin([
+      [s, -0.74, 0.3],
+      [s, -0.985, 0.7],
+      ...(detail > 0 ? [[s * 0.94, -1.012, 1.05]] : []),
+      [s * 0.86, -0.995, 0.95],
+      [s * 0.83, -0.86, 0.4],
+      [s * 0.8, -0.05, 0.02],
+    ]),
+    comb,
+    list,
+    hang,
+    patch,
   );
-  b.forEach((w, k) => R.setMatrixAt(k, d.compose(new THREE.Vector3(w.x, -w.depth + 0.45, w.z), new THREE.Quaternion(), new THREE.Vector3(1, 0.8, 1))));
-  o.add(R);
-  let v = new THREE.Mesh(new THREE.CylinderGeometry(t * 1.03, t * 0.95, 0.18, 32), c);
-  v.position.y = 0.06;
-  v.castShadow = true;
-  o.add(v);
-  let E = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 1.6, 10), c);
-  E.position.set(-0.3, 0.9, 0.2);
-  E.castShadow = true;
-  o.add(E);
+  scatter(
+    hexSkin([
+      [s * 0.97, 0, 0.55],
+      [s * 1.005, -0.5, 0.8],
+      [s * 1.005, -0.985, 0.9],
+    ]),
+    comb,
+    edge,
+    hang,
+    patch,
+  ).castShadow = true;
+  scatter(
+    hexSkin(
+      [
+        [s * 0.96, 0.02, 0.5],
+        [s * 0.8, -0.07, 0.85],
+        [s * 0.45, -0.13, 1],
+        [0.001, -0.15, 1],
+      ],
+      detail > 0 ? 12 : 6,
+    ),
+    paper({ map: null, normalMap: null }),
+    capped,
+    (c) => (at.set(c.x, -c.depth, c.z), size.set(1, 0.8 + 0.5 * n(), 1)),
+    () => tint.set(0x71685a).multiplyScalar(0.72 + 0.4 * n()),
+  );
+  /* a grub: a dull cream body curled in its cell, ringed, the small tan head lying to one side */
+  let grub = new THREE.SphereGeometry(s * 0.7, detail > 0 ? 14 : 9, detail > 0 ? 10 : 7);
+  paintVertices(grub, (color, x, y) => {
+    let down = -y / (s * 0.7);
+    color.setRGB(0.36, 0.3, 0.2).multiplyScalar((0.1 + 0.9 * smoothstep(0, 0.85, down)) * (0.86 + 0.14 * Math.cos(down * 34)));
+    if (down > 0.96) color.setRGB(0.2, 0.115, 0.05);
+  });
+  scatter(
+    grub,
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }),
+    grubs,
+    (c) => (at.set(c.x, -c.depth + 0.42 + n() * 0.3, c.z), size.set(1, 0.8, 1), turn.setFromEuler(new THREE.Euler((n() - 0.5) * 1.5, 0, (n() - 0.5) * 1.5))),
+    () => tint.setScalar(0.8 + 0.2 * n()),
+  );
+  /* the paper roof over the comb, drawn up to the stalk it hangs by */
+  let roof = new THREE.LatheGeometry(
+    [
+      [0.1, 1.9],
+      [0.13, 1.1],
+      [0.22, 0.72],
+      [0.8, 0.5],
+      [t * 0.55, 0.3],
+      [t * 0.9, 0.08],
+      [t * 0.93, -0.12],
+      [0, -0.03],
+    ]
+      .map(([x, y]) => new THREE.Vector2(x, y))
+      .reverse(),
+    detail > 0 ? 36 : 22,
+  );
+  roof.scale(1 / 0.92, 1, 1 / 1.12);
+  paintVertices(roof, (color, x, y) => color.copy(grey).lerp(brown, 0.45).multiplyScalar(y < 0.02 ? 0.12 : 0.8));
+  let cover = new THREE.Mesh(roof, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
+  cover.castShadow = true;
+  o.add(cover);
   return o;
+}
+/* The drive: gravel packed dark and smooth where four sets of tires run, loose and paler between
+   them, thinning to soil and creeping grass along both sides. */
+function driveFinish(m, q) {
+  let [x0, x1, z0, z1] = HARDSCAPE[5];
+  m.onBeforeCompile = (a) => {
+    a.uniforms.clumpTex = turfSet(q).clumpTex;
+    a.vertexShader = a.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vDriveW;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDriveW = position.xz;");
+    a.fragmentShader = a.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vDriveW; uniform sampler2D clumpTex;")
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        { vec4 k = texture2D(clumpTex, vDriveW / 440.);
+          float wheel = abs(abs(abs(vDriveW.x - ${((x0 + x1) / 2).toFixed(1)}) - 132.) - 72.) + (k.g - 0.5) * 22.;
+          float packed = 1. - smoothstep(10., 34., wheel);
+          diffuseColor.rgb *= mix(0.72 + 0.62 * k.r, 0.66 + 0.1 * k.g, packed);
+          float side = min(min(vDriveW.x - ${x0.toFixed(1)}, ${x1.toFixed(1)} - vDriveW.x), min(vDriveW.y - ${z0.toFixed(1)}, ${z1.toFixed(1)} - vDriveW.y));
+          float over = 1. - smoothstep(0., 0.34, side / 62. + (k.r - 0.42) * 0.9);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.062, 0.050, 0.034), vec3(0.050, 0.062, 0.022), smoothstep(0.45, 0.6, k.g)) * (0.5 + k.r), over * 0.85); }`,
+      );
+  };
+  m.customProgramCacheKey = () => "drive";
+  return m;
+}
+/* Grass standing up out of the lawn: small fans of blades, all in one draw. `spots` is a list of
+   [x, z, turn, height, tone]. With `carpet` the spots are a square of lawn that wraps
+   round to stay in front of the lens, so the nearest turf always has real blades on it.
+   They grow in as the lens lifts off the ground; the macro shots have their own, finer grass. */
+function standingTufts(q, spots, { blades = 6, wide = 0.2, carpet = 0, from = 45 } = {}) {
+  let rnd = seededRandom(83),
+    pos = [],
+    blade = [],
+    idx = [];
+  for (let b = 0; b < blades; b++) {
+    let a = (b / blades) * 6.283 + rnd() * 0.9,
+      r = 0.05 + rnd() * 0.3,
+      reach = 0.12 + rnd() * 0.5,
+      top = 0.55 + rnd() * 0.45,
+      turn = a + 1.57 + (rnd() - 0.5) * 1.6,
+      hash = rnd(),
+      n = pos.length / 3;
+    for (let [t, w] of [
+      [0, 0.8],
+      [0.5, 1],
+      [1, 0.12],
+    ]) {
+      let out = r + reach * t * t;
+      for (let side of t < 1 ? [-1, 1] : [1]) {
+        pos.push(Math.cos(a) * out, top * t * (1 - 0.12 * t), Math.sin(a) * out);
+        blade.push(Math.cos(turn) * w * wide * side, Math.sin(turn) * w * wide * side, t, hash);
+      }
+    }
+    idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2, n + 2, n + 3, n + 4);
+  }
+  let g = new THREE.InstancedBufferGeometry(),
+    count = spots.length,
+    root = new Float32Array(count * 4),
+    tone = new Float32Array(count);
+  spots.forEach((s, i) => {
+    for (let k = 0; k < 4; k++) root[i * 4 + k] = s[k];
+    tone[i] = s[4];
+  });
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3));
+  g.setAttribute("blade", new THREE.Float32BufferAttribute(blade, 4));
+  g.setAttribute("root", new THREE.InstancedBufferAttribute(root, 4));
+  g.setAttribute("tone", new THREE.InstancedBufferAttribute(tone, 1));
+  g.setIndex(idx);
+  let m = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.35, side: THREE.DoubleSide }),
+    time = { value: 0 },
+    at = { value: new THREE.Vector2() };
+  m.onBeforeCompile = (a) => {
+    Object.assign(a.uniforms, turfSet(q), { time, tuftAt: at, viewH: webLighting.viewH });
+    a.vertexShader = a.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        attribute vec4 blade, root; attribute float tone;
+        uniform float time, viewH; uniform vec2 tuftAt;
+        varying vec4 vTuft; varying float vTuftAlong;
+        ${turfPars}`,
+      )
+      .replace(
+        "#include <beginnormal_vertex>",
+        `
+        vec2 tw = root.xy; float th = root.w * smoothstep(${from.toFixed(1)}, ${(from * 1.8).toFixed(1)}, cameraPosition.y);
+        ${
+          carpet
+            ? `tw = tuftAt + mod(root.xy - tuftAt + ${(carpet / 2).toFixed(1)}, ${carpet.toFixed(1)}) - ${(carpet / 2).toFixed(1)};
+        { vec2 e = abs(tw - tuftAt) / ${(carpet / 2).toFixed(1)}; th *= 1. - smoothstep(0.6, 1., max(e.x, e.y)); }`
+            : ""
+        }
+        vec4 yd = yardAt(tw), cl = texture2D(clumpTex, tw / 440.);
+        float state = yd.a * 2. - 1.;
+        ${carpet ? "th *= smoothstep(0.02, 0.06, yd.r) * (1. - 0.8 * clamp(state, 0., 1.)) * (0.62 + 0.75 * cl.r);" : ""}
+        vec2 lean = yd.gb * 2. - 1.;
+        float bt = blade.z, cy = cos(root.z), sy = sin(root.z);
+        vec2 off = vec2(cy * position.x - sy * position.z, sy * position.x + cy * position.z);
+        vec2 across = vec2(cy * blade.x - sy * blade.y, sy * blade.x + cy * blade.y);
+        float sway = sin(time * 1.1 + tw.x * 0.021 + tw.y * 0.017) * 0.05 + turfGust(tw) * 0.22;
+        off += (lean * 0.4 + vec2(0.25, 1.) * sway) * bt * bt;
+        vec3 tuft = vec3(tw.x + off.x * th, position.y * th, tw.y + off.y * th);
+        // never thinner than most of a pixel, so far blades stay grass instead of sparkle
+        float far = distance(tuft, cameraPosition), wd = length(across);
+        across *= max(1., 0.7 * far / (viewH * projectionMatrix[1][1] * wd)) * min(1., th);
+        tuft.xz += across;
+        vec3 objectNormal = normalize(vec3(off.x * 0.45, 1., off.y * 0.45));
+        { float k = fract(blade.w * 7.3 + tone * 3.7);
+          float worn = max(smoothstep(0.86, 0.9, k) * 0.9, clamp(state, 0., 1.) * 0.55);
+          vec3 c = turfTint(worn, clamp(-state, 0., 1.), cl.r * 0.7 + cl.g * 0.5 - 0.1 + (k - 0.4) * 0.3);
+          vTuftAlong = turfSheen(lean, tw);
+          float lit = mix(0.6, 2.15, bt * bt) * (0.7 + 0.55 * tone);
+          vTuft = vec4(c * mix(lit, 1.2, smoothstep(900., 3000., far) * 0.75) * (1. + 0.22 * vTuftAlong), bt); }`,
+      )
+      .replace("#include <begin_vertex>", "vec3 transformed = tuft;");
+    a.fragmentShader = a.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        varying vec4 vTuft; varying float vTuftAlong;`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `diffuseColor.rgb = vTuft.rgb;
+        turfAlong = vTuftAlong;
+        turfOpen = 0.2 + 0.9 * vTuft.a;`,
+      )
+      // both faces of a blade are lit like the turf round it, not one light and one dark
+      .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;");
+    turfLighting(a, m);
+  };
+  m.customProgramCacheKey = () => `tufts${carpet}|${from}`;
+  let mesh = new THREE.Mesh(g, m),
+    look = new THREE.Vector3();
+  /* the same handle an instanced mesh has, so the scene can thin the grass on a slow machine */
+  mesh.count = count;
+  mesh.frustumCulled = false;
+  mesh.receiveShadow = true;
+  mesh.userData.noOcclude = true;
+  mesh.onBeforeRender = (r, s, cam) => {
+    g.instanceCount = cam.position.y > from ? mesh.count : 0;
+    if (!carpet) return;
+    look.setFromMatrixColumn(cam.matrixWorld, 2);
+    let k = (cam.position.y * 1.5 + carpet * 0.36) / (Math.hypot(look.x, look.z) || 1);
+    at.value.set(cam.position.x - look.x * k, cam.position.z - look.z * k);
+  };
+  return { mesh, uniforms: { time } };
+}
+/* Where the trimmer misses: longer grass hugging the walk, the drive, the slabs, the beds and the
+   trunks, leaning out over the edge so no lawn ends in a ruled line. */
+function edgeTuftSpots(gap) {
+  let rnd = seededRandom(91),
+    out = [],
+    put = (x, z, near) => {
+      if (hardscapeDistance(x, z) < 0.2 || nearAntTrail(x, z, 7)) return;
+      out.push([x, z, rnd() * 6.283, (4.5 + rnd() * rnd() * 6.5) * (0.7 + 0.3 * near), rnd()]);
+    };
+  for (let [x0, x1, z0, z1] of HARDSCAPE) {
+    let w = x1 - x0,
+      d = z1 - z0,
+      round = 2 * (w + d);
+    for (let s = rnd() * gap; s < round; s += gap * (0.45 + rnd() * 1.1)) {
+      let near = Math.pow(rnd(), 1.7),
+        o = 0.6 + (1 - near) * 13;
+      if (rnd() < 0.12) continue;
+      if (s < w) put(x0 + s, z0 - o, near);
+      else if (s < w + d) put(x1 + o, z0 + s - w, near);
+      else if (s < 2 * w + d) put(x0 + s - w - d, z1 + o, near);
+      else put(x0 - o, z0 + s - 2 * w - d, near);
+    }
+  }
+  for (let [x, z, b] of TREES)
+    if (Math.hypot(x, z) < 3000)
+      for (let i = 0, n = 260 / gap; i < n; i++) {
+        let a = rnd() * 6.283,
+          r = 24 * b + 1 + rnd() * rnd() * 26;
+        put(x + Math.cos(a) * r, z + Math.sin(a) * r, 1);
+      }
+  return out;
+}
+/* A few leaves down early: most under the trees, some blown up against the paving. One draw. */
+function fallenLeaves(count) {
+  let rnd = seededRandom(97),
+    g = new THREE.PlaneGeometry(1, 1, 2, 4),
+    P = g.attributes.position,
+    U = g.attributes.uv,
+    cell = new Float32Array(count * 2),
+    m = new THREE.MeshStandardMaterial({ map: deadLeafAtlas(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85 }),
+    leaves = new THREE.InstancedMesh(g, m, count),
+    m4 = new THREE.Matrix4(),
+    q = new THREE.Quaternion(),
+    e = new THREE.Euler(),
+    v = new THREE.Vector3(),
+    s = new THREE.Vector3(),
+    c = new THREE.Color(),
+    shade = TREES.filter(([x, z]) => Math.hypot(x, z) < 2900);
+  for (let i = 0; i < P.count; i++) {
+    P.setZ(i, 0.5 * P.getX(i) ** 2 + 0.35 * P.getY(i) ** 2);
+    U.setXY(i, U.getX(i) / 2, U.getY(i) / 2);
+  }
+  g.rotateX(-Math.PI / 2);
+  g.computeVertexNormals();
+  for (let n = 0, tries = 0; n < count && tries < count * 20; tries++) {
+    let x,
+      z,
+      pick = rnd();
+    if (pick < 0.45) {
+      let t = shade[Math.floor(rnd() * shade.length)],
+        a = rnd() * 6.283,
+        r = 40 + Math.sqrt(rnd()) * 330;
+      x = t[0] + Math.cos(a) * r;
+      z = t[1] + Math.sin(a) * r;
+    } else {
+      x = -1500 + rnd() * 3000;
+      z = -300 + rnd() * 2300;
+      if (pick < 0.8 && Math.abs(hardscapeDistance(x, z) - 9) > 14) continue;
+    }
+    let top = 3;
+    for (let [x0, x1, z0, z1, h] of HARDSCAPE) if (x > x0 && x < x1 && z > z0 && z < z1) top = h ? h + 0.5 : -1;
+    if (top < 0) continue;
+    let k = 6.5 + rnd() * 5;
+    e.set((rnd() - 0.5) * 0.7, rnd() * 6.283, (rnd() - 0.5) * 0.7, "YXZ");
+    leaves.setMatrixAt(n, m4.compose(v.set(x, top, z), q.setFromEuler(e), s.set(k, k * (rnd() < 0.3 ? -0.8 : 1), k)));
+    leaves.setColorAt(n, c.setRGB(1, 0.92, 0.84).multiplyScalar(0.75 + rnd() * 0.6));
+    cell[n * 2] = rnd() < 0.5 ? 0 : 0.5;
+    cell[n * 2 + 1] = rnd() < 0.5 ? 0 : 0.5;
+    n++;
+  }
+  g.setAttribute("leafCell", new THREE.InstancedBufferAttribute(cell, 2));
+  m.onBeforeCompile = (a) => {
+    a.vertexShader = a.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec2 leafCell;")
+      .replace("#include <uv_vertex>", "#include <uv_vertex>\nvMapUv += leafCell;");
+  };
+  m.customProgramCacheKey = () => "fallen";
+  leaves.receiveShadow = true;
+  leaves.userData.noOcclude = true;
+  return leaves;
 }
 function buildGrounds(s) {
   let t,
@@ -8190,30 +10475,9 @@ function buildGrounds(s) {
     r = -1962,
     a = 6e4 - r,
     i = 16e4,
-    h = lawnMaps(512, 31),
-    l = getSurface("lawn"),
-    c = l
-      ? lawnMaterial(
-          new THREE.MeshStandardMaterial({
-            ...surfaceMaps(l, {
-              w: i,
-              h: a,
-            }),
-            color: 11454153,
-            envMapIntensity: 0.35,
-            normalScale: new THREE.Vector2(0.6, 0.6),
-          }),
-          {
-            period: 7,
-            amount: 0.3,
-          },
-        )
-      : new THREE.MeshStandardMaterial({
-          ...repeatTextures(h, i / 300, a / 300),
-          roughness: 0.97,
-          envMapIntensity: 0.35,
-          normalScale: new THREE.Vector2(0.4, 0.4),
-        }),
+    c = lawnMaterial(s),
+    /* the low tier has two blades in five; each is wider, to stand in for the rest */
+    bladeWide = s.low ? 1.5 : 1,
     u = new THREE.Mesh(new THREE.PlaneGeometry(i, a, 64, 24), c);
   u.rotation.x = -Math.PI / 2;
   u.position.z = r + a / 2;
@@ -8288,11 +10552,14 @@ function buildGrounds(s) {
         HOUSE.z1 - 300,
         HOUSE.z1 + 1700,
         1.2,
-        new THREE.MeshStandardMaterial({
-          map: D,
-          roughness: 0.95,
-          color: 14209736,
-        }),
+        driveFinish(
+          new THREE.MeshStandardMaterial({
+            map: D,
+            roughness: 0.95,
+            color: 14209736,
+          }),
+          s,
+        ),
       ),
     );
   }
@@ -8303,6 +10570,11 @@ function buildGrounds(s) {
   for (let D = PATIO.x0 + 150; D < PATIO.x1; D += 150) {
     let F = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, PATIO.z1 - PATIO.z0), S);
     F.position.set(D, PATIO.top + 0.01, (PATIO.z0 + PATIO.z1) / 2);
+    e.add(F);
+  }
+  for (let D = HOUSE.z1 + 300; D < HOUSE.z1 + 900; D += 150) {
+    let F = new THREE.Mesh(new THREE.BoxGeometry(118, 0.2, 1.1), S);
+    F.position.set(FRONT_DOOR.x, 3.01, D);
     e.add(F);
   }
   let M = mulchMaps(512, 41),
@@ -8339,22 +10611,7 @@ function buildGrounds(s) {
     pt.position.set((D + F) / 2, 3, I > 0 ? I : B);
     e.add(pt);
   }
-  let v = new THREE.IcosahedronGeometry(1, 3);
-  {
-    let D = v.attributes.position,
-      F = new THREE.Vector3();
-    for (let B = 0; B < D.count; B++) {
-      F.fromBufferAttribute(D, B);
-      F.multiplyScalar(1 + fbm3(F.x * 3, F.y * 3, F.z * 3, 3, 5) * 0.35);
-      D.setXYZ(B, F.x, F.y, F.z);
-    }
-    v.computeVertexNormals();
-  }
-  let E = new THREE.MeshStandardMaterial({
-      color: 2044704,
-      roughness: 0.85,
-      flatShading: true,
-    }),
+  let atlas = foliageAtlas(s.low ? 512 : 1024),
     w = [
       [-520, HOUSE.z1 + 55],
       [-310, HOUSE.z1 + 55],
@@ -8364,82 +10621,24 @@ function buildGrounds(s) {
       [-420, HOUSE.z0 - 50],
       [-260, HOUSE.z0 - 52],
     ],
-    k = new THREE.InstancedMesh(v, E, w.length * 3),
-    A = 0,
+    lobes = [],
     _ = new THREE.Matrix4(),
     q = new THREE.Quaternion();
   for (let [D, F] of w)
     for (let B = 0; B < 3; B++) {
       let I = 34 + o() * 16;
-      _.compose(
-        new THREE.Vector3(D + (o() - 0.5) * 40, I * 0.7, F + (o() - 0.5) * 20),
-        q.setFromEuler(new THREE.Euler(0, o() * 6, 0)),
-        new THREE.Vector3(I, I * 0.85, I),
-      );
-      k.setMatrixAt(A++, _);
+      lobes.push([D + (o() - 0.5) * 40, I * 0.7, F + (o() - 0.5) * 20, I]);
+      o(); // (one draw kept unused, so everything placed after this stays where it was)
     }
-  k.castShadow = true;
-  k.receiveShadow = true;
-  e.add(k);
   {
-    /* Shrubs with leaves: each rounded mass becomes a dark core, and sprays of leaves stand off
-       its surface, facing outward and turned at random, so the outline is foliage, not facets. */
-    let lv = getTextures()?.leaves;
-    if (lv) {
-      E.flatShading = false;
-      E.color.set(1188628);
-      E.roughness = 0.95;
-      E.needsUpdate = true;
-      let rs = seededRandom(211),
-        per = 96,
-        lm = new THREE.MeshStandardMaterial({
-          map: lv,
-          alphaTest: 0.5,
-          side: THREE.DoubleSide,
-          roughness: 0.72,
-          color: 9479282,
-        }),
-        cards = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), lm, k.count * per),
-        m4 = new THREE.Matrix4(),
-        bm = new THREE.Matrix4(),
-        pv = new THREE.Vector3(),
-        nv = new THREE.Vector3(),
-        qv = new THREE.Quaternion(),
-        q2 = new THREE.Quaternion(),
-        sv = new THREE.Vector3(),
-        cv = new THREE.Color(),
-        zA = new THREE.Vector3(0, 0, 1),
-        n = 0;
-      for (let B = 0; B < k.count; B++) {
-        k.getMatrixAt(B, bm);
-        for (let I = 0; I < per; I++) {
-          let cy = 1 - rs() * 1.5,
-            ph = rs() * Math.PI * 2,
-            sr = Math.sqrt(Math.max(0, 1 - cy * cy));
-          nv.set(sr * Math.cos(ph), cy, sr * Math.sin(ph));
-          let rad = 1 + fbm3(nv.x * 3, nv.y * 3, nv.z * 3, 3, 5) * 0.35;
-          pv.copy(nv)
-            .multiplyScalar(rad * (0.9 + rs() * 0.14))
-            .applyMatrix4(bm);
-          nv.x += (rs() - 0.5) * 0.9;
-          nv.y += (rs() - 0.5) * 0.9 + 0.15;
-          nv.z += (rs() - 0.5) * 0.9;
-          nv.transformDirection(bm);
-          qv.setFromUnitVectors(zA, nv).multiply(q2.setFromAxisAngle(zA, rs() * Math.PI * 2));
-          let sz = 22 + rs() * 15,
-            br = 0.7 + rs() * 0.55;
-          cards.setMatrixAt(n, m4.compose(pv, qv, sv.set(sz, sz, 1)));
-          cards.setColorAt(n, cv.setRGB(br * (0.9 + rs() * 0.2), br, br * (0.82 + rs() * 0.25)));
-          n++;
-        }
-        bm.decompose(pv, qv, sv);
-        k.setMatrixAt(B, m4.compose(pv, qv, sv.multiplyScalar(0.9)));
-      }
-      k.instanceMatrix.needsUpdate = true;
-      cards.castShadow = true;
-      cards.receiveShadow = true;
-      e.add(cards);
-    }
+    let leaves = buildShrubs(lobes, atlas, s),
+      [D, , F] = YARD.bucket;
+    /* three fallen leaves afloat in the plant saucer by the bucket */
+    for (let [B, I, ot, pt] of [[62, 30, 9, 0.6], [75, 41, 8, 2.4], [70, 27, 7, 4.4]])
+      leaves.card(new THREE.Vector3(D + B, 2.75, F + I), new THREE.Vector3(Math.cos(ot), 0, Math.sin(ot)), new THREE.Vector3(-Math.sin(ot), 0.02, Math.cos(ot)), ot * 0.7, ot, new THREE.Vector3(0, 1, 0), LEAVES.fallen, 0.25, pt * 0.1, 0.8);
+    let B = leaves.mesh(leafMaterial(atlas, s, false));
+    B.receiveShadow = true;
+    e.add(B);
   }
   let L = YARD.fenceZ,
     z = woodMaps(512, 15, [0.3, 0.22, 0.16]),
@@ -8495,20 +10694,7 @@ function buildGrounds(s) {
     st.setMatrixAt(F, U);
   });
   e.add(st);
-  let at = barkMaps(512, 37),
-    Tt = getSurface("bark"),
-    Ct = Tt
-      ? new THREE.MeshStandardMaterial({
-          ...surfaceMaps(Tt, {
-            w: 170,
-            h: 730,
-          }),
-          color: 9340536,
-        })
-      : new THREE.MeshStandardMaterial({
-          ...repeatTextures(at, 2, 4),
-          roughness: 1,
-        }),
+  let Tt = getSurface("bark"),
     ht = Tt
       ? new THREE.MeshStandardMaterial({
           ...surfaceMaps(Tt, {
@@ -8517,179 +10703,24 @@ function buildGrounds(s) {
           }),
           color: 8747628,
         })
-      : Ct.clone();
-  Ct.userData.distant = true;
-  let At = new THREE.IcosahedronGeometry(1, 2);
-  {
-    let D = At.attributes.position,
-      F = new THREE.Vector3();
-    for (let B = 0; B < D.count; B++) {
-      F.fromBufferAttribute(D, B);
-      F.multiplyScalar(1 + fbm3(F.x * 2.5, F.y * 2.5, F.z * 2.5, 3, 9) * 0.45);
-      D.setXYZ(B, F.x, F.y, F.z);
-    }
-    At.computeVertexNormals();
-  }
-  let Yt = new THREE.MeshStandardMaterial({
-    color: 1384730,
-    roughness: 0.9,
-  });
-  Yt.userData.distant = true;
-  let Ge = (() => {
-      let F = document.createElement("canvas");
-      F.width = F.height = 256;
-      let B = F.getContext("2d"),
-        I = seededRandom(77);
-      B.strokeStyle = "rgba(40,32,22,0.9)";
-      B.lineWidth = 2;
-      for (let pt = 0; pt < 6; pt++) {
-        B.beginPath();
-        B.moveTo(256 / 2, 256 / 2);
-        B.lineTo(256 / 2 + (I() - 0.5) * 256 * 0.9, 256 / 2 + (I() - 0.5) * 256 * 0.9);
-        B.stroke();
-      }
-      for (let pt = 0; pt < 190; pt++) {
-        let bt = I() * Math.PI * 2,
-          Mt = Math.sqrt(I()) * 256 * 0.42,
-          Lt = 256 / 2 + Math.cos(bt) * Mt,
-          Bt = 256 / 2 + Math.sin(bt) * Mt,
-          de = 38 + I() * 40;
-        B.fillStyle = `rgb(${Math.round(de * 0.55)},${Math.round(de)},${Math.round(de * 0.5)})`;
-        B.save();
-        B.translate(Lt, Bt);
-        B.rotate(I() * Math.PI * 2);
-        B.beginPath();
-        B.ellipse(0, 0, 9 + I() * 6, 4 + I() * 2.5, 0, 0, Math.PI * 2);
-        B.fill();
-        B.restore();
-      }
-      let ot = new THREE.CanvasTexture(F);
-      ot.colorSpace = THREE.SRGBColorSpace;
-      ot.anisotropy = 4;
-      return ot;
-    })(),
-    we = getTextures()?.leaves,
-    De = new THREE.MeshStandardMaterial({
-      map: we || Ge,
-      alphaTest: 0.45,
-      side: THREE.DoubleSide,
-      roughness: 0.8,
-      color: we ? 8227438 : 16777215,
-    });
-  let ge = TREES,
-    wo = 34,
-    Tn = ge.length * wo,
-    Uo = new THREE.InstancedMesh(At, Yt, Tn),
-    bn = 0;
-  for (let [D, F, B] of ge) {
-    let I = 520 * B,
-      ot = new THREE.Mesh(new THREE.CylinderGeometry(14 * B, 24 * B, I, 10), Ct);
-    ot.position.set(D, I / 2, F);
-    ot.castShadow = true;
-    e.add(ot);
-    for (let pt = 0; pt < wo; pt++) {
-      let bt = o() * Math.PI * 2,
-        Mt = Math.acos(2 * o() - 1),
-        Lt = Math.cbrt(o()),
-        Bt = Math.sin(Mt) * Math.cos(bt) * Lt,
-        de = Math.cos(Mt) * Lt,
-        xe = Math.sin(Mt) * Math.sin(bt) * Lt,
-        lt = (55 + o() * 45) * B * (1.15 - Lt * 0.45) * 0.6;
-      _.compose(
-        new THREE.Vector3(D + Bt * 230 * B, I + 60 * B + de * 200 * B, F + xe * 230 * B),
-        q.setFromEuler(new THREE.Euler(o(), o() * 6, o())),
-        new THREE.Vector3(lt, lt * 0.75, lt),
-      );
-      Uo.setMatrixAt(bn++, _);
-    }
-  }
-  Uo.castShadow = true;
-  e.add(Uo);
-  let ps = 140,
-    psx = 130,
-    qo = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), De, ge.length * (ps + psx)),
-    Je = 0;
-  for (let [D, F, B] of ge) {
-    let I = 520 * B;
-    for (let ot = 0; ot < ps; ot++) {
-      let pt = o() * Math.PI * 2,
-        bt = Math.acos(2 * o() - 1),
-        Mt = 0.5 + o() * 0.45,
-        Lt = Math.sin(bt) * Math.cos(pt) * Mt,
-        Bt = Math.cos(bt) * Mt,
-        de = Math.sin(bt) * Math.sin(pt) * Mt,
-        xe = (75 + o() * 40) * B * 0.88;
-      _.compose(
-        new THREE.Vector3(D + Lt * 225 * B, I + 60 * B + Bt * 205 * B, F + de * 225 * B),
-        q.setFromEuler(new THREE.Euler(o() * 6, o() * 6, o() * 6)),
-        new THREE.Vector3(xe, xe, xe),
-      );
-      qo.setMatrixAt(Je++, _);
-    }
-  }
-  {
-    /* More, smaller sprays out at the edge of each crown, so the outline is leaves rather than
-       the rounded masses inside; and every spray its own shade of green. */
-    let rs = seededRandom(301),
-      cv = new THREE.Color();
-    for (let [D, F, B] of ge) {
-      let I = 520 * B;
-      for (let ot = 0; ot < psx; ot++) {
-        let pt = rs() * Math.PI * 2,
-          bt = Math.acos(2 * rs() - 1),
-          Mt = 0.82 + rs() * 0.3,
-          xe = (48 + rs() * 34) * B;
-        _.compose(
-          new THREE.Vector3(
-            D + Math.sin(bt) * Math.cos(pt) * Mt * 235 * B,
-            I + 60 * B + Math.cos(bt) * Mt * 210 * B,
-            F + Math.sin(bt) * Math.sin(pt) * Mt * 235 * B,
-          ),
-          q.setFromEuler(new THREE.Euler(rs() * 6, rs() * 6, rs() * 6)),
-          new THREE.Vector3(xe, xe, xe),
-        );
-        qo.setMatrixAt(Je++, _);
-      }
-    }
-    for (let D = 0; D < Je; D++) {
-      let F = 0.72 + rs() * 0.5;
-      qo.setColorAt(D, cv.setRGB(F * (0.9 + rs() * 0.2), F, F * (0.8 + rs() * 0.3)));
-    }
-    qo.count = Je;
-  }
-  qo.castShadow = true;
-  e.add(qo);
-  let Wo = new THREE.MeshStandardMaterial({
-      color: 1381914,
-      roughness: 0.9,
-    }),
-    zo = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(1, 0.6, 0.32).multiplyScalar(1.4),
-    });
-  Wo.userData.distant = zo.userData.distant = true;
-  for (let [D, F, B] of [
-    [-3600, -1200, 0.3],
-    [3500, -1500, -0.2],
-    [4200, 2200, -0.6],
-  ]) {
-    let I = new THREE.Group(),
-      ot = new THREE.Mesh(new THREE.BoxGeometry(1300, 300, 900), Wo);
-    ot.position.y = 150;
-    I.add(ot);
-    let pt = new THREE.Mesh(new THREE.ConeGeometry(800, 220, 4), Wo);
-    pt.position.y = 410;
-    pt.rotation.y = Math.PI / 4;
-    pt.scale.z = 0.7;
-    I.add(pt);
-    for (let bt of [-350, 150]) {
-      let Mt = new THREE.Mesh(new THREE.PlaneGeometry(110, 120), zo);
-      Mt.position.set(bt, 170, 451);
-      I.add(Mt);
-    }
-    I.position.set(D, 0, F);
-    I.rotation.y = B;
-    e.add(I);
-  }
+      : new THREE.MeshStandardMaterial({
+          ...repeatTextures(barkMaps(512, 37), 2, 4),
+          roughness: 1,
+        });
+  /* the old crowns drew this many random numbers; skip as many, so the logs, webs and grit that are
+     placed after this stay exactly where the light was baked for them */
+  for (let D = 0; D < TREES.length * 1218; D++) o();
+  let street = buildNeighborhood(s);
+  e.add(buildTrees(s, atlas), street.group);
+  if (!s.low)
+    e.add(
+      footShadows([
+        ...lobes.map(([D, , F, B]) => [D, F, B * 1.75, 3.25, 0.42]),
+        ...TREES.map(([D, F, B]) => [D, F, 120 * B, 0.8, 0.6]),
+        ...PROPS.myrtles.map(([D, F, B]) => [D, F, 90 * B, 0.8, 0.5]),
+        [...PROPS.mailbox, 34, 0.8, 0.5],
+      ]),
+    );
   buildProps(e, PATIO.top);
   let Ps = new THREE.CylinderGeometry(1, 1, 1, 22, 1),
     Gs = (() => {
@@ -9297,32 +11328,43 @@ function buildGrounds(s) {
   to.position.set(Dt, YARD.bucketH - 3, qt);
   to.rotation.set(Math.PI / 2 + 1.25, 0, 0);
   e.add(to);
-  let fs = {
-      material: new THREE.MeshPhysicalMaterial({
-        color: 461066,
-        roughness: 0.03,
-        metalness: 0,
-        clearcoat: 1,
-        clearcoatRoughness: 0.02,
-        envMapIntensity: 2.2,
-      }),
-    },
-    $o = new THREE.Mesh(
-      new THREE.CylinderGeometry(18, 15, 4, 32, 1, true),
-      new THREE.MeshStandardMaterial({
-        color: 9062958,
-        roughness: 0.85,
-        side: THREE.DoubleSide,
-      }),
-    );
-  $o.position.set(Dt + 70, 2, qt + 36);
-  e.add($o);
-  let eo = new THREE.Mesh(new THREE.CircleGeometry(17, 32), fs.material);
-  eo.rotation.x = -Math.PI / 2;
-  eo.position.set(Dt + 70, 2.6, qt + 36);
-  e.add(eo);
+  /* A clay plant saucer left out in the grass by the bucket, holding an inch of rain: thrown wall,
+     rolled rim, a white mineral line, and water as brown as the bucket's (it used to mirror the blue
+     overhead so hard that it read as a disc of blue paint). */
+  {
+    let D = new THREE.LatheGeometry(
+        [[0, 0.4], [14.6, 0.4], [15.4, 1], [17.5, 4.3], [18.1, 4.6], [18.3, 5.1], [17.9, 5.5], [17.2, 5.4], [16.7, 4.8], [15.9, 3.1], [15.1, 1.6], [0, 1.4]].map((F) => new THREE.Vector2(...F)),
+        s.low ? 28 : 48,
+      ),
+      F = D.attributes.position,
+      B = [];
+    for (let I = 0; I < F.count; I++) {
+      let ot = Math.hypot(F.getX(I), F.getZ(I)),
+        pt = F.getY(I),
+        bt = ot > 15 && pt > 2.9 && pt < 5 && ot < 17 ? 1 : 0,
+        Mt = 0.8 + 0.35 * fbm3(F.getX(I) * 0.2, pt * 0.4, F.getZ(I) * 0.2, 2, 3);
+      B.push(lerp(0.15, 0.3, bt) * Mt, lerp(0.07, 0.24, bt) * Mt, lerp(0.045, 0.19, bt) * Mt);
+    }
+    D.setAttribute("color", new THREE.Float32BufferAttribute(B, 3));
+    let I = new THREE.Mesh(D, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })),
+      ot = new THREE.Mesh(
+        new THREE.CircleGeometry(15.9, 32),
+        new THREE.MeshPhongMaterial({
+          color: 2759186,
+          specular: 1973270,
+          shininess: 70,
+        }),
+      );
+    I.position.set(Dt + 70, 0, qt + 36);
+    I.castShadow = !s.low;
+    I.receiveShadow = true;
+    ot.rotation.x = -Math.PI / 2;
+    ot.position.set(Dt + 70, 2.7, qt + 36);
+    e.add(I, ot);
+  }
   let Ds = YARD.grass,
     rr = grassPatch({
+      wide: bladeWide,
       cx: Ds.cx,
       cz: Ds.cz,
       w: Ds.w,
@@ -9362,8 +11404,8 @@ function buildGrounds(s) {
           grain = fbm3(x * 0.9, y * 0.9, z * 0.9, 2, 23),
           fresh = smoothstep(4.6, 1.6, r) * 0.75 + 0.35 * (fbm3(x * 0.35, 1.7, z * 0.35, 2, 41) > 0.56 ? 1 : 0) * smoothstep(1, 0.5, rn),
           foot = smoothstep(0.75, 1.3, rn);
-        soil.setRGB(0.4, 0.27, 0.17).lerp(new THREE.Color(0.2, 0.125, 0.075), Math.min(1, fresh));
-        soil.lerp(new THREE.Color(0.26, 0.19, 0.12), foot * 0.6);
+        soil.setRGB(0.38, 0.275, 0.19).lerp(new THREE.Color(0.2, 0.135, 0.09), Math.min(1, fresh));
+        soil.lerp(new THREE.Color(0.25, 0.19, 0.13), foot * 0.6);
         soil.multiplyScalar(0.82 + grain * 0.36);
         let inside = smoothstep(ANTHILL.hole * 1.12, ANTHILL.hole * 0.8, r),
           deep = smoothstep(ANTHILL.top - 1.5, 1.5, y);
@@ -9441,7 +11483,7 @@ function buildGrounds(s) {
         ce2.set(D() * 6, D() * 6, D() * 6);
         cm.compose(new THREE.Vector3(x, Math.max(0.1, y) + sz * 0.3, z), cq.setFromEuler(ce2), new THREE.Vector3(sz, sz * (0.65 + D() * 0.3), sz));
         cr.setMatrixAt(k, cm);
-        cc.setRGB(0.4, 0.27, 0.17).lerp(new THREE.Color(0.19, 0.12, 0.07), fresh).multiplyScalar(0.75 + D() * 0.45);
+        cc.setRGB(0.38, 0.275, 0.19).lerp(new THREE.Color(0.19, 0.13, 0.085), fresh).multiplyScalar(0.75 + D() * 0.45);
         cr.setColorAt(k, cc.convertSRGBToLinear());
       }
       cr.castShadow = !s.low;
@@ -9451,7 +11493,7 @@ function buildGrounds(s) {
     let Mt = [new THREE.Vector3(ANTHILL_POS[0], 0.12, ANTHILL_POS[2]), ...ANT_TRAIL.map(([_t, , Ft]) => new THREE.Vector3(_t, 0.12, Ft))],
       Lt = new THREE.CatmullRomCurve3(Mt),
       Bt = 80,
-      de = 1.5,
+      de = 1.9,
       xe = [],
       lt = [],
       ye = [];
@@ -9463,7 +11505,7 @@ function buildGrounds(s) {
         Co = de * (0.8 + 0.4 * Math.sin(Ft * 17.3) * Math.sin(Ft * 5.1));
       for (let ve of [-1, 1]) {
         xe.push($e.x + ke.x * Co * ve, $e.y, $e.z + ke.z * Co * ve);
-        lt.push((ve + 1) / 2, Ft * 12);
+        lt.push((ve + 1) / 2, Ft * 26);
       }
       if (_t < Bt) {
         let ve = _t * 2;
@@ -9475,31 +11517,26 @@ function buildGrounds(s) {
     ne.setAttribute("uv", new THREE.Float32BufferAttribute(lt, 2));
     ne.setIndex(ye);
     ne.computeVertexNormals();
-    let oo = document.createElement("canvas");
-    oo.width = 64;
-    oo.height = 256;
-    let so = oo.getContext("2d"),
-      Qt = so.createImageData(64, 256);
-    for (let _t = 0; _t < 256; _t++)
-      for (let Ft = 0; Ft < 64; Ft++) {
-        let $e = 1 - Math.pow(Math.abs((Ft / 63) * 2 - 1), 1.6),
-          jo = D() < 0.18 ? 0.25 + D() * 0.3 : 0.6 + D() * 0.4,
-          ke = Math.max(0, Math.min(1, $e * 1.3 - 0.2)) * jo * (0.75 + 0.25 * Math.sin(_t * 0.37) * Math.sin(_t * 0.11)),
-          Co = (_t * 64 + Ft) * 4,
-          ve = 0.8 + D() * 0.4;
-        Qt.data[Co] = 255 * ve;
-        Qt.data[Co + 1] = 235 * ve;
-        Qt.data[Co + 2] = 205 * ve;
-        Qt.data[Co + 3] = 255 * ke;
+    /* The path itself: soil trodden clean of thatch, crumbly, with ragged edges the thatch
+       closes in on. */
+    let px = 256,
+      grain = addNoiseTile(addNoiseTile(addNoiseTile(new Float32Array(px * px), px, 64, 71, 0.38), px, 31, 72, 0.34), px, 11, 75, 0.28),
+      ragged = addNoiseTile(addNoiseTile(new Float32Array(px * px), px, 9, 73, 0.6), px, 26, 74, 0.4),
+      Qt = new Uint8Array(px * px * 4);
+    for (let _t = 0; _t < px; _t++)
+      for (let Ft = 0; Ft < px; Ft++) {
+        let $e = _t * px + Ft,
+          mid = 1 - Math.abs((Ft / (px - 1)) * 2 - 1),
+          ve = 0.5 + 0.62 * grain[$e] + (D() - 0.5) * 0.16;
+        Qt[$e * 4] = 255 * clamp(0.45 * ve);
+        Qt[$e * 4 + 1] = 255 * clamp(0.35 * ve);
+        Qt[$e * 4 + 2] = 255 * clamp(0.252 * ve);
+        Qt[$e * 4 + 3] = 225 * smoothstep(0.24, 0.72, mid + (ragged[$e] - 0.5) * 0.8 + (grain[$e] - 0.5) * 0.45) * smoothstep(0, 0.2, mid);
       }
-    so.putImageData(Qt, 0, 0);
-    let Oe = new THREE.CanvasTexture(oo);
-    Oe.wrapT = THREE.RepeatWrapping;
-    Oe.colorSpace = THREE.SRGBColorSpace;
+    let Oe = makeDataTexture(Qt, px, true);
     let Se = new THREE.Mesh(
       ne,
       new THREE.MeshStandardMaterial({
-        color: 7693388,
         map: Oe,
         transparent: true,
         depthWrite: false,
@@ -9513,6 +11550,7 @@ function buildGrounds(s) {
     e.add(Se);
   }
   let ar = grassPatch({
+    wide: bladeWide,
     cx: 150,
     cz: -720,
     w: 700,
@@ -9524,6 +11562,7 @@ function buildGrounds(s) {
   });
   e.add(ar.mesh);
   let ir = grassPatch({
+    wide: bladeWide,
     cx: SPIDER_SITE.slab.x0 - 60,
     cz: -100,
     w: 120,
@@ -9537,6 +11576,7 @@ function buildGrounds(s) {
      the bucket. Lighter blades (half the triangles) because there are so many. */
   let gDense = [
     grassPatch({
+      wide: bladeWide,
       cx: TICK.pos[0] + 16,
       cz: TICK.pos[2] - 22,
       w: 100,
@@ -9548,6 +11588,7 @@ function buildGrounds(s) {
       avoid: (D, F) => Math.hypot(D - TICK.pos[0] + 2, F - TICK.pos[2] - 3) < 10.5,
     }),
     grassPatch({
+      wide: bladeWide,
       cx: 80,
       cz: -735,
       w: 130,
@@ -9559,6 +11600,7 @@ function buildGrounds(s) {
       avoid: (D, F) => nearAntTrail(D, F, 3.1),
     }),
     grassPatch({
+      wide: bladeWide,
       cx: Dt,
       cz: qt,
       w: 170,
@@ -9570,13 +11612,29 @@ function buildGrounds(s) {
       avoid: (D, F) => Math.hypot(D - Dt, F - qt) < YARD.bucketR + 1 || Math.hypot(D - Dt - 70, F - qt - 36) < 18,
     }),
   ];
-  for (let D of gDense) e.add(D.mesh);
+  let tufts = [standingTufts(s, edgeTuftSpots(s.low ? 7 : s.mobile ? 4.6 : 3.4), s.low ? { blades: 5, wide: 0.3 } : {})];
+  if (!s.low) {
+    /* a square of turf that keeps in front of the lens in the wide shots */
+    let rnd = seededRandom(101),
+      near = s.tier === "high" && !s.mobile,
+      side = near ? 1500 : 1200;
+    tufts.push(
+      standingTufts(
+        s,
+        Array.from({ length: near ? 20000 : 8000 }, () => [rnd() * side, rnd() * side, rnd() * 6.283, 4 + rnd() * 2.6 + (rnd() < 0.03 ? 4 : 0), rnd()]),
+        { blades: near ? 6 : 5, wide: near ? 0.2 : 0.26, carpet: side, from: 110 },
+      ),
+    );
+  }
+  e.add(fallenLeaves(s.low ? 48 : 130));
+  for (let D of [...gDense, ...tufts]) e.add(D.mesh);
   return {
     group: e,
-    grass: [rr, ar, ir, ...gDense],
+    grass: [rr, ar, ir, ...gDense, ...tufts],
     bulbs: Z,
     bulbMat: N,
-    nbWin: zo,
+    nbWin: street.glass,
+    streetLamp: street.strike,
     cellar: t,
   };
 }
@@ -9954,9 +12012,10 @@ function catmullPoint(s, t, e, n) {
   return n;
 }
 var LimbTubes = class {
-  constructor(t, e, { radial: n = 10, uvScale: o = 1 } = {}) {
+  constructor(t, e, { radial: n = 10, uvScale: o = 1, spanUV = false } = {}) {
     this.radial = n;
     this.uvScale = o;
+    this.spanUV = spanUV; // the length coordinate counts segments (1.5 = half way along the second), not distance
     this.layout = t.map((c) => ({
       spans: c.spans,
       rings: c.spans.reduce((u, d) => u + d, 0) + 1,
@@ -10012,11 +12071,21 @@ var LimbTubes = class {
     this._c = new THREE.Vector3();
     this._d = new THREE.Vector3();
     this._tmp = new THREE.Vector3();
+    this._bone = new THREE.Vector3();
   }
   begin() {
     this._li = 0;
   }
-  limb(t, e, { swell: n = 0.1, pinch: o = 0.12, colors: r = null, colorFn: a = null, up: i = null, tipLen: h = 0 } = {}) {
+  /* a point on the limb: the smooth curve through the joints, drawn in toward the straight line
+     between them by `r` (0 a tentacle, 1 a stick figure) */
+  _point(t, e, n, o, r) {
+    catmullPoint(t, e, n, o);
+    return r > 0 ? o.lerp(this._bone.lerpVectors(t[e], t[e + 1], n), r) : o;
+  }
+  /* `radiusFn(span, 0..1)`, times `size`, replaces the radii in `e` for limbs whose segments have
+     shapes of their own; `crisp` straightens the segments so the joints read as joints; `uvFrom` is
+     added to the length coordinate, to tell limbs apart in a shader. */
+  limb(t, e, { swell: n = 0.1, pinch: o = 0.12, colors: r = null, colorFn: a = null, up: i = null, tipLen: h = 0, radiusFn = null, size = 1, crisp = 0, uvFrom = 0 } = {}) {
     let l = this.layout[this._li++],
       c = this.radial + 1,
       u = l.v0,
@@ -10030,19 +12099,21 @@ var LimbTubes = class {
     if (tmpV2.lengthSq() < 1e-6) tmpV2.set(1, 0, 0).addScaledVector(tmpV1, -tmpV1.x);
     tmpV2.normalize();
     m.copy(f);
-    let S = e[0];
+    let S = radiusFn ? radiusFn(0, 0) * size : e[0];
     for (let T = 0; T < b; T++) {
       let R = l.spans[T];
       for (let v = T === 0 ? 0 : 1; v <= R; v++) {
         let E = v / R;
-        catmullPoint(t, T, E, f);
+        this._point(t, T, E, f, crisp);
         let w = Math.min(1, E + 0.02),
           k = Math.max(0, E - 0.02);
-        catmullPoint(t, T, w, tmpV4);
-        catmullPoint(t, T, k, tmpV3);
+        this._point(t, T, w, tmpV4, crisp);
+        this._point(t, T, k, tmpV3, crisp);
         tmpV1.subVectors(tmpV4, tmpV3);
         if (tmpV1.lengthSq() < 1e-12) tmpV1.subVectors(f, m);
         tmpV1.normalize();
+        /* the ring at a joint faces halfway between the two segments that meet there */
+        if (crisp > 0 && v === R && T + 1 < b) tmpV1.add(tmpV4.subVectors(t[T + 2], t[T + 1]).normalize()).normalize();
         tmpV2.addScaledVector(tmpV1, -tmpV2.dot(tmpV1));
         if (tmpV2.lengthSq() < 1e-8) tmpV2.set(0, 1, 0).addScaledVector(tmpV1, -tmpV1.y);
         tmpV2.normalize();
@@ -10050,8 +12121,8 @@ var LimbTubes = class {
         let A = f.distanceTo(m);
         p += A;
         m.copy(f);
-        let _ = e[T] + (e[T + 1] - e[T]) * E,
-          q = 1 + n * Math.sin(Math.PI * E),
+        let _ = radiusFn ? radiusFn(T, E) * size : e[T] + (e[T + 1] - e[T]) * E,
+          q = radiusFn ? 1 : 1 + n * Math.sin(Math.PI * E),
           L = (T > 0 && E < 0.5 ? Math.exp(-((E / 0.07) ** 2)) : 0) + (T + 1 < b && E > 0.5 ? Math.exp(-(((1 - E) / 0.07) ** 2)) : 0),
           z = _ * q * (1 - o * L),
           G = A > 1e-6 ? Math.max(-2, Math.min(2, -(z - S) / A)) : 0;
@@ -10082,7 +12153,7 @@ var LimbTubes = class {
           this.col[at + 1] = tmpColor.g * O;
           this.col[at + 2] = tmpColor.b * O;
           let Yt = (u + U) * 2;
-          this.uv[Yt] = p * this.uvScale;
+          this.uv[Yt] = this.spanUV ? uvFrom + T + E : p * this.uvScale;
           this.uv[Yt + 1] = U / this.radial;
         }
         u += c;
@@ -10099,7 +12170,7 @@ var LimbTubes = class {
     this.col[M] = tmpColor.r * 0.6;
     this.col[M + 1] = tmpColor.g * 0.6;
     this.col[M + 2] = tmpColor.b * 0.6;
-    this.uv[u * 2] = (p + S) * this.uvScale;
+    this.uv[u * 2] = this.spanUV ? uvFrom + b : (p + S) * this.uvScale;
     this.uv[u * 2 + 1] = 0;
   }
   end() {
@@ -10143,6 +12214,31 @@ function solveKnee(s, t, e, n, o, r) {
   ikTmpB.normalize();
   return s.copy(t).addScaledVector(ikTmpA, l).addScaledVector(ikTmpB, c);
 }
+/* Recomputed normals, with the ones that share a place averaged: a sphere or a lathe has two copies
+   of every vertex down its back seam (and a fan of them at each end), and left alone they light as
+   a crease. For shapes up to about 3 units across from the origin. */
+function weldNormals(s) {
+  s.computeVertexNormals();
+  let t = s.attributes.position,
+    e = s.attributes.normal,
+    n = new Map(),
+    o = (r) => Math.round(r * 1e4) + 32768;
+  for (let r = 0; r < t.count; r++) {
+    let a = (o(t.getX(r)) * 65536 + o(t.getY(r))) * 65536 + o(t.getZ(r)),
+      i = n.get(a);
+    i ? i.push(r) : n.set(a, [r]);
+  }
+  for (let r of n.values()) {
+    if (r.length < 2) continue;
+    let a = 0,
+      i = 0,
+      h = 0;
+    for (let c of r) (a += e.getX(c)), (i += e.getY(c)), (h += e.getZ(c));
+    let l = Math.hypot(a, i, h) || 1;
+    for (let c of r) e.setXYZ(c, a / l, i / l, h / l);
+  }
+  return s;
+}
 function blob({ rx: s, ry: t, rz: e, w: n = 48, h: o = 32, noiseAmp: r = 0.04, noiseFreq: a = 2.2, seed: i = 1, deform: h }) {
   let l = new THREE.SphereGeometry(1, n, o),
     c = l.attributes.position,
@@ -10154,9 +12250,7 @@ function blob({ rx: s, ry: t, rz: e, w: n = 48, h: o = 32, noiseAmp: r = 0.04, n
     if (h) h(u);
     c.setXYZ(d, u.x, u.y, u.z);
   }
-  l.computeVertexNormals();
-  fixNormals(l, [0, 1, 0]);
-  return l;
+  return fixNormals(weldNormals(l), [0, 1, 0]);
 }
 function insectMaterial({
   color: s = 7031347,
@@ -10169,6 +12263,7 @@ function insectMaterial({
   relief: i = null,
   uvHair: h = false,
   clearcoatRoughness: l = 0.35,
+  rim = 1,
 } = {}) {
   let c = new THREE.MeshPhysicalMaterial({
     color: s,
@@ -10185,15 +12280,15 @@ function insectMaterial({
     c.normalMap = hairMaps().normalMap;
     c.normalScale = new THREE.Vector2(a, a);
   }
-  addRimLight(c);
+  addRimLight(c, rim);
   if (i) addRelief(c, i);
   return c;
 }
 /* Cuticle. Up close an insect is not a smooth painted shell: the surface is finely wrinkled and
    pitted, and it catches the light unevenly. This adds that relief (as a bump worked out from a
    3-D pattern, so it needs no texture coordinates), with the gloss broken up to match, and fades
-   it out once it would be finer than a pixel. */
-function addCuticle(s, { scale: t = 60, bump: e = 0.004, tone: n = 0.3, key: o = "" } = {}) {
+   it out once it would be finer than a pixel. `pit` scales the pits (a GLSL expression). */
+function addCuticle(s, { scale: t = 60, bump: e = 0.004, tone: n = 0.3, pit = "1.", key: o = "" } = {}) {
   let r = s.onBeforeCompile,
     a = s.customProgramCacheKey?.() || "";
   s.onBeforeCompile = (i, h) => {
@@ -10219,7 +12314,7 @@ float cuHt = 0.5, cuPit = 0., cuFd = 0.;`,
   cuFd = 1. - smoothstep(0.35, 1.1, length(fwidth(q)));
   if (cuFd > 0.001) {
     cuHt = cuN(q * vec3(1., 1., 0.45)) * 0.5 + cuN(q * 2.7 + 3.1) * 0.32 + cuN(q * 6.9 + 9.7) * 0.18;
-    cuPit = smoothstep(0.66, 0.82, cuN(q * 4.3 + 17.));
+    cuPit = smoothstep(0.66, 0.82, cuN(q * 4.3 + 17.)) * ${pit};
     diffuseColor.rgb *= mix(1., (1. - ${n.toFixed(2)} * 0.5 + ${n.toFixed(2)} * cuHt) * (1. - 0.28 * cuPit), cuFd);
   } }`,
       )
@@ -10241,7 +12336,49 @@ if (cuFd > 0.001) {
 }`,
       );
   };
-  s.customProgramCacheKey = () => `${a}|cu${t}${e}${n}${o}`;
+  s.customProgramCacheKey = () => `${a}|cu${t}${e}${n}${pit}${o}`;
+  return s;
+}
+/* Short dense pile, combed along `dir`: what keeps a spider's abdomen from looking like a balloon.
+   Streaks that follow the hair, in the colour as well as the relief, coarse ones that a phone can
+   show and finer ones that fade in close up; and hair tips catching the light toward the edge,
+   where they are seen side on. Costs the same as the `fur` relief it stands in for. */
+function addPile(s, { scale: t = 30, dir: e = [0, 0, -1], relief: n = 0.8 } = {}) {
+  let o = s.onBeforeCompile,
+    r = s.customProgramCacheKey?.() || "",
+    a = new THREE.Vector3(...e).normalize();
+  s.onBeforeCompile = (i, h) => {
+    o?.call(s, i, h);
+    i.vertexShader = i.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vPile;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPile = position;");
+    i.fragmentShader = i.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying vec3 vPile;
+${reliefNoiseChunk}
+float pileH = 0.5, pileK = 0.;`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+{ vec3 d = vec3(${a.x.toFixed(3)}, ${a.y.toFixed(3)}, ${a.z.toFixed(3)}), p = vPile * ${t.toFixed(1)};
+  vec3 q = p - d * dot(p, d) * 0.84;
+  float fw = length(fwidth(q));
+  pileK = 1. - smoothstep(0.4, 1.1, fw);
+  pileH = mix(0.5, rlN(q) * 0.6 + mix(0.5, rlN(q * 2.6 + 4.1), 1. - smoothstep(0.15, 0.4, fw)) * 0.4, pileK);
+  float edge = 1. - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.);
+  diffuseColor.rgb *= (0.5 + pileH) * (1. + 1.1 * edge * edge);
+}`,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+if (pileK > 0.001) normal = rlPerturb(-vViewPosition, normal, vec2(dFdx(pileH), dFdy(pileH)) * pileK * ${n.toFixed(2)}, faceDirection);`,
+      );
+  };
+  s.customProgramCacheKey = () => `${r}|pile${t}${e}${n}`;
   return s;
 }
 function eyeMaterial(s = 328965) {
@@ -10266,7 +12403,7 @@ var RIM_LIGHT = {
     value: 3,
   },
 };
-function addRimLight(s) {
+function addRimLight(s, amount = 1) {
   s.onBeforeCompile = (t) => {
     t.uniforms.rimColor = RIM_LIGHT.color;
     t.uniforms.rimStrength = RIM_LIGHT.strength;
@@ -10280,10 +12417,10 @@ uniform vec3 rimColor; uniform float rimStrength; uniform float rimPower;`,
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
-{ float fr = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), rimPower); totalEmissiveRadiance += rimColor * fr * rimStrength; }`,
+{ float fr = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), rimPower); totalEmissiveRadiance += rimColor * fr * rimStrength * ${amount.toFixed(2)}; }`,
       );
   };
-  s.customProgramCacheKey = () => "rim";
+  s.customProgramCacheKey = () => "rim" + amount;
   return s;
 }
 /* What the animals can sense. `detail` is the device tier (0 low, 1 mid, 2 high) and gates every
@@ -10530,18 +12667,14 @@ var Setae = class {
 function furOver(
   s,
   t,
-  { length: e = 0.08, thickness: n = 0.008, color: o = 3811870, seed: r = 3, combDir: a = new THREE.Vector3(0, 0, -1), comb: i = 0.6, material: h } = {},
+  { length: e = 0.08, thickness: n = 0.008, colors: o = [3811870, 3811870], seed: r = 3, combDir: a = new THREE.Vector3(0, 0, -1), comb: i = 0.6, material: h } = {},
 ) {
   let l = s.attributes.position,
     c = s.attributes.normal,
     u = new THREE.CylinderGeometry(0, n, 1, 3, 1, true);
   u.translate(0, 0.5, 0);
-  let d =
-      h ||
-      new THREE.MeshStandardMaterial({
-        color: o,
-        roughness: 0.7,
-      }),
+  let d = h || new THREE.MeshStandardMaterial({ roughness: 0.7 }),
+    [dark, pale] = o.map((k) => new THREE.Color(k)),
     p = new THREE.InstancedMesh(u, d, t),
     f = r * 7919,
     m = () => ((f = (f * 16807) % 2147483647), f / 2147483647),
@@ -10577,6 +12710,7 @@ function furOver(
     S.setFromUnitVectors(UP, E);
     T.set(1, e * (0.5 + m()), 1);
     p.setMatrixAt(R, b.compose(M, S, T));
+    p.setColorAt(R, tmpColor.copy(dark).lerp(pale, m() ** 2));
   }
   return p;
 }
@@ -10677,6 +12811,193 @@ function waspWingMaterial() {
     ? new THREE.MeshStandardMaterial(t)
     : new THREE.MeshPhysicalMaterial({ ...t, iridescence: 0.85, iridescenceIOR: 1.33, iridescenceThicknessRange: [180, 420] });
 }
+/* A paper wasp's geometry and materials, made once and shared by every wasp. Vertex counts follow
+   the device tier: on a phone's low tier a wasp has under a third of the triangles it has on a
+   computer, and fewer draw calls. */
+var waspPartsCache = null;
+function waspParts() {
+  if (waspPartsCache) return waspPartsCache;
+  let detail = creatureSense.detail(),
+    n = (low, mid, high) => [low, mid, high][detail],
+    rust = new THREE.Color(0.36, 0.17, 0.09),
+    dark = new THREE.Color(0.13, 0.05, 0.03),
+    gold = new THREE.Color(0.86, 0.66, 0.24),
+    cuticle = (options) =>
+      insectMaterial({
+        color: 16777215,
+        vertexColors: true,
+        roughness: 0.5,
+        clearcoat: 0.32,
+        clearcoatRoughness: 0.28,
+        hair: 0.35,
+        sheenColor: 14195296,
+        ...options,
+      }),
+    /* head: a flat-faced triangle, yellow low on the face, with the jaws folded under it */
+    face = blob({
+      rx: 0.28,
+      ry: 0.3,
+      rz: 0.19,
+      w: n(22, 32, 40),
+      h: n(16, 22, 28),
+      noiseAmp: 0.008,
+      seed: 3,
+      deform: (P) => {
+        if (P.y < 0) P.x *= 1 + (P.y / 0.3) * 0.38;
+        if (P.z > 0) P.z *= 0.82;
+      },
+    });
+  paintVerticesSrgb(face, (P, V) => {
+    V.copy(rust);
+    if (P.y > 0.12) V.lerp(dark, 0.45);
+    if (P.z > 0.06 && P.y < -0.04) V.lerp(gold, 0.7 * smoothstep(-0.04, -0.12, P.y));
+    if (P.z > 0.1 && Math.abs(P.y) < 0.05) V.lerp(dark, 0.25);
+  });
+  let jaws = [-1, 1].map((P) => {
+    let V = blob({ rx: 0.065, ry: 0.045, rz: 0.11, w: n(8, 12, 14), h: n(6, 8, 10), noiseAmp: 0 });
+    V.applyMatrix4(
+      new THREE.Matrix4().compose(
+        new THREE.Vector3(0.065 * P, -0.27, 0.08),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, 0.55 * P, 0)),
+        new THREE.Vector3(1, 1, 1),
+      ),
+    );
+    return paintVerticesSrgb(V, (Z, st) => st.copy(gold).lerp(dark, smoothstep(0.1, 0.2, Z.z)));
+  });
+  let eyes = [-1, 1].map((P) => {
+    let V = blob({
+      rx: 0.085,
+      ry: 0.22,
+      rz: 0.12,
+      w: n(16, 22, 28),
+      h: n(12, 16, 20),
+      noiseAmp: 0,
+      deform: (Z) => {
+        Z.x -= 0.05 * (1 - (Z.y / 0.22) ** 2);
+      },
+    });
+    return V.applyMatrix4(
+      new THREE.Matrix4().compose(
+        new THREE.Vector3(0.205 * P, 0.03, 0),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.25 * P, -0.12 * P)),
+        new THREE.Vector3(P, 1, 1),
+      ),
+    );
+  });
+  for (let [P, V] of [
+    [0, 0.05],
+    [0.06, -0.02],
+    [-0.06, -0.02],
+  ])
+    eyes.push(new THREE.SphereGeometry(0.024, n(6, 8, 10), n(4, 6, 8)).translate(P, 0.285, V));
+  let antennae = [-1, 1].map((P) =>
+    paintVerticesSrgb(
+      tubeAlong(
+        [
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0.04 * P, 0.2, 0.08),
+          new THREE.Vector3(0.12 * P, 0.31, 0.36),
+          new THREE.Vector3(0.28 * P, 0.29, 0.72),
+          new THREE.Vector3(0.41 * P, 0.12, 0.97),
+        ],
+        0.024,
+        0.02,
+        n(16, 28, 40),
+        n(4, 6, 7),
+      ),
+      (at, Tt) => Tt.setRGB(0.22, 0.09, 0.04).lerp(new THREE.Color(0.85, 0.45, 0.12), smoothstep(0.55, 0.92, at.z)),
+    ),
+  );
+  /* thorax: humped, its rear face sloping away to the waist, which is no thicker than a leg */
+  let thorax = blob({
+    rx: 0.31,
+    ry: 0.31,
+    rz: 0.47,
+    w: n(28, 40, 48),
+    h: n(20, 26, 32),
+    noiseAmp: 0.012,
+    seed: 5,
+    deform: (P) => {
+      if ((P.y > 0 && (P.y *= 0.92 - 0.1 * smoothstep(0.1, -0.4, P.z)), P.z > 0.36)) {
+        let V = 1 - (P.z - 0.36) * 0.9;
+        P.x *= V;
+        P.y *= V;
+      }
+      let slope = 1 - 0.42 * smoothstep(-0.16, -0.46, P.z);
+      P.x *= slope;
+      P.y = P.y * slope - 0.05 * (1 - slope);
+      P.y -= 0.025 * Math.exp(-(((P.z + 0.14) / 0.025) ** 2)) * smoothstep(0.05, 0.2, P.y);
+    },
+  });
+  paintVerticesSrgb(thorax, (P, V) => {
+    V.copy(rust);
+    if (P.z > 0.3) V.lerp(dark, 0.35 * smoothstep(0.3, 0.42, P.z));
+    if (P.y > 0.1 && Math.abs(P.x) < 0.035 && P.z > -0.12) V.lerp(dark, 0.5);
+    if (Math.abs(P.z + 0.14) < 0.025 && P.y > 0.05) V.lerp(dark, 0.7);
+    if (P.y > 0.08 && P.z < -0.17 && P.z > -0.3) V.lerp(gold, 0.18);
+    if (P.z < -0.3) V.lerp(dark, 0.3);
+  });
+  thorax.translate(0, 0.04, 0.5);
+  let waist = blob({ rx: 0.038, ry: 0.042, rz: 0.17, w: n(10, 12, 16), h: n(6, 8, 10), noiseAmp: 0 });
+  paintVerticesSrgb(waist, (P, V) => V.copy(rust).lerp(dark, 0.45));
+  waist.translate(0, -0.025, 0);
+  /* gaster: a spindle, thread-thin where it joins the waist, then the first ring flaring out with
+     its yellow edge, the rest telescoping back to the sting */
+  let profile = [new THREE.Vector2(0.001, 0.012)],
+    length = 1.76,
+    steps = n(34, 54, 72),
+    flare = 0.3;
+  for (let P = 0; P <= steps; P++) {
+    let V = P / steps,
+      Z = V < flare ? 0.036 + 0.324 * Math.sin(((V / flare) * Math.PI) / 2) ** 2.5 : 0.36 * Math.pow(Math.cos((((V - flare) / (1 - flare)) * Math.PI) / 2), 0.75),
+      st = V < flare ? -1 : (V - flare) / 0.137;
+    if (V >= flare && st < 5) Z *= 1 + 0.045 * ((st % 1) - 0.5);
+    if (V > flare - 0.05 && V < flare + 0.02) Z *= 1 + 0.03 * Math.sin(((V - flare + 0.05) / 0.07) * Math.PI);
+    profile.push(new THREE.Vector2(Math.max(0.004, Z), -V * length));
+  }
+  let gaster = new THREE.LatheGeometry(profile.reverse(), n(18, 28, 40)); // a profile has to climb for its skin to face outward
+  gaster.rotateX(Math.PI / 2);
+  gaster.translate(0, 0, 0.88);
+  gaster.scale(1, 0.9, 1);
+  fixNormals(weldNormals(gaster), [0, 0, -1]);
+  paintVerticesSrgb(gaster, (P, V) => {
+    let Z = (0.88 - P.z) / length,
+      st = (Z - flare) / 0.137;
+    V.copy(rust).lerp(dark, 0.15 + 0.62 * smoothstep(flare, flare + 0.1, Z));
+    if (Z > flare - 0.06 && Z < flare) V.lerp(gold, smoothstep(flare - 0.06, flare - 0.045, Z) * (1 - smoothstep(flare - 0.015, flare, Z)) * 0.8);
+    if (Z > flare && st < 5) V.lerp(dark, 0.55 * smoothstep(0.86, 0.98, st % 1));
+    if (P.y < -0.05) V.multiplyScalar(0.85);
+  });
+  let sting = new THREE.ConeGeometry(0.014, 0.12, 6);
+  sting.rotateX(-Math.PI / 2);
+  sting.translate(0, 0, -0.9);
+  paintVerticesSrgb(sting, (P, V) => V.copy(dark));
+  let wing = waspWingMaterial(),
+    ghost = wing.clone();
+  ghost.opacity = 0.24;
+  return (waspPartsCache = {
+    detail,
+    head: mergeGeometries([face, ...jaws]),
+    eyes: mergeGeometries(eyes),
+    antennae,
+    thorax: mergeGeometries([thorax, waist]),
+    gaster: mergeGeometries([gaster, sting]),
+    wings: [
+      [wingShape(1.75, 0.42), 0.62, 0],
+      [wingShape(1.15, 0.3), 0.38, 0.35],
+    ],
+    skin: cuticle({ relief: { mode: "grain", scale: 55, strength: 0.45 } }),
+    gasterSkin: cuticle({ hair: 0.4, relief: { mode: "fur", scale: 60, strength: 0.35, dir: [0, 0, -1] } }),
+    eye: addRelief(eyeMaterial(2035464), { mode: "grain", scale: 260, strength: 0.35 }),
+    antenna: cuticle({ clearcoat: 0.2, clearcoatRoughness: 0.35, hair: 0.3, relief: { mode: "grain", scale: 140, strength: 0.25 } }),
+    leg: addTranslucence(
+      cuticle({ roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.35, hair: 0.25, sheenColor: 14725232, relief: { mode: "hair", scale: 40, strength: 0.3 } }),
+      { tint: 0xff9a4a, amount: 0.5 },
+    ),
+    wing,
+    ghost,
+  });
+}
 var Wasp = class {
   constructor({ scale: t = 1, shadows: e = true } = {}) {
     this.group = new THREE.Group();
@@ -10697,256 +13018,28 @@ var Wasp = class {
   }
   _build(t) {
     let e = new THREE.Color(0.36, 0.17, 0.09),
-      n = new THREE.Color(0.13, 0.05, 0.03),
-      o = new THREE.Color(0.86, 0.66, 0.24),
-      r = (P) =>
-        insectMaterial({
-          color: 16777215,
-          vertexColors: true,
-          roughness: 0.5,
-          clearcoat: 0.32,
-          clearcoatRoughness: 0.28,
-          hair: 0.35,
-          sheenColor: 14195296,
-          relief: {
-            mode: "grain",
-            scale: 55,
-            strength: 0.45,
-          },
-          ...P,
-        }),
-      a = blob({
-        rx: 0.28,
-        ry: 0.3,
-        rz: 0.19,
-        w: 40,
-        h: 28,
-        noiseAmp: 0.008,
-        seed: 3,
-        deform: (P) => {
-          if (P.y < 0) P.x *= 1 + (P.y / 0.3) * 0.38;
-          if (P.z > 0) P.z *= 0.82;
-        },
-      });
-    paintVerticesSrgb(a, (P, V) => {
-      V.copy(e);
-      if (P.y > 0.12) V.lerp(n, 0.45);
-      if (P.z > 0.06 && P.y < -0.04) V.lerp(o, 0.7 * smoothstep(-0.04, -0.12, P.y));
-      if (P.z > 0.1 && Math.abs(P.y) < 0.05) V.lerp(n, 0.25);
-    });
-    let i = new THREE.Mesh(a, r());
+      parts = waspParts(),
+      i = (this.head = new THREE.Mesh(parts.head, parts.skin));
     i.position.set(0, 0.06, 1.07);
     i.rotation.x = 0.35;
-    this.body.add(i);
-    this.head = i;
-    let h = eyeMaterial(2035464);
-    addRelief(h, {
-      mode: "grain",
-      scale: 260,
-      strength: 0.35,
+    i.add(new THREE.Mesh(parts.eyes, parts.eye));
+    this.antennae = parts.antennae.map((P, V) => {
+      let Z = new THREE.Mesh(P, parts.antenna);
+      Z.position.set(V ? 0.065 : -0.065, 0.11, 0.16);
+      i.add(Z);
+      return Z;
     });
-    let l = [];
-    for (let P of [-1, 1]) {
-      let V = blob({
-        rx: 0.085,
-        ry: 0.22,
-        rz: 0.12,
-        w: 28,
-        h: 20,
-        noiseAmp: 0,
-        deform: (Z) => {
-          Z.x -= 0.05 * (1 - (Z.y / 0.22) ** 2);
-        },
-      });
-      V.applyMatrix4(
-        new THREE.Matrix4().compose(
-          new THREE.Vector3(0.205 * P, 0.03, 0),
-          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.25 * P, -0.12 * P)),
-          new THREE.Vector3(P, 1, 1),
-        ),
-      );
-      l.push(V);
-    }
-    for (let [P, V] of [
-      [0, 0.05],
-      [0.06, -0.02],
-      [-0.06, -0.02],
-    ]) {
-      let Z = new THREE.SphereGeometry(0.024, 10, 8);
-      Z.translate(P, 0.285, V);
-      l.push(Z);
-    }
-    i.add(new THREE.Mesh(mergeGeometries(l.map((P) => (P.index ? P.toNonIndexed() : P)).map(keepBasicAttributes)), h));
-    let c = r({
-        roughness: 0.3,
-        relief: null,
-      }),
-      u = [-1, 1].map((P) => {
-        let V = blob({
-          rx: 0.065,
-          ry: 0.045,
-          rz: 0.11,
-          w: 14,
-          h: 10,
-          noiseAmp: 0,
-        });
-        V.applyMatrix4(
-          new THREE.Matrix4().compose(
-            new THREE.Vector3(0.065 * P, -0.27, 0.08),
-            new THREE.Quaternion().setFromEuler(new THREE.Euler(0.2, 0.55 * P, 0)),
-            new THREE.Vector3(1, 1, 1),
-          ),
-        );
-        return V;
-      }),
-      d = mergeGeometries(u.map((P) => (P.index ? P.toNonIndexed() : P)).map(keepBasicAttributes));
-    paintVerticesSrgb(d, (P, V) => V.copy(o).lerp(n, smoothstep(0.1, 0.2, P.z)));
-    i.add(new THREE.Mesh(d, c));
-    let p = insectMaterial({
-        color: 3806730,
-        roughness: 0.45,
-        clearcoat: 0.3,
-      }),
-      f = insectMaterial({
-        color: 16777215,
-        vertexColors: true,
-        roughness: 0.5,
-        clearcoat: 0.2,
-        hair: 0.3,
-        relief: {
-          mode: "grain",
-          scale: 140,
-          strength: 0.25,
-        },
-      });
-    this.antennae = [];
-    for (let P of [-1, 1]) {
-      let V = tubeAlong(
-        [
-          new THREE.Vector3(0, 0, 0),
-          new THREE.Vector3(0.04 * P, 0.2, 0.08),
-          new THREE.Vector3(0.12 * P, 0.31, 0.36),
-          new THREE.Vector3(0.28 * P, 0.29, 0.72),
-          new THREE.Vector3(0.41 * P, 0.12, 0.97),
-        ],
-        0.024,
-        0.02,
-        40,
-        7,
-      );
-      paintVerticesSrgb(V, (at, Tt) => Tt.setRGB(0.22, 0.09, 0.04).lerp(new THREE.Color(0.85, 0.45, 0.12), smoothstep(0.55, 0.92, at.z)));
-      let Z = new THREE.Mesh(V, f),
-        st = new THREE.Group();
-      st.position.set(0.065 * P, 0.11, 0.16);
-      st.add(Z);
-      i.add(st);
-      this.antennae.push(st);
-    }
-    let m = blob({
-      rx: 0.31,
-      ry: 0.31,
-      rz: 0.47,
-      w: 48,
-      h: 32,
-      noiseAmp: 0.012,
-      seed: 5,
-      deform: (P) => {
-        if ((P.y > 0 && (P.y *= 0.92 - 0.1 * smoothstep(0.1, -0.4, P.z)), P.z > 0.36)) {
-          let V = 1 - (P.z - 0.36) * 0.9;
-          P.x *= V;
-          P.y *= V;
-        }
-        P.y -= 0.025 * Math.exp(-(((P.z + 0.14) / 0.025) ** 2)) * smoothstep(0.05, 0.2, P.y);
-      },
-    });
-    paintVerticesSrgb(m, (P, V) => {
-      V.copy(e);
-      if (P.z > 0.3) V.lerp(n, 0.35 * smoothstep(0.3, 0.42, P.z));
-      if (P.y > 0.1 && Math.abs(P.x) < 0.035 && P.z > -0.12) V.lerp(n, 0.5);
-      if (Math.abs(P.z + 0.14) < 0.025 && P.y > 0.05) V.lerp(n, 0.7);
-      if (P.y > 0.08 && P.z < -0.17 && P.z > -0.3) V.lerp(o, 0.18);
-      if (P.z < -0.3) V.lerp(n, 0.3);
-    });
-    let b = new THREE.Mesh(m, r());
-    b.position.set(0, 0.04, 0.5);
-    this.body.add(b);
-    let S = new THREE.Mesh(
-      blob({
-        rx: 0.06,
-        ry: 0.058,
-        rz: 0.17,
-        w: 16,
-        h: 12,
-        noiseAmp: 0,
-      }),
-      r({
-        relief: null,
-      }),
-    );
-    paintVerticesSrgb(S.geometry, (P, V) => V.copy(e).lerp(n, 0.3));
-    S.position.set(0, -0.03, 0);
-    this.body.add(S);
-    let M = [new THREE.Vector2(0.001, 0.012)],
-      g = 1.76,
-      T = 72,
-      R = 0.26;
-    for (let P = 0; P <= T; P++) {
-      let V = P / T,
-        Z = V < R ? 0.06 + 0.3 * Math.sin(((V / R) * Math.PI) / 2) ** 2.2 : 0.36 * Math.pow(Math.cos((((V - R) / (1 - R)) * Math.PI) / 2), 0.75),
-        st = V < R ? -1 : (V - R) / 0.145;
-      if (V >= R && st < 5) Z *= 1 + 0.035 * ((st % 1) - 0.5);
-      if (V > R - 0.05 && V < R + 0.02) Z *= 1 + 0.03 * Math.sin(((V - R + 0.05) / 0.07) * Math.PI);
-      M.push(new THREE.Vector2(Math.max(0.004, Z), -V * g));
-    }
-    let v = new THREE.LatheGeometry(M, 40);
-    v.rotateX(Math.PI / 2);
-    v.translate(0, 0, 0.88);
-    v.scale(1, 0.9, 1);
-    v.computeVertexNormals();
-    fixNormals(v, [0, 0, -1]);
-    paintVerticesSrgb(v, (P, V) => {
-      let Z = (0.88 - P.z) / g;
-      V.copy(e).lerp(n, 0.15 + 0.62 * smoothstep(R, R + 0.1, Z));
-      if (Z > R - 0.06 && Z < R) V.lerp(o, smoothstep(R - 0.06, R - 0.045, Z) * (1 - smoothstep(R - 0.015, R, Z)) * 0.8);
-      let st = (Z - R) / 0.145;
-      if (Z > R && st < 5) V.lerp(n, 0.55 * smoothstep(0.86, 0.98, st % 1));
-      if (P.y < -0.05) V.multiplyScalar(0.85);
-    });
-    let E = new THREE.Mesh(
-      v,
-      r({
-        hair: 0.4,
-        relief: {
-          mode: "fur",
-          scale: 60,
-          strength: 0.35,
-          dir: [0, 0, -1],
-        },
-      }),
-    );
-    E.position.set(0, -0.04, -0.98);
-    E.rotation.x = 0.16;
-    this.body.add(E);
-    this.gaster = E;
-    let w = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.12, 6), p);
-    w.rotation.x = -Math.PI / 2;
-    w.position.set(0, 0, -0.9);
-    E.add(w);
-    let A = waspWingMaterial(),
-      _ = A.clone();
-    _.opacity = 0.24;
-    let q = wingShape(1.75, 0.42),
-      L = wingShape(1.15, 0.3);
+    this.gaster = new THREE.Mesh(parts.gaster, parts.gasterSkin);
+    this.gaster.position.set(0, -0.04, -0.98);
+    this.gaster.rotation.x = 0.16;
+    this.body.add(i, new THREE.Mesh(parts.thorax, parts.skin), this.gaster);
     this.wings = [];
     for (let P of [-1, 1])
-      for (let [V, Z, st] of [
-        [q, 0.62, 0],
-        [L, 0.38, 0.35],
-      ]) {
+      for (let [V, Z, st] of parts.wings) {
         let at = new THREE.Group();
         at.position.set(0.24 * P, 0.24, Z);
-        let Tt = [new THREE.Mesh(V, A)];
-        for (let ht = 0; ht < 2; ht++) Tt.push(new THREE.Mesh(V, _));
+        /* the blade, and the ghosts of where it was a moment ago while it beats */
+        let Tt = [parts.wing, parts.ghost, parts.ghost].slice(0, parts.detail < 1 ? 2 : 3).map((ht) => new THREE.Mesh(V, ht));
         for (let ht of Tt) {
           ht.scale.x = P;
           ht.rotation.x = Math.PI / 2;
@@ -10965,30 +13058,13 @@ var Wasp = class {
           phase: st,
         });
       }
-    let z = addTranslucence(
-      insectMaterial({
-        color: 16777215,
-        vertexColors: true,
-        roughness: 0.45,
-        clearcoat: 0.3,
-        clearcoatRoughness: 0.35,
-        hair: 0.25,
-        sheenColor: 14725232,
-        relief: {
-          mode: "hair",
-          scale: 40,
-          strength: 0.3,
-        },
-      }),
-      { tint: 0xff9a4a, amount: 0.5 },
-    );
     this.legTubes = new LimbTubes(
       Array(6).fill({
-        spans: [2, 4, 5, 3, 3],
+        spans: parts.detail < 1 ? [1, 3, 4, 2, 2] : [2, 4, 5, 3, 3],
       }),
-      z,
+      parts.leg,
       {
-        radial: 8,
+        radial: [5, 7, 8][parts.detail],
       },
     );
     this.legTubes.mesh.castShadow = t;
@@ -11151,7 +13227,7 @@ var Wasp = class {
           N = Math.sin(U),
           j = Math.cos(U) * 0.4 + 0.12;
         G.rotation.set(0, 0, 0);
-        G.rotateY(z.sx * ((0.45 + N * 0.8) * (1 - w) + (0.85 + N * 0.38) * fan + 1.5 * fold));
+        G.rotateY(z.sx * ((0.45 + N * 0.8) * (1 - w) + (0.85 + N * 0.38) * fan + 1.64 * fold));
         G.rotateZ(z.sx * (j * (1 - w + 0.5 * fan) - 0.06 * fold));
         G.scale.set(1, 1, 1 - 0.45 * fold);
         G.visible = O === 0 || fold < 0.5;
@@ -11169,7 +13245,9 @@ var Wasp = class {
         U = noise1d(e * 1.1 + G.z * 3, 30 + G.z * 10) * 0.12,
         N = _[0].set(O * (0.18 + G.out * 0.55), -0.18 - G.down * 0.25, G.z + G.back * 0.1 + 0.15),
         j = _[1].set(O * (0.2 + G.out * 0.75), -0.25 - G.down * 0.65 + U, G.z - G.back * 0.45),
-        P = _[2].set(O * (0.2 + G.out * 0.7), -0.35 - G.down * 0.95 + U, G.z - G.back * 0.95 - 0.1);
+        /* in the air the hind pair hang long and loose, swept back by the speed */
+        hang = Math.max(0, G.back - 0.35) * (1 + 0.5 * T),
+        P = _[2].set(O * (0.2 + G.out * 0.7), -0.35 - G.down * 0.95 + U - 0.45 * hang, G.z - G.back * 0.95 - 0.1 - 0.5 * hang);
       if (w > 0) {
         let Z = gaitStep(this._gait + z.group * 0.5, gaitOut),
           st = Z[0] * 0.16 * stride,
@@ -11208,13 +13286,6 @@ var Wasp = class {
     return this.group.position;
   }
 };
-function keepBasicAttributes(s) {
-  for (let t of Object.keys(s.attributes)) {
-    if (!["position", "normal", "uv"].includes(t)) s.deleteAttribute(t);
-  }
-  if (!s.attributes.uv) s.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(s.attributes.position.count * 2), 2));
-  return s;
-}
 var NEST_R = 5.3,
   nestUnderside = (s, t) => -(1.1 + Math.max(0, 1 - Math.hypot(s * 0.9, t * 1.1) / NEST_R) * 1 + 0.08),
   NestWalker = class {
@@ -11465,6 +13536,20 @@ var SIDES = [1, -1],
     meta: 0.92,
     tarsus: 0.36,
   },
+  /* How thick a leg is along each of its spans: hip, femur (the thick one), the short patella and
+     the tibia after it, the thin metatarsus, the thinner tarsus. */
+  recluseLegRadius = (s, t) =>
+    s === 0
+      ? 0.042 - 0.008 * t
+      : s === 1
+        ? 0.031 + 0.015 * smoothstep(0, 0.3, t) - 0.014 * smoothstep(0.5, 1, t)
+        : s === 2
+          ? t < 0.2
+            ? 0.03 + 0.005 * Math.sin((Math.PI * t) / 0.2)
+            : 0.025 + 0.005 * smoothstep(0.2, 0.36, t) - 0.009 * smoothstep(0.5, 1, t)
+          : s === 3
+            ? 0.0185 - 0.005 * t
+            : 0.0125 - 0.006 * t,
   Recluse = class {
     constructor({ scale: t = 1, shadows: e = true, seed: n = 4 } = {}) {
       this.rnd = seededRandom(n);
@@ -11493,20 +13578,28 @@ var SIDES = [1, -1],
       this._build(e);
     }
     _build(t) {
-      let o = blob({
+      /* The carapace: pear-shaped, the head drawn in and set off by a groove either side, a deep
+         slit down the middle of the back (the fovea) and furrows running out from it to the legs. */
+      let detail = creatureSense.detail(),
+        o = blob({
         rx: 0.5,
         ry: 0.23,
         rz: 0.62,
-        w: 64,
-        h: 40,
-        noiseAmp: 0.015,
+        w: [44, 64, 84][detail],
+        h: [28, 40, 52][detail],
+        noiseAmp: 0.012,
         seed: 2,
         deform: (z) => {
-          z.x *= 1 - 0.24 * smoothstep(0.05, 0.62, z.z);
-          if (z.y > 0) {
-            z.y *= 1 - 0.35 * smoothstep(0.25, 0.62, z.z) + 0.12 * smoothstep(0.1, 0.4, z.z) * (1 - smoothstep(0.4, 0.6, z.z));
-            z.y -= 0.022 * Math.exp(-((z.x / 0.045) ** 2) - ((z.z + 0.12) / 0.11) ** 2);
-          } else z.y *= 0.5;
+          let top = z.y > 0,
+            away = Math.hypot(z.x, z.z + 0.12),
+            around = Math.atan2(Math.abs(z.x), z.z + 0.12),
+            furrow = 0;
+          for (let G of [0.62, 1.22, 1.78, 2.35]) furrow += Math.exp(-(((around - G) / 0.13) ** 2));
+          z.x *= 1 - 0.31 * smoothstep(0.04, 0.56, z.z);
+          if (!top) return void (z.y *= 0.5);
+          z.y *= 1 - 0.35 * smoothstep(0.25, 0.62, z.z) + 0.16 * smoothstep(0.1, 0.4, z.z) * (1 - smoothstep(0.4, 0.6, z.z));
+          z.y -= 0.05 * Math.exp(-((z.x / 0.028) ** 2) - ((z.z + 0.13) / 0.12) ** 4);
+          z.y -= 0.015 * furrow * smoothstep(0.07, 0.17, away) * smoothstep(0.46, 0.3, away);
         },
       });
       {
@@ -11516,16 +13609,18 @@ var SIDES = [1, -1],
       }
       let r = recluseTexture(),
         a = insectMaterial({
-          color: 0xe6dccf,
-          roughness: 0.5,
-          clearcoat: 0.3,
-          clearcoatRoughness: 0.5,
-          hair: 0.25,
-          sheenColor: 11569760,
+          color: 0xcfc0ae,
+          roughness: 0.62,
+          clearcoat: 0.12,
+          clearcoatRoughness: 0.55,
+          hair: 0.3,
+          sheenColor: 0xa08a70,
+          rim: 0.4,
         });
+      addPile(a, { scale: 34, dir: [0, 0.1, -1], relief: 0.35 });
       a.map = r.map;
       a.bumpMap = r.bump;
-      a.bumpScale = 0.9;
+      a.bumpScale = 1.4;
       let i = new THREE.Mesh(o, a);
       i.position.set(0, 0, 0.32);
       this.body.add(i);
@@ -11553,51 +13648,58 @@ var SIDES = [1, -1],
         );
       l.position.set(0, -0.11, 0.3);
       this.body.add(l);
+      /* The abdomen: an oval, flattened a little, fullest behind the middle, with the small dents
+         where muscles pull the skin in from inside. Drab brown, the heart showing through as a
+         darker spearhead down the front half, faint paler flecks in rows behind it. */
       let c = blob({
-        rx: 0.43,
-        ry: 0.37,
-        rz: 0.78,
-        noiseAmp: 0.025,
+        rx: 0.41,
+        ry: 0.345,
+        rz: 0.76,
+        w: [40, 56, 72][detail],
+        h: [28, 40, 56][detail],
+        noiseAmp: 0.03,
         seed: 9,
         deform: (z) => {
-          if (z.z > 0.35) {
-            z.x *= 0.9;
-            z.y *= 0.95;
-          }
-          if (z.y < 0) z.y *= 0.85;
+          let G = z.z / 0.76;
+          z.x *= 1 - 0.16 * smoothstep(-0.1, 1, G) - 0.12 * smoothstep(-0.55, -1, G);
+          z.y *= (z.y < 0 ? 0.85 : 0.96) - 0.1 * smoothstep(0.2, 1, G) - 0.14 * smoothstep(-0.5, -1, G);
+          if (z.y > 0) for (let O of [0.3, 0.02, -0.24]) z.y -= 0.02 * Math.exp(-(((Math.abs(z.x) - 0.115) / 0.03) ** 2) - ((z.z - O) / 0.035) ** 2);
         },
       });
       paintVerticesSrgb(c, (z, G) => {
-        let O = 0.6 + 0.4 * smoothstep(-0.4, 0.35, z.y),
-          U = 0.92 + 0.16 * noise1d(z.x * 9 + z.z * 5, 3) * noise1d(z.z * 8 - z.y * 6, 7);
-        G.setRGB(0.3 * O * U, 0.25 * O * U, 0.205 * O * U);
+        let O = z.z / 0.76,
+          U = z.y > 0 ? 1 : 0,
+          width = 0.06 * smoothstep(-0.12, 0.35, O) * smoothstep(1, 0.6, O) + 0.012,
+          heart = U * smoothstep(-0.16, 0.02, O) * smoothstep(1.35, 0.75, Math.abs(z.x) / width),
+          halo = U * smoothstep(-0.2, 0.1, O) * Math.exp(-(((Math.abs(z.x) - width * 1.7) / 0.05) ** 2)),
+          rows = U * smoothstep(0.05, -0.15, O) * Math.exp(-(((Math.abs(z.x) - 0.1 - 0.05 * Math.sin(O * 26)) / 0.045) ** 2)) * Math.max(0, Math.sin(O * 26)),
+          blotch = fbm3(z.x * 7, z.y * 7, z.z * 7, 3, 7);
+        G.setRGB(0.37, 0.3, 0.235).multiplyScalar((0.74 + 0.26 * smoothstep(-0.3, 0.3, z.y)) * (1 + 0.2 * blotch) * (1 + 0.16 * halo + 0.18 * rows) * (1 - 0.3 * heart));
       });
-      let u = insectMaterial({
-          color: 16777215,
-          vertexColors: true,
-          roughness: 0.88,
-          clearcoat: 0,
-          hair: 0.5,
-          sheenColor: 0xa89a86,
-          relief: {
-            mode: "fur",
-            scale: 70,
-            strength: 1,
-            dir: [0, -0.15, -1],
-          },
-        }),
+      let u = addPile(
+          insectMaterial({
+            color: 16777215,
+            vertexColors: true,
+            roughness: 0.92,
+            clearcoat: 0,
+            hair: 0.35,
+            sheenColor: 0xa89a86,
+            rim: 0.3,
+          }),
+          { scale: 30, dir: [0, -0.15, -1], relief: 0.9 },
+        ),
         d = new THREE.Mesh(c, u);
       d.position.set(0, 0.1, -0.76);
       d.rotation.x = -0.12;
       this.body.add(d);
       this.abdomen = d;
       d.add(
-        furOver(c, 13000, {
-          length: 0.026,
-          thickness: 0.0012,
-          color: 0x76634f,
-          comb: 0.88,
-          combDir: new THREE.Vector3(0, -0.2, -1).normalize(),
+        furOver(c, [1600, 5200, 10000][detail], {
+          length: [0.055, 0.045, 0.04][detail],
+          thickness: [0.0034, 0.0022, 0.0016][detail],
+          colors: [0x4c3d2f, 0xa8947a],
+          comb: 0.8,
+          combDir: new THREE.Vector3(0, -0.1, -1).normalize(),
         }),
       );
       let p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.3, 10), a);
@@ -11658,7 +13760,7 @@ var SIDES = [1, -1],
         this.body.add(j);
       }
       let E = insectMaterial({
-        color: 7227948,
+        color: 0x543520,
         roughness: 0.5,
         clearcoat: 0.25,
       });
@@ -11682,33 +13784,38 @@ var SIDES = [1, -1],
           insectMaterial({
             color: 16777215,
             vertexColors: true,
-            roughness: 0.6,
-            clearcoat: 0.22,
-            clearcoatRoughness: 0.4,
-            hair: 0.7,
-            sheenColor: 14205849,
+            roughness: 0.66,
+            clearcoat: 0.12,
+            clearcoatRoughness: 0.45,
+            hair: 0.55,
+            sheenColor: 0xb59a78,
             relief: {
               mode: "hair",
               scale: 60,
               strength: 0.5,
             },
+            rim: 0.6,
           }),
-          { tint: 0xffa050, amount: 0.75 },
+          { tint: 0xffb070, amount: 0.5 },
         ),
         k = {
-          spans: [2, 7, 6, 6, 5],
+          spans: detail < 1 ? [2, 6, 8, 4, 3] : [3, 8, 11, 6, 4],
         },
         A = {
           spans: [4, 4, 4],
         };
       this.limbs = new LimbTubes([...Array(8).fill(k), A, A], w, {
-        radial: 12,
+        radial: [8, 10, 12][detail],
       });
       this.limbs.mesh.castShadow = t;
-      let _ = new THREE.Color(0x8c7151),
-        q = new THREE.Color(0x9b8061),
-        L = new THREE.Color(0x4e3b2a);
-      this.legColors = [q, q, _, _, _.clone().lerp(L, 0.25), L];
+      let _ = new THREE.Color(0x6e5741),
+        q = new THREE.Color(0x7a624a),
+        L = new THREE.Color(0x35261b);
+      /* a little darker at every joint, and darkening toward the foot */
+      this.legColor = (z, G, O) => {
+        let U = z === 1 ? smoothstep(0.88, 1, G) : z === 2 ? Math.max(smoothstep(0.05, 0, G), Math.exp(-(((G - 0.2) / 0.035) ** 2)), smoothstep(0.93, 1, G)) : z === 3 ? smoothstep(0.92, 1, G) : 0;
+        O.copy(q).lerp(_, Math.min(1, z * 0.5)).lerp(L, 0.62 * U + (z === 4 ? 0.45 + 0.4 * G : z === 3 ? 0.2 : z === 2 ? 0.06 : z ? 0 : 0.12));
+      };
       this.palpColors = [q, _, _, _.clone().lerp(L, 0.35)];
       this.legs = [];
       for (let z of SIDES)
@@ -11749,7 +13856,7 @@ var SIDES = [1, -1],
         m: new THREE.Vector3(),
         t: new THREE.Vector3(),
       }));
-      this.setae = new Setae(38, 64, {
+      this.setae = new Setae(38, [26, 48, 64][detail], {
         length: 0.06,
         thickness: 0.0028,
         seed: 11,
@@ -11979,16 +14086,18 @@ var SIDES = [1, -1],
           .addScaledVector(g, 0.16 * v)
           .addScaledVector(M, 0.06 * v);
         E.tip.copy(R);
-        this.limbs.limb(E.pts, [0.037 * v, 0.033 * v, 0.026 * v, 0.019 * v, 0.0125 * v, 0.0055 * v], {
-          swell: 0.1,
+        this.limbs.limb(E.pts, null, {
+          radiusFn: recluseLegRadius,
+          size: v,
+          crisp: 0.62,
           pinch: 0.16,
-          colors: this.legColors,
+          colorFn: this.legColor,
           tipLen: 0.012 * v,
         });
-        this.setae.segment(E.hipW, E.knee, 0.052, 0.04, v);
-        this.setae.segment(E.knee, E.mid, 0.042, 0.032, v);
-        this.setae.segment(E.mid, E.heel, 0.03, 0.022, v);
-        this.setae.segment(E.heel, R, 0.022, 0.009, v);
+        this.setae.segment(E.coxa, E.knee, 0.044, 0.034, v);
+        this.setae.segment(E.knee, E.mid, 0.032, 0.023, v);
+        this.setae.segment(E.mid, E.heel, 0.019, 0.014, v);
+        this.setae.segment(E.heel, R, 0.012, 0.007, v);
       }
       for (let E of this.palps) {
         let w = S.base.copy(E.base);
@@ -12035,10 +14144,10 @@ function recluseTexture() {
     o = (u) => (u * 0.5 + 0.5) * s,
     r = (u) => (1 - (u * 0.5 + 0.5)) * s,
     a = e.createRadialGradient(s / 2, s / 2, s * 0.05, s / 2, s / 2, s * 0.5);
-  a.addColorStop(0, "#b08a5c");
-  a.addColorStop(0.7, "#a17b4e");
-  a.addColorStop(0.9, "#7a5634");
-  a.addColorStop(1, "#4f3420");
+  a.addColorStop(0, "#9a7f60");
+  a.addColorStop(0.5, "#86694a");
+  a.addColorStop(0.76, "#664a33");
+  a.addColorStop(1, "#3d291b");
   e.fillStyle = a;
   e.fillRect(0, 0, s, s);
   {
@@ -12053,7 +14162,7 @@ function recluseTexture() {
           S = s * 0.3,
           M = d.createLinearGradient(m, b, m + f * Math.sin(p) * S, b - Math.cos(p) * S);
         M.addColorStop(0, "rgba(70,42,20,0.0)");
-        M.addColorStop(0.25, "rgba(70,42,20,0.3)");
+        M.addColorStop(0.25, "rgba(58,34,17,0.55)");
         M.addColorStop(1, "rgba(70,42,20,0)");
         d.strokeStyle = M;
         d.lineWidth = 10;
@@ -12091,7 +14200,7 @@ function recluseTexture() {
   }
   e.fillStyle = "#21130a";
   e.beginPath();
-  e.ellipse(o(0), r(-0.13), s * 0.016, s * 0.05, 0, 0, Math.PI * 2);
+  e.ellipse(o(0), r(-0.2), s * 0.012, s * 0.07, 0, 0, Math.PI * 2);
   e.fill();
   for (let u = 0; u < 2600; u++) {
     let d = n() * s,
@@ -12122,8 +14231,33 @@ function recluseTexture() {
   };
   return recluseTextureCache;
 }
+/* The white bands of a tiger mosquito's legs, cut in the shader from the leg's own length
+   coordinate, so they are sharp however few rings the leg is made of: a spot at the knee, then a
+   band at the foot of each tarsal joint. The hind legs (coordinate from 8 up) have wider bands and
+   an all-white last joint. */
+function addTigerBands(s) {
+  let t = s.onBeforeCompile,
+    e = s.customProgramCacheKey?.() || "";
+  s.onBeforeCompile = (n, o) => {
+    t?.call(s, n, o);
+    n.fragmentShader = n.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+{ float hind = step(7.5, vRelUV.x), at = vRelUV.x - 8. * hind, foot = (at - 2.) * 0.5, soft = fwidth(at) * 0.5 + 0.004;
+  float wide = mix(0.075, 0.12, hind), white = 1. - smoothstep(0.07 - soft, 0.07 + soft, abs(at - 1.02));
+  for (int i = 0; i < 4; i++) {
+    float from = float(i) * 0.26;
+    white = max(white, smoothstep(from - soft, from + soft, foot) * (1. - smoothstep(from + wide - soft, from + wide + soft, foot)));
+  }
+  white = max(white, hind * smoothstep(0.9 - soft, 0.9 + soft, foot));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.74, 0.7), white); }`,
+    );
+  };
+  s.customProgramCacheKey = () => `${e}|tiger`;
+  return s;
+}
 var DARK = new THREE.Color(0.035, 0.035, 0.04),
-  PALE = new THREE.Color(0.86, 0.86, 0.84),
+  PALE = new THREE.Color(0.9, 0.9, 0.87),
   prepGeometry = (s) => {
     s = s.index ? s.toNonIndexed() : s;
     for (let t of Object.keys(s.attributes)) {
@@ -12144,7 +14278,9 @@ var DARK = new THREE.Color(0.035, 0.035, 0.04),
   mosquitoGeometryCache = null;
 function mosquitoGeometry() {
   if (mosquitoGeometryCache) return mosquitoGeometryCache;
-  let s = insectMaterial({
+  let detail = creatureSense.detail(),
+    pick = (low, mid, high) => [low, mid, high][detail],
+    s = insectMaterial({
       color: 16777215,
       vertexColors: true,
       roughness: 0.5,
@@ -12162,49 +14298,60 @@ function mosquitoGeometry() {
       rx: 0.11,
       ry: 0.11,
       rz: 0.1,
-      w: 24,
-      h: 16,
+      w: pick(16, 20, 24),
+      h: pick(12, 14, 16),
       noiseAmp: 0,
     });
-  paintVerticesSrgb(t, (g, T) => T.copy(DARK).lerp(PALE, smoothstep(0.06, 0.1, g.y) * 0.8));
+  /* the single silver stripe that names the tiger mosquito: from between the eyes right down the
+     middle of the back, on velvet black, with white scale patches low on the sides */
+  paintVerticesSrgb(t, (g, T) => T.copy(DARK).lerp(PALE, (1 - smoothstep(0.018, 0.028, Math.abs(g.x))) * smoothstep(0, 0.04, g.y)));
   let e = blob({
     rx: 0.11,
     ry: 0.14,
     rz: 0.19,
-    w: 44,
-    h: 30,
+    w: pick(28, 36, 44),
+    h: pick(20, 26, 30),
     noiseAmp: 0.015,
     seed: 4,
   });
   paintVerticesSrgb(e, (g, T) =>
     T.copy(DARK).lerp(
       PALE,
-      (g.y > 0.05 ? 1 - smoothstep(0.016, 0.026, Math.abs(g.x)) : 0) * smoothstep(-0.2, 0, g.z) + (g.y < -0.04 && Math.abs(g.z) < 0.07 ? 0.6 : 0),
+      Math.min(1, (g.y > 0.03 ? 1 - smoothstep(0.013, 0.023, Math.abs(g.x)) : 0) * smoothstep(-0.18, -0.08, g.z) + (g.y < 0 && g.y > -0.09 ? 0.85 * smoothstep(0.62, 0.72, Math.sin(g.z * 38 + 1.2)) : 0)),
     ),
   );
   let n = mergeGeometries([prepGeometry(e), prepGeometry(transformGeometry(t, [0, -0.06, 0.23]))]),
-    o = blob({
-      rx: 0.062,
-      ry: 0.07,
-      rz: 0.5,
-      w: 28,
-      h: 18,
-      noiseAmp: 0.01,
-      seed: 6,
-      deform: (g) => {
-        if (g.z < -0.2) {
-          let T = 1 + (g.z + 0.2) * 1.2;
-          g.x *= T;
-          g.y *= T;
-        }
-      },
+    /* abdomen: seven plates, each with a white band across its front edge, wider on the sides. Two
+       rings of vertices sit at every colour change, so the edges are clean at any detail. */
+    rows = [new THREE.Vector2(0.001, 0.5)],
+    bands = [1];
+  for (let g = 0; g < 7; g++)
+    for (let [T, R] of [
+      [0.01, 1],
+      [0.2, 1],
+      [0.23, 0],
+      [0.6, 0],
+      [0.98, 0],
+    ]) {
+      let v = (g + T) / 7,
+        E = 0.03 + 0.036 * Math.sin(Math.PI * Math.min(1, 0.18 + v * 0.72)) ** 0.8;
+      rows.push(new THREE.Vector2(E * (0.95 + 0.07 * Math.sin(Math.PI * T)), 0.49 - 0.96 * v));
+      bands.push(R);
+    }
+  rows.push(new THREE.Vector2(0.001, -0.5));
+  bands.push(0);
+  bands.reverse();
+  let o = new THREE.LatheGeometry(rows.reverse(), pick(10, 14, 20));
+  o.rotateX(Math.PI / 2);
+  o.scale(1, 1.12, 1);
+  fixNormals(weldNormals(o), [0, 0, 1]);
+  {
+    let g = 0;
+    paintVerticesSrgb(o, (T, R) => {
+      let v = g++ % rows.length;
+      R.copy(DARK).lerp(PALE, bands[v] ? 1 : v % 5 === 4 ? 0.85 * smoothstep(0.035, 0.055, Math.abs(T.x)) : 0);
     });
-  paintVerticesSrgb(o, (g, T) => {
-    let R = ((0.48 - g.z) / 0.12) % 1;
-    T.copy(DARK);
-    if (R < 0.22 && g.y < 0.02) T.copy(PALE);
-    if (R < 0.12 && Math.abs(g.x) > 0.05) T.lerp(PALE, 0.7);
-  });
+  }
   let r = new THREE.MeshPhysicalMaterial({
     color: 723208,
     roughness: 0.35,
@@ -12224,8 +14371,8 @@ function mosquitoGeometry() {
               rx: 0.07,
               ry: 0.1,
               rz: 0.08,
-              w: 20,
-              h: 14,
+              w: pick(12, 16, 20),
+              h: pick(8, 12, 14),
               noiseAmp: 0,
             }),
             [0.05 * g, -0.06, 0.26],
@@ -12237,20 +14384,20 @@ function mosquitoGeometry() {
       [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.06, 0.18), new THREE.Vector3(0, -0.14, 0.42), new THREE.Vector3(0, -0.2, 0.56)],
       0.012,
       0.006,
-      20,
-      6,
+      pick(8, 14, 20),
+      pick(4, 5, 6),
     ),
     h = [prepGeometry(transformGeometry(i, [0, -0.12, 0.3]))];
   for (let g of [-1, 1]) {
-    let T = tubeAlong([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.02, 0.06), new THREE.Vector3(0, -0.05, 0.12)], 0.013, 0.009, 10, 6);
-    paintVerticesSrgb(T, (v, E) => E.copy(DARK).lerp(PALE, v.z > 0.09 ? 1 : 0));
+    let T = tubeAlong([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.02, 0.06), new THREE.Vector3(0, -0.05, 0.12)], 0.013, 0.009, pick(6, 8, 10), pick(4, 5, 6));
+    paintVerticesSrgb(T, (v, E) => E.copy(DARK).lerp(PALE, v.z > 0.08 ? 1 : 0));
     h.push(prepGeometry(transformGeometry(T, [0.02 * g, -0.12, 0.3], [0, 0.15 * g, 0])));
     let R = tubeAlong(
       [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.06, 0.12), new THREE.Vector3(0, 0.08, 0.26), new THREE.Vector3(0, 0.05, 0.38)],
       0.008,
       0.003,
-      18,
-      5,
+      pick(8, 12, 18),
+      pick(3, 4, 5),
     );
     h.push(prepGeometry(transformGeometry(R, [0.03 * g, -0.02, 0.31], [0, 0.35 * g, 0])));
   }
@@ -12266,19 +14413,21 @@ function mosquitoGeometry() {
       hair: 0.4,
       sheenColor: 7368824,
     }),
-    u = insectMaterial({
-      color: 16777215,
-      vertexColors: true,
-      roughness: 0.48,
-      clearcoat: 0.2,
-      hair: 0.4,
-      sheenColor: 9079442,
-      relief: {
-        mode: "hair",
-        scale: 90,
-        strength: 0.3,
-      },
-    }),
+    u = addTigerBands(
+      insectMaterial({
+        color: DARK,
+        vertexColors: true,
+        roughness: 0.48,
+        clearcoat: 0.2,
+        hair: 0.4,
+        sheenColor: 9079442,
+        relief: {
+          mode: "hair",
+          scale: 45,
+          strength: 0.3,
+        },
+      }),
+    ),
     d = new THREE.Shape();
   d.moveTo(0, 0);
   d.bezierCurveTo(0.25, 0.06, 0.6, 0.09, 0.82, 0.03);
@@ -12376,11 +14525,12 @@ var Mosquito = class {
     this.legs = [];
     this.legTubes = new LimbTubes(
       Array(6).fill({
-        spans: [4, 5, 4, 4],
+        spans: creatureSense.detail() < 1 ? [2, 3, 3, 3] : [4, 5, 4, 4],
       }),
       o.legMat,
       {
-        radial: 6,
+        radial: creatureSense.detail() < 1 ? 4 : 6,
+        spanUV: true,
       },
     );
     this.legTubes.mesh.castShadow = e;
@@ -12410,15 +14560,6 @@ var Mosquito = class {
           hip: new THREE.Vector3(0.06 * i, -0.12, h.z),
           pts: [0, 1, 2, 3, 4].map(() => new THREE.Vector3()),
         });
-    this.bandFns = [false, true].map((i) => (h, l, c) => {
-      if ((c.copy(DARK), h === 1 && l < 0.07 && c.copy(PALE), h >= 2)) {
-        let u = (h - 2 + l) / 2,
-          d = i ? 0.11 : 0.06;
-        for (let p of [0, 0.3, 0.55, 0.78]) {
-          if (u > p && u < p + d) c.copy(PALE);
-        }
-      }
-    });
     this.yaw = 0;
     this.vel = new THREE.Vector3();
     this.prev = new THREE.Vector3();
@@ -12482,7 +14623,7 @@ var Mosquito = class {
       this.legTubes.limb(M, [0.017, 0.013, 0.009, 0.006, 0.0035], {
         swell: 0.06,
         pinch: 0.12,
-        colorFn: this.bandFns[p.f < 0 ? 1 : 0],
+        uvFrom: p.f < 0 ? 8 : 0,
         tipLen: 0.01,
       });
     }
@@ -12490,53 +14631,61 @@ var Mosquito = class {
   }
 };
 /* Lone star tick (Amblyomma americanum), adult female, unfed. Built to match close-up photos:
-   - a flat, egg-shaped body, broadest behind the middle, squared off at the front;
-   - the scutum, the hard dark shield over the front, raised as its own plate and glossier than
-     the rest, with a pale eye at each side, two faint grooves, and at its tip the silver spot
-     the species is named for;
-   - behind it the leathery body: fine wrinkles, a groove just inside the margin, three grooves
+   - a flat, broad teardrop, widest behind the middle, with no waist and no separate head;
+   - the scutum, the hard dark shield over the front, raised as its own plate, glossy and finely
+     pitted, with a pale eye at each side, two faint grooves, and at its rear tip the single pale
+     spot the species is named for;
+   - behind it the leathery back: fine wrinkles, a groove just inside the margin, three grooves
      running back, and eleven festoons (the scalloped panels along the rear edge);
-   - underneath, the four pairs of coxae (the plates the legs grow from);
-   - a squared mouthpart base with long, segmented palps either side of the barbed hypostome;
-   - legs in six segments, brown with pale joints, ending in two claws and a pad.
+   - in front a small dark mouthpart base with club-shaped palps either side of the hypostome;
+   - eight stout legs, all from under the front half of the body, each a thick femur, a patella,
+     a tibia and a tapering tarsus with pale bands at the joints, two claws and a pad.
    Units: body length 0.38, +z forward, +y up; the Tick class scales it. Colours are sRGB hex. */
 var TICK_COLORS = {
-  body: 0x7a3d23,
-  bodyDark: 0x4a2213,
-  scutum: 0x522f19,
-  scutumLight: 0x7c4b2b,
-  spot: 0xdcd0b6,
-  eye: 0xd0ad80,
-  belly: 0x96664a,
-  coxa: 0x6e4129,
-  leg: 0x6a3a21,
-  legJoint: 0xc4a07a,
-  mouth: 0x5a321e,
-  claw: 0x24160d,
+  body: 0x7d4a2e,
+  bodyDark: 0x39200f,
+  scutum: 0x35190c,
+  scutumLight: 0x6a3a1f,
+  spot: 0xf3e6c8,
+  eye: 0xd8bd92,
+  belly: 0x8a644a,
+  coxa: 0x55321f,
+  leg: 0x55301c,
+  legDark: 0x2f190e,
+  legJoint: 0xc39a72,
+  mouth: 0x351b0f,
+  claw: 0x1a0f08,
 };
 var TICK_LENGTH = 0.38,
-  TICK_WIDTH = 0.25,
-  TICK_GROUND = -0.085;
-/* Where the legs leave the body, which way each one points, and how far out its foot lands. */
-var TICK_HIPS = [];
+  TICK_WIDTH = 0.31,
+  /* the ground, in the tick's own frame, and how high it carries its body over it */
+  TICK_GROUND = -0.085,
+  TICK_RIDE = 0.064,
+  /* half the distance a planted foot travels under the body in one step */
+  TICK_STEP = 0.055,
+  TICK_FESTOONS = 0.94;
+/* The legs, front to back on each side: where each leaves the body, where its foot rests, and
+   the lengths of femur, patella, tibia and tarsus. */
+var TICK_LEGS = [];
 for (let side of [-1, 1])
   [
-    [0.55, 0.27],
-    [1.15, 0.22],
-    [1.85, 0.22],
-    [2.4, 0.26],
-  ].forEach(([angle, reach], index) =>
-    TICK_HIPS.push({
-      hip: new THREE.Vector3(side * 0.055 * Math.sin(angle), -0.02, TICK_LENGTH * 0.2 - index * 0.04),
-      out: new THREE.Vector3(side * Math.sin(angle), 0, Math.cos(angle)),
-      reach,
-      front: index === 0,
+    { hip: [0.07, 0.126], foot: [0.2, 0.32], length: 0.315 },
+    { hip: [0.096, 0.086], foot: [0.318, 0.168], length: 0.29 },
+    { hip: [0.11, 0.04], foot: [0.334, -0.042], length: 0.295 },
+    { hip: [0.112, -0.006], foot: [0.276, -0.236], length: 0.34 },
+  ].forEach(({ hip, foot, length }, index) =>
+    TICK_LEGS.push({
+      hip: new THREE.Vector3(side * hip[0], -0.024, hip[1]),
+      foot: new THREE.Vector3(side * foot[0], TICK_GROUND, foot[1]),
+      lengths: [0.34, 0.205, 0.225, 0.23].map((part) => part * length),
+      radii: [0.0175, 0.0155, 0.0135, 0.0105],
       side,
       index,
+      bone: 1 + (side < 0 ? 0 : 16) + index * 4,
     }),
   );
-/* Per-vertex gloss (0 = the material's own roughness, 1 = much shinier): the scutum and the
-   joints of a tick catch the light, the leathery body doesn't. */
+/* Per-vertex gloss (0 = the material's own roughness, 1 = much shinier, 2 = the pearly spot):
+   the scutum and the joints of a tick catch the light, the leathery body doesn't. */
 function setGloss(geometry, gloss) {
   let position = geometry.attributes.position,
     values = new Float32Array(position.count);
@@ -12547,7 +14696,8 @@ function setGloss(geometry, gloss) {
 }
 function addGlossAttribute(material) {
   let previous = material.onBeforeCompile,
-    key = material.customProgramCacheKey?.() || "";
+    key = material.customProgramCacheKey?.() || "",
+    pearl = creatureSense.detail() > 0;
   material.onBeforeCompile = (shader, renderer) => {
     previous?.call(material, shader, renderer);
     shader.vertexShader = shader.vertexShader
@@ -12555,10 +14705,30 @@ function addGlossAttribute(material) {
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGloss = aGloss;");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vGloss;")
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, roughnessFactor * 0.55, vGloss);");
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, roughnessFactor * 0.62, min(vGloss, 1.));");
+    /* the spot is not paint but structure: its white slides from gold to rose with the angle */
+    if (pearl)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+{ float pearl = clamp(vGloss - 1., 0., 1.);
+  if (pearl > 0.01) {
+    float facing = clamp(dot(normal, normalize(vViewPosition)), 0., 1.);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.9 + 0.13 * cos(6.2832 * (facing * 1.4 + vec3(0., 0.14, 0.36)))), pearl);
+  } }`,
+      );
   };
-  material.customProgramCacheKey = () => key + "|gloss";
+  material.customProgramCacheKey = () => key + "|gloss" + pearl;
   return material;
+}
+/* Ties every vertex of a geometry to one bone. */
+function setBone(geometry, bone) {
+  let count = geometry.attributes.position.count,
+    weights = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) weights[i * 4] = 1;
+  geometry.setAttribute("skinIndex", new THREE.BufferAttribute(new Uint16Array(count * 4).fill(bone), 4));
+  geometry.setAttribute("skinWeight", new THREE.BufferAttribute(weights, 4));
+  return geometry;
 }
 /* A rounded box: a sphere pushed out toward its bounding box (squareness < 1 is boxier). */
 function roundedBlob(halfX, halfY, halfZ, squareness = 0.55, widthSegments = 16, heightSegments = 12) {
@@ -12568,236 +14738,240 @@ function roundedBlob(halfX, halfY, halfZ, squareness = 0.55, widthSegments = 16,
   for (let i = 0; i < position.count; i++)
     position.setXYZ(i, shape(position.getX(i)) * halfX, shape(position.getY(i)) * halfY, shape(position.getZ(i)) * halfZ);
   geometry.deleteAttribute("uv");
-  geometry.computeVertexNormals();
-  return geometry;
+  return weldNormals(geometry);
 }
-/* Move a geometry built along +Y from the origin so it runs from point `from` toward `to`. */
-function alongSegment(geometry, from, to) {
-  let turn = new THREE.Quaternion().setFromUnitVectors(UP, to.clone().sub(from).normalize());
-  geometry.applyMatrix4(new THREE.Matrix4().compose(from, turn, new THREE.Vector3(1, 1, 1)));
-  return geometry;
-}
-/* One leg segment: a tube, a touch fuller in the middle, with rounded ends that tuck into the
-   neighbouring segments so each joint shows as a slight waist. */
-function legSegment(from, to, startRadius, endRadius, radial = 8, steps = 10) {
-  let length = from.distanceTo(to),
-    tuck = Math.min(startRadius, endRadius) * 0.6,
-    profile = [new THREE.Vector2(1e-4, -tuck), new THREE.Vector2(startRadius * 0.8, -tuck * 0.45)];
+/* One leg segment along +Y from the origin: a narrow neck that sits in the socket of the segment
+   before it, a full middle, and a flared collar with a pale band where the next one hangs. The
+   tarsus tapers to a tip instead. Flattened a little from side to side, like the real thing. */
+function tickSegment(length, radius, endRadius, isTarsus, detail) {
+  let steps = [6, 8, 11][detail],
+    radial = [7, 8, 11][detail],
+    profile = [new THREE.Vector2(1e-4, -radius * 0.4), new THREE.Vector2(radius * 0.5, -radius * 0.25)],
+    dark = new THREE.Color(TICK_COLORS.legDark),
+    brown = new THREE.Color(TICK_COLORS.leg),
+    pale = new THREE.Color(TICK_COLORS.legJoint);
   for (let i = 0; i <= steps; i++) {
     let t = i / steps,
-      radius = (startRadius + (endRadius - startRadius) * t) * (0.95 + 0.05 * Math.sin(Math.PI * t)) * (0.9 + 0.1 * smoothstep(0, 0.12, t) * smoothstep(1, 0.88, t));
-    profile.push(new THREE.Vector2(radius, t * length));
+      full = radius + (endRadius - radius) * t,
+      neck = 0.6 + 0.4 * smoothstep(0, 0.2, t),
+      shape = isTarsus ? 1 + 0.1 * Math.exp(-(((t - 0.52) / 0.12) ** 2)) - 0.45 * smoothstep(0.58, 1, t) : 1 + 0.1 * Math.sin(Math.PI * Math.min(1, t * 1.15)) + 0.07 * smoothstep(0.82, 0.94, t) - 0.12 * smoothstep(0.95, 1, t);
+    profile.push(new THREE.Vector2(full * neck * shape, t * length));
   }
-  profile.push(new THREE.Vector2(endRadius * 0.8, length + tuck * 0.45), new THREE.Vector2(1e-4, length + tuck));
+  profile.push(new THREE.Vector2(1e-4, length + endRadius * (isTarsus ? 0.2 : 0.35)));
   let geometry = new THREE.LatheGeometry(profile, radial);
   geometry.deleteAttribute("uv");
-  geometry.computeVertexNormals();
-  return alongSegment(geometry, from, to);
+  geometry.scale(0.84, 1, 1.08);
+  weldNormals(geometry);
+  paintVertices(geometry, (color, x, y, z) => {
+    let t = y / length;
+    color.copy(brown).lerp(dark, 0.55 * smoothstep(0.45, 0, t) + 0.3 * Math.max(0, valueNoise3(x * 160, y * 90, z * 160, 5)));
+    if (!isTarsus) color.lerp(pale, 0.7 * smoothstep(0.86, 0.95, t));
+    else color.lerp(dark, 0.6 * smoothstep(0.7, 1, t));
+  });
+  return setGloss(geometry, (x, y) => (y > length * 0.86 && !isTarsus ? 0.35 : 0.75));
 }
-/* One leg, in the frame of its hip: it rises over a high knee and comes down to the foot `reach`
-   out along `out`, `drop` below the hip. */
-function tickLegGeometry({ out, reach, front }, drop) {
-  let at = (along, up) => out.clone().multiplyScalar(along * reach).add(new THREE.Vector3(0, up, 0)),
-    joints = [
-      at(0, 0),
-      at(0.06, 0.01),
-      at(front ? 0.33 : 0.36, front ? 0.07 : 0.058),
-      at(front ? 0.44 : 0.47, front ? 0.074 : 0.062),
-      at(0.7, front ? 0.045 : 0.03),
-      at(0.91, drop + 0.014),
-      at(1, drop + 0.002),
-    ],
-    radii = [0.0135, 0.0126, 0.0112, 0.0104, 0.0094, 0.0078, 0.0052],
-    parts = [],
-    jointColor = new THREE.Color(TICK_COLORS.legJoint),
-    legColor = new THREE.Color(TICK_COLORS.leg),
-    point = new THREE.Vector3();
-  for (let i = 0; i < joints.length - 1; i++) {
-    let from = joints[i],
-      span = joints[i + 1].clone().sub(from),
-      spanSq = span.lengthSq(),
-      along = (x, y, z) => THREE.MathUtils.clamp(point.set(x, y, z).sub(from).dot(span) / spanSq, 0, 1),
-      segment = legSegment(from, joints[i + 1], radii[i], radii[i + 1] * 1.02),
-      last = i === joints.length - 2;
-    paintVertices(segment, (color, x, y, z) => {
-      let t = along(x, y, z);
-      color.copy(legColor).lerp(jointColor, t > 0.9 && !last ? 0.5 * smoothstep(0.9, 1, t) : 0);
-    });
-    setGloss(segment, (x, y, z) => (along(x, y, z) > 0.9 ? 0.8 : 0.45));
-    parts.push(segment);
-  }
-  let foot = joints[6],
-    onward = foot.clone().sub(joints[5]).normalize(),
-    sideways = new THREE.Vector3().crossVectors(onward, UP).normalize();
-  for (let side of [-1, 1]) {
-    let claw = new THREE.ConeGeometry(0.0022, 0.012, 5);
+/* One leg: its segments, each on its own bone, the claws and pad at the tip and (mid and high
+   tiers) short pale bristles that catch the light along the edge. */
+function tickLegParts({ lengths, radii, bone, index, side }, detail) {
+  let parts = [],
+    random = seededRandom(31 + index * 7 + side),
+    bristle = detail > 0 && new THREE.ConeGeometry(0.0009, 0.017, 3, 1, true),
+    turn = new THREE.Matrix4(),
+    toward = new THREE.Vector3(),
+    spin = new THREE.Quaternion();
+  bristle && bristle.deleteAttribute("uv") && bristle.translate(0, 0.0085, 0);
+  lengths.forEach((length, i) => {
+    let isTarsus = i === 3,
+      endRadius = isTarsus ? radii[3] * 0.8 : radii[i + 1] * 1.02;
+    parts.push(setBone(tickSegment(length, radii[i], endRadius, isTarsus, detail), bone + i));
+    if (!bristle) return;
+    for (let n = 0, count = detail > 1 ? 16 : 7; n < count; n++) {
+      let hair = bristle.clone(),
+        along = 0.12 + 0.8 * random(),
+        around = random() * Math.PI * 2,
+        radius = (radii[i] + (endRadius - radii[i]) * along) * 0.95;
+      toward.set(Math.cos(around) * 0.8, 0.75, Math.sin(around) * 0.8).normalize();
+      turn.compose(new THREE.Vector3(Math.cos(around) * radius * 0.84, along * length, Math.sin(around) * radius), spin.setFromUnitVectors(UP, toward), new THREE.Vector3(1, 0.6 + 0.7 * random(), 1));
+      hair.applyMatrix4(turn);
+      parts.push(setBone(setGloss(paintVertices(hair, (color) => color.set(0xc9a27a)), 0), bone + i));
+    }
+  });
+  let tip = lengths[3];
+  for (let way of [-1, 1]) {
+    let claw = new THREE.ConeGeometry(0.0022, 0.016, 5);
     claw.deleteAttribute("uv");
-    claw.translate(0, 0.006, 0);
-    let base = foot.clone().addScaledVector(sideways, side * 0.0028);
-    alongSegment(claw, base, base.clone().addScaledVector(onward, 0.006).add(new THREE.Vector3(0, -0.009, 0)));
-    claw.computeVertexNormals();
-    paintVertices(claw, (color) => color.set(TICK_COLORS.claw));
-    parts.push(setGloss(claw, 0.9));
+    claw.translate(0, 0.008, 0);
+    claw.rotateX(0.75);
+    claw.rotateZ(-way * 0.35);
+    claw.translate(way * 0.0025, tip - 0.001, 0);
+    parts.push(setBone(setGloss(paintVertices(claw, (color) => color.set(TICK_COLORS.claw)), 1), bone + 3));
   }
-  let pad = new THREE.SphereGeometry(0.0034, 8, 6);
+  let pad = new THREE.SphereGeometry(0.0042, 8, 6);
   pad.deleteAttribute("uv");
-  pad.translate(foot.x, foot.y + 0.002, foot.z);
-  paintVertices(pad, (color) => color.set(TICK_COLORS.legJoint));
-  parts.push(setGloss(pad, 0.6));
-  return mergeGeometries(parts);
+  pad.translate(0, tip + 0.002, 0.002);
+  parts.push(setBone(setGloss(paintVertices(pad, (color) => color.set(TICK_COLORS.legJoint)), 0.6), bone + 3));
+  return parts;
 }
-/* The body: a sphere reshaped vertex by vertex. In the sphere's own terms, `spread` (0 at the
-   centre of the back or belly, 1 at the rim) and `heading` (0 straight forward) place every vertex,
-   so each feature is drawn in normalised body coordinates: `nx` across (-1..1), `nz` along (rear
-   -1 .. front 1). */
-function tickBodyGeometry() {
+/* The body: a grid of rings running from the centre of the back out to the rim and round to the
+   centre of the belly, with extra columns at the rear so the festoons are cut cleanly. `spread` is
+   0 at a centre and 1 at the rim, `heading` 0 straight forward; `nx` (-1..1 across) and `nz` (rear
+   -1 .. front 1) are the body coordinates that place every feature. */
+function tickBodyGeometry(detail) {
   let halfLength = TICK_LENGTH / 2,
     halfWidth = TICK_WIDTH / 2,
-    geometry = new THREE.SphereGeometry(1, 112, 56),
-    position = geometry.attributes.position,
-    colors = new Float32Array(position.count * 3),
-    gloss = new Float32Array(position.count),
+    festoonWidth = TICK_FESTOONS / 5.5,
+    headings = [],
+    perFestoon = [4, 6, 8][detail],
+    ahead = [36, 52, 72][detail],
+    topRings = [20, 30, 40][detail],
+    rings = topRings + [4, 6, 8][detail];
+  for (let i = 0; i < 11 * perFestoon; i++) headings.push(Math.PI - TICK_FESTOONS + (i / perFestoon) * festoonWidth);
+  for (let i = 0; i < ahead; i++) headings.push(Math.PI + TICK_FESTOONS + (i / ahead) * 2 * (Math.PI - TICK_FESTOONS));
+  let columns = headings.length,
+    count = 2 + (rings - 1) * columns,
+    positions = new Float32Array(count * 3),
+    colors = new Float32Array(count * 3),
+    gloss = new Float32Array(count),
+    index = [],
     color = new THREE.Color(),
-    c = (hex) => new THREE.Color(hex),
-    festoonArc = 0.94,
-    festoonWidth = festoonArc / 5.5;
-  for (let i = 0; i < position.count; i++) {
-    let x = position.getX(i),
-      y = position.getY(i),
-      z = position.getZ(i),
-      spread = Math.min(1, Math.hypot(x, z)),
-      heading = Math.atan2(x, z),
-      fromRear = Math.PI - Math.abs(heading),
-      // eleven festoons across the rear: distance (in festoon widths) to the nearest seam between two
-      festoonPhase = fromRear / festoonWidth + 0.5,
-      toSeam = Math.min(festoonPhase - Math.floor(festoonPhase), 1 - (festoonPhase - Math.floor(festoonPhase))),
-      inFestoons = fromRear < festoonArc ? smoothstep(festoonArc, festoonArc - 0.12, fromRear) : 0,
-      seamNotch = Math.exp(-((toSeam / 0.1) ** 2)) * inFestoons,
-      frontNotch = 0.1 * Math.exp(-((heading / 0.3) ** 2)),
-      rim = (1 - frontNotch) * (1 - 0.032 * seamNotch),
-      widen = 1 + 0.14 * -Math.cos(heading),
-      nx = Math.sin(heading) * spread,
-      nz = Math.cos(heading) * spread,
-      px = halfWidth * Math.sin(heading) * widen * rim * spread,
-      pz = halfLength * Math.cos(heading) * rim * spread,
-      top = y > 0,
-      height = Math.sign(y) * Math.abs(y) * (top ? 0.034 : 0.022),
-      scutumEdge = -0.05 + 0.72 * Math.abs(nx) ** 1.7,
-      scutum = top ? smoothstep(-0.03, 0.03, nz - scutumEdge) : 0,
-      awayFromRim = smoothstep(1, 0.9, spread),
-      spot = Math.exp(-((nx / 0.17) ** 2 + ((nz - 0.08) / 0.1) ** 2)),
-      eye = Math.exp(-(((Math.abs(nx) - 0.66) / 0.05) ** 2 + ((nz - 0.33) / 0.05) ** 2)),
-      cervical = Math.exp(-(((Math.abs(nx) - (0.22 + 0.16 * (0.75 - nz))) / 0.04) ** 2)) * smoothstep(0.85, 0.55, nz) * smoothstep(0.15, 0.35, nz),
+    c = Object.fromEntries(Object.entries(TICK_COLORS).map(([name, hex]) => [name, new THREE.Color(hex)]));
+  let vertex = (at, angle, heading) => {
+    let spread = Math.sin(angle),
+      y = Math.cos(angle),
+      top = angle < Math.PI / 2 + 1e-4,
+      fromRear = Math.PI - Math.abs(Math.atan2(Math.sin(heading), Math.cos(heading))),
+      phase = fromRear / festoonWidth + 0.5,
+      toSeam = Math.min(phase - Math.floor(phase), 1 - (phase - Math.floor(phase))),
+      inFestoons = smoothstep(TICK_FESTOONS, TICK_FESTOONS - 0.1, fromRear),
+      seam = Math.exp(-((toSeam / 0.13) ** 2)) * inFestoons,
+      sin = Math.sin(heading),
+      cos = Math.cos(heading),
+      ahead = Math.exp(-((Math.atan2(sin, cos) / 0.3) ** 2)),
+      rim = (1 - 0.09 * ahead) * (1 - 0.05 * seam * smoothstep(0.8, 1, spread)),
+      nx = sin * spread,
+      nz = cos * spread,
+      px = halfWidth * sin * (0.97 - 0.2 * cos - 0.05 * cos * cos) * rim * spread,
+      pz = halfLength * cos * rim * spread,
+      height = top ? 0.031 * Math.max(0, y) ** 0.72 * (1 - 0.14 * nz) : -0.021 * Math.max(0, -y) ** 0.8,
+      scutum = top ? smoothstep(-0.025, 0.025, nz - (0.03 + 0.8 * Math.abs(nx) ** 1.9)) : 0,
+      inside = smoothstep(1, 0.9, spread),
+      spot = Math.exp(-(((nx / 0.15) ** 2 + ((nz - 0.13) / 0.095) ** 2) ** 2)),
+      eye = Math.exp(-(((Math.abs(nx) - 0.6) / 0.05) ** 2 + ((nz - 0.42) / 0.05) ** 2)),
+      cervical = Math.exp(-(((Math.abs(nx) - (0.2 + 0.18 * (0.8 - nz))) / 0.045) ** 2)) * smoothstep(0.9, 0.65, nz) * smoothstep(0.15, 0.4, nz),
       relief = 0,
       groove = 0;
     if (top) {
-      relief += 0.0045 * scutum * awayFromRim + 0.0028 * eye * scutum - 0.0016 * cervical * scutum;
+      relief += scutum * inside * (0.0052 - 0.0022 * cervical + 0.0028 * eye + 0.0012 * spot);
       let leather = 1 - scutum,
-        backGrooves =
-          Math.exp(-((nx / 0.045) ** 2)) * smoothstep(-0.25, -0.4, nz) * smoothstep(-0.98, -0.82, nz) +
-          Math.exp(-(((Math.abs(nx) - (0.3 + 0.12 * (-nz - 0.35))) / 0.04) ** 2)) * smoothstep(-0.3, -0.45, nz) * smoothstep(-0.95, -0.8, nz),
-        marginal = Math.exp(-(((spread - 0.86) / 0.025) ** 2)) * smoothstep(0.35, 0, Math.cos(heading)),
-        festoonSeam = Math.exp(-((toSeam / 0.06) ** 2)) * inFestoons * smoothstep(0.83, 0.93, spread);
-      groove = leather * Math.min(1, backGrooves + marginal + festoonSeam);
-      relief -= leather * (0.0018 * Math.min(1, backGrooves) + 0.0016 * marginal + 0.0022 * festoonSeam);
-      relief += leather * (fbm3(px * 95, 3.1, pz * 95, 3, 41) - 0.5) * 0.0022 * awayFromRim;
-      relief += scutum * (fbm3(px * 160, 7.7, pz * 160, 2, 43) - 0.5) * 0.0008 * awayFromRim;
+        back =
+          Math.exp(-((nx / 0.045) ** 2)) * smoothstep(-0.2, -0.35, nz) * smoothstep(-0.88, -0.72, nz) +
+          Math.exp(-(((Math.abs(nx) - (0.3 + 0.14 * (-nz - 0.35))) / 0.045) ** 2)) * smoothstep(-0.15, -0.32, nz) * smoothstep(-0.86, -0.7, nz),
+        marginal = Math.exp(-(((spread - 0.87) / 0.028) ** 2)) * smoothstep(0.45, 0.1, cos),
+        seams = seam * smoothstep(0.86, 0.92, spread);
+      groove = leather * Math.min(1, back + marginal + seams);
+      relief -= leather * inside * 0.0034 * Math.min(1, back);
+      relief -= leather * (0.0034 * marginal + 0.0036 * seams);
+      relief += leather * inside * (fbm3(px * 60, 3.1, pz * 95, 3, 41) * 0.0016 + 0.0006 * Math.sin(pz * 330 + 9 * Math.abs(px) + 4 * fbm3(px * 30, 1.7, pz * 30, 2, 61)) * smoothstep(0.1, 0.5, spread));
     }
-    position.setXYZ(i, px, height + relief, pz);
-    if (top && scutum > 0.5) {
+    positions.set([px, height + relief, pz], at * 3);
+    if (top) {
+      let blotch = smoothstep(-0.1, 0.5, fbm3(px * 38, 5.3, pz * 38, 3, 53));
       color
-        .set(TICK_COLORS.scutum)
-        .lerp(c(TICK_COLORS.scutumLight), smoothstep(0.45, 0.75, fbm3(px * 70, 1.3, pz * 70, 3, 47)) * 0.55)
-        .lerp(c(TICK_COLORS.bodyDark), 0.5 * cervical)
-        .lerp(c(TICK_COLORS.spot), smoothstep(0.3, 0.6, spot) * (0.85 + 0.15 * fbm3(px * 300, 2.2, pz * 300, 2, 59)))
-        .lerp(c(TICK_COLORS.eye), smoothstep(0.4, 0.8, eye));
-      gloss[i] = 1 - 0.3 * spot;
-    } else if (top) {
-      color
-        .set(TICK_COLORS.body)
-        .lerp(c(TICK_COLORS.bodyDark), 0.12 + 0.35 * smoothstep(0.4, 0.8, fbm3(px * 55, 5.3, pz * 55, 3, 53)))
-        .lerp(c(TICK_COLORS.bodyDark), 0.7 * groove + 0.25 * smoothstep(0.9, 1, spread) * (1 - 0.7 * groove))
-        .lerp(c(TICK_COLORS.scutum), 0.6 * Math.min(1, scutum * 2));
-      gloss[i] = 0.22;
+        .copy(c.body)
+        .lerp(c.bodyDark, 0.1 + 0.3 * blotch)
+        .lerp(c.bodyDark, 0.8 * groove)
+        .lerp(c.eye, 0.22 * inFestoons * smoothstep(0.88, 0.96, spread) * (1 - seam));
+      let shield = c.scutum.clone().lerp(c.scutumLight, 0.6 * smoothstep(0, 0.5, fbm3(px * 46, 1.3, pz * 46, 3, 47)) + 0.25 * smoothstep(0.75, 0.95, spread));
+      shield.lerp(c.bodyDark, 0.6 * cervical).lerp(c.eye, smoothstep(0.35, 0.8, eye)).lerp(c.spot, smoothstep(0.35, 0.65, spot));
+      color.lerp(shield, scutum);
+      gloss[at] = 0.12 * (1 - scutum) + scutum * (1 + smoothstep(0.4, 0.7, spot));
     } else {
-      color.set(TICK_COLORS.belly).lerp(c(TICK_COLORS.body), 0.4 * smoothstep(0.75, 1, spread));
-      gloss[i] = 0.12;
+      color
+        .copy(c.belly)
+        .lerp(c.body, 0.5 * smoothstep(0.7, 1, spread))
+        .lerp(c.scutum, smoothstep(0.6, 0.95, spread) * smoothstep(0.55, 0.85, cos));
+      gloss[at] = 0.1;
     }
-    colors.set([color.r, color.g, color.b], i * 3);
+    colors.set([color.r, color.g, color.b], at * 3);
+  };
+  vertex(0, 0, 0);
+  for (let ring = 1; ring < rings; ring++) {
+    let angle = ring <= topRings ? (ring / topRings) * (Math.PI / 2) : Math.PI / 2 + ((ring - topRings) / (rings - topRings)) * (Math.PI / 2);
+    for (let i = 0; i < columns; i++) vertex(1 + (ring - 1) * columns + i, angle, headings[i]);
   }
+  vertex(count - 1, Math.PI, 0);
+  for (let i = 0; i < columns; i++) {
+    let j = (i + 1) % columns,
+      last = 1 + (rings - 2) * columns;
+    index.push(0, 1 + i, 1 + j, last + i, count - 1, last + j);
+    for (let ring = 0; ring < rings - 2; ring++) {
+      let a = 1 + ring * columns,
+        b = a + columns;
+      index.push(a + i, b + i, a + j, a + j, b + i, b + j);
+    }
+  }
+  let geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geometry.setAttribute("aGloss", new THREE.BufferAttribute(gloss, 1));
-  geometry.deleteAttribute("uv");
-  geometry.deleteAttribute("normal");
-  // the sphere's seam and poles are separate vertices in the same place; join them so the shading
-  // has no visible seam
-  let joined = mergeVertices(geometry, 1e-6);
-  joined.computeVertexNormals();
-  return joined;
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
 }
-function tickGeometry({ legs = true } = {}) {
-  let parts = [tickBodyGeometry()],
-    front = (TICK_LENGTH / 2) * 0.9,
-    painted = (geometry, hex, gloss) => setGloss(paintVertices(geometry, (color) => color.set(hex)), gloss);
-  for (let { hip } of TICK_HIPS) {
-    let coxa = roundedBlob(0.03, 0.008, 0.026, 0.6, 12, 8);
-    coxa.rotateY(Math.atan2(hip.x, hip.z) * 0.6);
-    coxa.translate(hip.x * 1.05, -0.027, hip.z);
-    parts.push(painted(coxa, TICK_COLORS.coxa, 0.55));
+/* The whole animal as one skinned mesh, one draw call. Bone 0 is the body, bone 33 the mouthparts,
+   and each leg has four, one to a segment; each part is built in its own bone's frame. */
+var TICK_MOUTH_BONE = 33;
+function tickGeometry(detail) {
+  let parts = [setBone(tickBodyGeometry(detail), 0)],
+    painted = (geometry, hex, gloss, bone) => parts.push(setBone(setGloss(paintVertices(geometry, (color) => color.set(hex)), gloss), bone)),
+    fine = [0.6, 0.8, 1][detail],
+    n = (segments) => Math.round(segments * fine);
+  for (let { hip, side } of TICK_LEGS) {
+    let coxa = roundedBlob(0.026, 0.009, 0.021, 0.65, n(12), n(8));
+    coxa.rotateY(side * 0.5);
+    coxa.translate(hip.x * 0.9, hip.y, hip.z);
+    painted(coxa, TICK_COLORS.coxa, 0.6, 0);
   }
-  let base = roundedBlob(0.033, 0.013, 0.024, 0.5);
-  base.translate(0, 0.004, front + 0.018);
-  parts.push(painted(base, TICK_COLORS.mouth, 0.7));
-  // the palps: club-shaped, widening to a rounded tip, flattened top to bottom, splaying a
-  // little, with faint rings where their segments meet
+  let base = roundedBlob(0.03, 0.0125, 0.021, 0.5, n(16), n(12));
+  base.translate(0, 0.002, 0.004);
+  painted(base, TICK_COLORS.mouth, 0.9, TICK_MOUTH_BONE);
+  /* the palps: club-shaped, widening to a rounded tip, splaying a little, with faint rings where
+     their segments meet */
   for (let side of [-1, 1]) {
-    let length = 0.088,
-      profile = [];
-    for (let i = 0; i <= 16; i++) {
-      let t = i / 16,
-        radius = (0.0075 + 0.0045 * smoothstep(0, 0.7, t)) * Math.sqrt(Math.max(0, 1 - ((t - 0.06) / 0.94) ** 8)) * (1 - 0.08 * Math.exp(-(((t - 0.17) / 0.03) ** 2)) - 0.08 * Math.exp(-(((t - 0.66) / 0.03) ** 2)));
+    let length = 0.082,
+      profile = [],
+      steps = n(16);
+    for (let i = 0; i <= steps; i++) {
+      let t = i / steps,
+        radius = (0.0072 + 0.0052 * smoothstep(0, 0.65, t)) * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.06) / 0.94) ** 8)) * (1 - 0.14 * Math.exp(-(((t - 0.17) / 0.04) ** 2)) - 0.14 * Math.exp(-(((t - 0.66) / 0.04) ** 2)));
       profile.push(new THREE.Vector2(i === 0 ? 1e-4 : Math.max(radius, 1e-4), t * length));
     }
-    let palp = new THREE.LatheGeometry(profile, 12);
+    let palp = new THREE.LatheGeometry(profile, n(12));
     palp.deleteAttribute("uv");
-    palp.scale(1, 1, 0.75);
+    palp.scale(1, 1, 0.8);
     palp.rotateX(Math.PI / 2);
     palp.rotateY(side * 0.05);
-    palp.translate(side * 0.019, 0.006, front + 0.034);
-    palp.computeVertexNormals();
+    palp.translate(side * 0.0155, 0.003, 0.017);
+    weldNormals(palp);
     paintVertices(palp, (color, x, y, z) => {
-      let t = (z - front - 0.034) / length,
-        ring = Math.exp(-(((t - 0.17) / 0.025) ** 2)) + Math.exp(-(((t - 0.66) / 0.025) ** 2));
-      color
-        .set(TICK_COLORS.mouth)
-        .lerp(new THREE.Color(TICK_COLORS.scutumLight), 0.25 * smoothstep(0, 0.008, y))
-        .lerp(new THREE.Color(TICK_COLORS.legJoint), 0.35 * ring);
+      let t = (z - 0.017) / length,
+        ring = Math.exp(-(((t - 0.17) / 0.04) ** 2)) + Math.exp(-(((t - 0.66) / 0.04) ** 2));
+      color.set(TICK_COLORS.scutumLight).lerp(new THREE.Color(TICK_COLORS.legJoint), Math.min(1, 0.55 * ring + 0.3 * smoothstep(0.85, 1, t)));
     });
-    parts.push(setGloss(palp, 0.55));
+    parts.push(setBone(setGloss(palp, 0.6), TICK_MOUTH_BONE));
   }
-  // the hypostome, tapering to its tip, with rows of backward-pointing teeth underneath; and the
-  // two chelicerae lying over it
-  let hypostome = roundedBlob(0.0085, 0.0035, 0.042, 0.7, 12, 8),
+  /* the hypostome, the barbed straw between them, with rows of backward teeth */
+  let hypostome = roundedBlob(0.0085, 0.0036, 0.036, 0.7, n(12), n(8)),
     hp = hypostome.attributes.position;
   for (let i = 0; i < hp.count; i++) {
     let z = hp.getZ(i);
-    hp.setX(i, hp.getX(i) * (1 - 0.45 * smoothstep(-0.042, 0.042, z)));
+    hp.setX(i, hp.getX(i) * (1 - 0.45 * smoothstep(-0.036, 0.036, z)));
     if (hp.getY(i) < 0) hp.setY(i, hp.getY(i) - 0.0012 * Math.max(0, Math.sin(z * 900)));
   }
-  hypostome.computeVertexNormals();
-  hypostome.translate(0, -0.004, front + 0.075);
-  parts.push(painted(hypostome, 0x9a6f4c, 0.4));
-  for (let side of [-1, 1]) {
-    let chelicera = roundedBlob(0.0045, 0.0035, 0.03, 0.8, 8, 6);
-    chelicera.translate(side * 0.006, 0.006, front + 0.06);
-    parts.push(painted(chelicera, TICK_COLORS.mouth, 0.5));
-  }
-  if (legs)
-    for (let leg of TICK_HIPS) {
-      let geometry = tickLegGeometry(leg, TICK_GROUND - leg.hip.y);
-      geometry.translate(leg.hip.x, leg.hip.y, leg.hip.z);
-      parts.push(geometry);
-    }
+  weldNormals(hypostome);
+  hypostome.translate(0, -0.003, 0.048);
+  painted(hypostome, 0x8a5c3c, 0.5, TICK_MOUTH_BONE);
+  for (let leg of TICK_LEGS) parts.push(...tickLegParts(leg, detail));
   return mergeGeometries(parts);
 }
 var Tick = class {
@@ -12811,60 +14985,63 @@ var Tick = class {
       addCuticle(
         new THREE.MeshPhysicalMaterial({
           vertexColors: true,
-          roughness: 0.5,
-          clearcoat: 0.25,
-          clearcoatRoughness: 0.38,
-          sheen: 0.2,
+          roughness: 0.52,
+          clearcoat: 0.22,
+          clearcoatRoughness: 0.34,
+          sheen: 0.12,
           sheenRoughness: 0.6,
-          sheenColor: new THREE.Color(13402979),
+          sheenColor: new THREE.Color(0xcc8463),
         }),
-        { scale: 85, bump: 0.0005, tone: 0.18, key: "tick2" },
+        { scale: 66, bump: 0.0007, tone: 0.3, pit: creatureSense.detail() > 0 ? "min(vGloss * vGloss, 1.)" : "0.", key: "tick" },
       ),
     );
-    this.body = new THREE.Mesh(tickGeometry({ legs: false }), material);
-    this.body.userData.noOcclude = true;
-    this.body.castShadow = true;
+    /* The bones are not in the scene: `pose` writes each one's matrix straight in the mesh's own
+       frame, which is what a detached skinned mesh reads. */
+    this.bones = Array.from({ length: 34 }, () => new THREE.Bone());
+    this.mesh = new THREE.SkinnedMesh(tickGeometry(creatureSense.detail()), material);
+    this.mesh.bindMode = THREE.DetachedBindMode;
+    this.mesh.bind(new THREE.Skeleton(this.bones, this.bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
+    this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0.6);
+    this.mesh.userData.noOcclude = true;
+    this.mesh.castShadow = true;
     this.root = new THREE.Group();
     this.root.scale.setScalar(scale);
-    this.root.add(this.body);
-    this.group.add(this.root);
-    this.legs = [];
-    for (let leg of TICK_HIPS) {
-      let pivot = new THREE.Group(),
-        mesh = new THREE.Mesh(tickLegGeometry(leg, TICK_GROUND - leg.hip.y), material);
-      pivot.position.copy(leg.hip);
-      mesh.userData.noOcclude = true;
-      mesh.castShadow = true;
-      pivot.add(mesh);
-      this.root.add(pivot);
-      // alternate legs step together, like a walking spider's
-      this.legs.push({
-        pivot,
-        phase: (leg.index % 2 === 0) === leg.side < 0 ? 0 : 0.5,
-        side: leg.side,
-        front: leg.front,
-        lift: new THREE.Vector3().crossVectors(leg.out, UP).normalize(),
-      });
-    }
     this.root.position.y = -TICK_GROUND * scale;
-    this.shade = groundShade(0.5);
-    this.shade.scale.set(0.5 * scale, 1, 0.62 * scale);
+    this.root.add(this.mesh);
+    this.group.add(this.root);
+    this.legs = TICK_LEGS.map((leg) => ({
+      ...leg,
+      // alternate legs step together, like a walking spider's
+      phase: (leg.index % 2 === 0) === leg.side < 0 ? 0 : 0.5,
+      planted: Array.from({ length: 5 }, () => new THREE.Vector3()),
+      joints: Array.from({ length: 5 }, () => new THREE.Vector3()),
+    }));
+    this.shade = groundShade(0.62);
+    this.shade.scale.set(0.58 * scale, 1, 0.66 * scale);
     this.shade.position.y = 0.004;
     this.group.add(this.shade);
     this.travel = 0;
     this.clock = 0;
     this.last = null;
+    this.walk = 1;
     this.quest = 0;
     this.host = 0;
     this.spot = new THREE.Vector3();
+    this.up = new THREE.Vector3();
+    this.out = new THREE.Vector3();
+    this.across = new THREE.Vector3();
+    this.along = new THREE.Vector3();
+    this.over = new THREE.Vector3();
+    this.turn = new THREE.Quaternion();
+    this.pitch = new THREE.Quaternion();
   }
-  /* It walks a few steps, then stops and quests: front legs raised and slowly waving, feeling for
-     a host with the sense organs on them. Anything coming close (the pointer, a tap) is a host:
-     it stops and reaches for it. A stride is tied to the distance walked, so feet stay planted. */
+  /* It walks a few steps, then stops and quests: hind legs holding on, front of the body raised,
+     front legs up, spread and slowly waving, feeling for a host with the sense organs on their
+     tips. Anything coming close (the pointer, a tap) is a host: it stops and reaches for it. */
   update(time) {
     let dt = this.last === null ? 0 : Math.min(0.05, Math.max(0, time - this.last)),
-      alive = creatureSense.motion(),
-      walk = 1;
+      alive = creatureSense.motion();
+    this.walk = 1;
     /* coming back into the picture it starts on the near side of its round, about to stop and
        quest, so the film arrives on it mid-frame with its legs up */
     if (alive && (this.last === null || time - this.last > 1)) {
@@ -12877,137 +15054,135 @@ var Tick = class {
       this.host = dampTo(this.host, creatureSense.near(this.root.getWorldPosition(this.spot)) < 2.2 * this.scale ? 1 : 0, 3, dt);
       let resting = smoothstep(5.4, 6, this.clock) * (1 - smoothstep(8.9, 9.5, this.clock));
       this.quest = Math.max(resting, this.host);
-      walk = (1 - resting) * (1 - smoothstep(0.1, 0.6, this.host));
+      this.walk = (1 - resting) * (1 - smoothstep(0.1, 0.6, this.host));
     } else this.quest = 0;
-    this.travel += this.speed * walk * dt;
+    this.travel += this.speed * this.walk * dt;
     let angle = this.travel / this.radius;
     this.group.position.set(this.center.x + Math.cos(angle) * this.radius, this.center.y, this.center.z + Math.sin(angle) * this.radius);
     this.group.rotation.y = -angle;
-    let stride = this.travel / (0.23 * this.scale),
-      q = this.quest;
+    this.pose(time, angle);
+  }
+  /* Sets every bone. The body leans with the lie of the ground (which falls toward the lens, so
+     its back shows) while each foot stays where it was planted: a foot on the ground moves back
+     round the same circle the body is walking, and the leg bends to reach it. */
+  pose(time, angle) {
+    let { up, turn, pitch, out, over } = this,
+      q = this.quest,
+      cos = Math.cos(angle),
+      sin = Math.sin(angle),
+      stride = this.travel / (4 * TICK_STEP * this.scale),
+      round = this.radius / this.scale,
+      sway = Math.sin(time * 0.9) * 0.02 * q;
+    up.set(cos * TICK_LEAN[0] + sin * TICK_LEAN[1], 1, cos * TICK_LEAN[1] - sin * TICK_LEAN[0]).normalize();
+    turn.setFromUnitVectors(UP, up).multiply(pitch.setFromAxisAngle(this.across.set(1, 0, 0), -0.05 - 0.2 * q + Math.sin(time * 1.3) * 0.012 * q));
+    turn.multiply(pitch.setFromAxisAngle(UP, sway));
+    let body = this.bones[0].matrixWorld;
+    this.spot.set(0, TICK_GROUND + TICK_RIDE + 0.016 * q + Math.sin(stride * Math.PI * 4) * 0.0014 * this.walk, 0);
+    body.compose(this.spot, turn, UNIT);
+    this.bones[TICK_MOUTH_BONE].matrixWorld.makeRotationX(0.1 - 0.16 * q).setPosition(0, 0.002, TICK_LENGTH * 0.455).premultiply(body);
     for (let leg of this.legs) {
-      let step = gaitStep(stride + leg.phase, gaitOut),
-        swing = -leg.side * step[0] * 0.24,
-        lift = step[1] * 0.2;
-      if (leg.front && q > 0) {
-        let wave = Math.sin(time * (2.3 + 2.2 * this.host) + leg.side * 0.9);
-        swing = swing * (1 - q) + leg.side * q * (0.06 + 0.1 * wave);
-        lift = lift * (1 - q) + q * (1.05 + 0.14 * Math.sin(time * 1.7 + leg.side * 2));
+      let [hip, knee, middle, heel, foot] = leg.planted,
+        [femur, patella, tibia, tarsus] = leg.lengths,
+        step = gaitStep(stride + leg.phase, gaitOut),
+        ahead = (step[0] * TICK_STEP) / round,
+        x = leg.foot.x + round;
+      hip.copy(leg.hip).applyMatrix4(body);
+      foot.set(x * Math.cos(ahead) - leg.foot.z * Math.sin(ahead) - round, TICK_GROUND + 0.006 + step[1] * 0.045 * this.walk, x * Math.sin(ahead) + leg.foot.z * Math.cos(ahead));
+      out.set(foot.x - hip.x, 0, foot.z - hip.z).normalize();
+      heel.copy(foot).addScaledVector(out, -0.62 * tarsus);
+      heel.y += 0.78 * tarsus;
+      solveKnee(knee, hip, heel, femur, (patella + tibia) * 0.97, over.copy(out).multiplyScalar(0.25).add(UP));
+      solveKnee(middle, knee, heel, patella, tibia, over);
+      let raise = leg.index ? 0 : smoothstep(leg.side < 0 ? 0 : 0.12, leg.side < 0 ? 0.88 : 1, q);
+      this.across.crossVectors(UP, out);
+      if (raise > 0) {
+        let pace = 1 + 0.9 * this.host,
+          wave = Math.sin(time * 1.25 * pace + leg.side * 0.9),
+          azimuth = leg.side * (0.66 - 0.1 * this.host + 0.17 * wave),
+          climb = 0.98 + 0.13 * Math.sin(time * 0.83 * pace + leg.side * 2),
+          at = this.along.copy(hip);
+        for (let i = 0; i < 4; i++) {
+          let e = climb - TICK_QUEST[i] - (i === 3 ? 0.18 * wave * leg.side : 0),
+            flat = Math.cos(e) * leg.lengths[i],
+            a = azimuth * (1 - 0.12 * i);
+          at.x += Math.sin(a) * flat;
+          at.y += Math.sin(e) * leg.lengths[i];
+          at.z += Math.cos(a) * flat;
+          leg.planted[i + 1].lerp(at, raise);
+        }
+        this.across.lerp(over.set(Math.cos(azimuth), 0, -Math.sin(azimuth)), raise);
       }
-      tmpQuatA.setFromAxisAngle(UP, swing);
-      tmpQuatB.setFromAxisAngle(leg.lift, lift);
-      leg.pivot.quaternion.multiplyQuaternions(tmpQuatA, tmpQuatB);
+      /* lay each segment from joint to joint at its true length */
+      leg.joints[0].copy(hip);
+      for (let i = 0; i < 4; i++) {
+        let from = leg.joints[i],
+          along = this.along.subVectors(leg.planted[i + 1], from).normalize(),
+          side = over.copy(this.across).addScaledVector(along, -this.across.dot(along)).normalize();
+        leg.joints[i + 1].copy(from).addScaledVector(along, leg.lengths[i]);
+        this.bones[leg.bone + i].matrixWorld.makeBasis(side, along, up.crossVectors(side, along)).setPosition(from);
+      }
     }
-    this.root.rotation.x = -0.1 * q;
-    this.root.position.y = -TICK_GROUND * this.scale + Math.abs(Math.sin(stride * Math.PI * 2)) * 0.004 + 0.012 * q;
   }
 };
+/* How far the ground tips under the tick, as a slope along world x and z (toward the lens), and
+   how much lower each segment of a raised front leg points than the femur (radians). */
+var TICK_LEAN = [-0.13, 0.165],
+  TICK_QUEST = [0, 0.28, 0.6, 0.9],
+  UNIT = new THREE.Vector3(1, 1, 1);
 function antGeometry(s = 1) {
-  let t = [],
+  let parts = [],
     e = (c) => Math.max(5, Math.round(c * s)),
-    n = (c, u) => ((c.userData.id = u), c),
-    o = blob({
-      rx: 0.064,
-      ry: 0.044,
-      rz: 0.068,
-      w: e(20),
-      h: e(14),
-      noiseAmp: 0,
-      deform: (c) => {
-        c.x *= 1 - 0.28 * Math.max(0, c.z / 0.068);
-        if (c.z < -0.03 && Math.abs(c.x) < 0.02 && c.y > 0) c.z += 0.008;
-      },
-    });
-  o.translate(0, 0.004, 0.175);
-  t.push(n(o, 0));
-  for (let c of [-1, 1]) {
-    let u = new THREE.SphereGeometry(0.014, 8, 6);
-    u.scale(0.8, 1, 1.15);
-    u.translate(0.058 * c, 0.012, 0.17);
-    t.push(n(u, 3));
-    let d = blob({
-      rx: 0.022,
+    red = new THREE.Color(0.36, 0.155, 0.075),
+    dark = new THREE.Color(0.12, 0.062, 0.045),
+    add = (geometry, paint) => {
+      for (let name of Object.keys(geometry.attributes)) if (!["position", "normal", "uv"].includes(name)) geometry.deleteAttribute(name);
+      paintVerticesSrgb(geometry, paint);
+      parts.push(geometry);
+    },
+    ball = (rx, ry, rz, w, h, x, y, z, paint, deform) => add(blob({ rx, ry, rz, w, h, noiseAmp: 0, deform }).translate(x, y, z), paint);
+  ball(0.066, 0.044, 0.07, e(18), e(12), 0, 0.004, 0.194, (u, d) => d.copy(red).lerp(dark, 0.35 * smoothstep(0.22, 0.26, u.z)), (c) => {
+    c.x *= 1.08 - 0.34 * smoothstep(-0.03, 0.07, c.z);
+    if (c.z < -0.03) c.z += 0.016 * Math.exp(-((c.x / 0.02) ** 2));
+  });
+  for (let side of [-1, 1]) {
+    ball(0.011, 0.014, 0.016, e(7), e(6), 0.06 * side, 0.014, 0.196, (u, d) => d.setRGB(0.04, 0.03, 0.03));
+    let jaw = blob({
+      rx: 0.02,
       ry: 0.008,
       rz: 0.03,
-      w: e(8),
-      h: e(6),
+      w: e(7),
+      h: e(5),
       noiseAmp: 0,
-      deform: (p) => {
-        p.x *= 1 - 0.5 * Math.max(0, p.z / 0.03);
+      deform: (c) => {
+        c.x *= 1 - 0.6 * smoothstep(0, 0.03, c.z);
       },
     });
-    d.rotateY(-0.65 * c);
-    d.translate(0.022 * c, -0.012, 0.248);
-    t.push(n(d, 4));
+    jaw.rotateY(-0.65 * side);
+    jaw.translate(0.022 * side, -0.012, 0.266);
+    add(jaw, (u, d) => d.setRGB(0.2, 0.085, 0.04));
   }
-  let r = blob({
-    rx: 0.036,
-    ry: 0.04,
-    rz: 0.075,
-    w: e(18),
-    h: e(12),
-    noiseAmp: 0,
-    deform: (c) => {
-      if (c.y > 0) c.y *= 1.15 + 0.25 * Math.exp(-(((c.z - 0.035) / 0.03) ** 2)) - 0.35 * Math.exp(-(((c.z + 0.01) / 0.015) ** 2));
-      if (c.z > 0.04) c.x *= 1.12;
-    },
+  ball(0.035, 0.036, 0.086, e(16), e(12), 0, 0.012, 0.046, (u, d) => d.copy(red).multiplyScalar(u.y < 0 ? 0.75 : 1), (c) => {
+    let dip = Math.exp(-(((c.z + 0.012) / 0.014) ** 2));
+    c.x *= (1 + 0.2 * smoothstep(0.01, 0.05, c.z)) * (1 - 0.2 * dip);
+    if (c.y > 0) c.y *= 1 + 0.42 * Math.exp(-(((c.z - 0.034) / 0.03) ** 2)) - 0.45 * dip - 0.1 * smoothstep(-0.02, -0.08, c.z);
   });
-  r.translate(0, 0.012, 0.052);
-  t.push(n(r, 1));
-  let a = new THREE.SphereGeometry(0.02, 10, 8);
-  a.scale(1, 1.45, 0.62);
-  a.translate(0, 0.02, -0.04);
-  t.push(n(a, 1));
-  let i = new THREE.CylinderGeometry(0.008, 0.008, 0.05, 6, 1, true);
-  i.rotateX(Math.PI / 2);
-  i.translate(0, 0.004, -0.035);
-  t.push(n(i, 1));
-  let h = blob({
-    rx: 0.074,
-    ry: 0.064,
-    rz: 0.1,
-    w: e(22),
-    h: e(16),
-    noiseAmp: 0,
-    deform: (c) => {
-      let u = (0.1 - c.z) / 0.05;
-      if (u > 0.4 && u < 3.6) {
-        let d = u % 1,
-          p = 1 + 0.035 * (d - 0.5) * (d < 0.92 ? 1 : -6);
-        c.x *= p;
-        c.y *= p;
-      }
-    },
+  let stalk = new THREE.CylinderGeometry(0.0085, 0.0085, 0.07, 5, 1, true);
+  stalk.rotateX(Math.PI / 2);
+  stalk.translate(0, 0.003, -0.056);
+  add(stalk, (u, d) => d.copy(red).multiplyScalar(0.7));
+  ball(0.021, 0.032, 0.0125, e(10), e(8), 0, 0.02, -0.054, (u, d) => d.copy(red), (c) => {
+    if (c.y > 0) c.z *= 1 - 0.4 * (c.y / 0.032);
   });
-  h.translate(0, 0.018, -0.155);
-  t.push(n(h, 2));
-  for (let c of t)
-    for (let u of Object.keys(c.attributes)) {
-      if (!["position", "normal", "uv"].includes(u)) c.deleteAttribute(u);
-    }
-  let l = t.map((c) => {
-    let u = c.index ? c.toNonIndexed() : c;
-    u.userData.id = c.userData.id;
-    return u;
+  ball(0.071, 0.06, 0.098, e(20), e(14), 0, 0.018, -0.174, (u, d) => {
+    let ring = ((0.1 - (u.z + 0.174)) / 0.05) % 1;
+    d.copy(dark).lerp(red, 0.3 * smoothstep(0.75, 0.9, ring) + 0.25 * smoothstep(-0.12, -0.08, u.z)).multiplyScalar(ring > 0.92 ? 0.5 : 1);
+  }, (c) => {
+    let ring = (0.1 - c.z) / 0.05;
+    let p = (1 - 0.28 * smoothstep(-0.02, -0.1, c.z)) * (ring > 0.4 && ring < 3.6 ? 1 + 0.035 * ((ring % 1) - 0.5) : 1);
+    c.x *= p;
+    c.y *= p;
   });
-  for (let c of l)
-    paintVerticesSrgb(c, (u, d) => {
-      let p = c.userData.id;
-      if (p === 3) {
-        d.setRGB(0.05, 0.04, 0.035);
-        return;
-      }
-      if (p === 4) {
-        d.setRGB(0.22, 0.1, 0.05);
-        return;
-      }
-      d.setRGB(0.13, 0.065, 0.04);
-      if (p === 2) {
-        d.setRGB(0.075, 0.048, 0.035);
-        if (((0.1 - (u.z + 0.155)) / 0.05) % 1 > 0.86) d.multiplyScalar(0.55);
-      }
-    });
-  return mergeGeometries(l, false);
+  return mergeGeometries(parts, false);
 }
 var AntColony = class {
   constructor({ count: t = 60, trail: e, seed: n = 3, shadows: o = true, scale: r = 1, scouts: a = 6, scoutArea: i = null, detail: h = 1, nest: ns = null } = {}) {
@@ -13015,10 +15190,10 @@ var AntColony = class {
     this.trail = e;
     this.scale = r;
     let l = insectMaterial({
-        color: 10527400,
+        color: 0xc8c4c0,
         vertexColors: true,
         roughness: 0.46,
-        clearcoat: 0.36,
+        clearcoat: 0.32,
         clearcoatRoughness: 0.24,
         hair: 0.3,
         sheenColor: 9071184,
@@ -13030,7 +15205,7 @@ var AntColony = class {
       }),
       c = addTranslucence(
         insectMaterial({
-          color: 2693648,
+          color: 0x44230f,
           roughness: 0.42,
           clearcoat: 0.25,
           hair: 0.3,
@@ -13229,17 +15404,18 @@ var AntColony = class {
         /* antennae: always feeling about; reaching forward and flickering fast while two ants meet */
         let b = noise1d(e * 3 + c.seed + m, 17) * 0.05,
           tap = c.turn * Math.sin(e * 26 + m * 1.3 + c.seed) * 0.028,
-          S = this._t.set(0.018 * m, 0.02, 0.215),
-          M = this._k.set(0.075 * m, 0.075, 0.2),
-          g = this._a.set(0.1 * m * (1 - 0.3 * c.turn) + b * 0.5, 0.07, 0.29 + b * 0.5 + 0.02 * c.turn),
+          /* the long scape out to the elbow, then the whip forward, thickening to its tip */
+          S = this._t.set(0.018 * m, 0.024, 0.236),
+          M = this._k.set(0.108 * m, 0.07, 0.226),
+          g = this._a.set(0.122 * m * (1 - 0.3 * c.turn) + b * 0.5, 0.07, 0.305 + b * 0.5 + 0.02 * c.turn),
           T = this._f.set(0.115 * m * (1 - 0.55 * c.turn) + b + tap, 0.035 + 0.02 * c.turn + tap * 0.5, 0.37 + b + 0.05 * c.turn);
         S.applyMatrix4(this._mb);
         M.applyMatrix4(this._mb);
         g.applyMatrix4(this._mb);
         T.applyMatrix4(this._mb);
-        this._setSeg(h++, S, M, 0.62);
-        this._setSeg(h++, M, g, 0.5);
-        this._setSeg(h++, g, T, 0.62);
+        this._setSeg(h++, S, M, 0.72);
+        this._setSeg(h++, M, g, 0.62);
+        this._setSeg(h++, g, T, 0.82);
       }
     }
     this.bodies.instanceMatrix.needsUpdate = true;
@@ -13257,16 +15433,122 @@ var AntColony = class {
     this.legs.setMatrixAt(t, this._m.compose(this._s3.copy(e).addScaledVector(r, -h), this._q, this._d.set(i, a + h * 2, i)));
   }
 };
+/* Where in the film each creature can be tagged. At 0.112 the recluse is far off, and on a phone it
+   is a few dots: there the tag goes to the cellar spider in the web above it instead. The mosquito
+   is tagged where it lands; at the ticks (0.458) it flies out of the picture straight away. */
 var CREATURE_STOPS = {
   recluse: [0.08, 0.112],
-  cellar: [0.14],
+  cellar: [0.112, 0.14],
   funnel: [0.192],
   wasps: [0.262, 0.315],
-  mosquito: [0.458, 0.537],
+  mosquito: [0.537],
   tick: [0.458],
   larvae: [0.537],
   ants: [0.612, 0.632, 0.672, 0.684],
 };
+/* About how far each creature's body reaches from its middle, in centimetres. */
+var CREATURE_REACH = { recluse: 1.6, cellar: 4, funnel: 3, wasps: 1, mosquito: 0.6, tick: 0.6, larvae: 1.8, ants: 0.5 };
+/* Can the visitor really see the animal the ring is on? The picture's own depth says: a few spots on
+   the animal are compared with what was drawn there, so a blade of grass, a log or the bucket's wall
+   in front of it counts, whatever it is. One draw of 16 by 1 pixels, five times a second and only
+   while the film rests on a creature, read back later so the page never waits for the graphics chip.
+   The last pixel checks the reading itself: if nothing at all seems far away, it isn't trusted. */
+var SIGHT_SLOTS = 16;
+var SightCheck = class {
+  constructor(engine) {
+    this.engine = engine;
+    this.busy = false;
+    this.count = 0;
+    this.shares = new Float32Array(SIGHT_SLOTS);
+    this.pixels = new Uint8Array(SIGHT_SLOTS * 4);
+    this.spots = Array.from({ length: SIGHT_SLOTS }, () => new THREE.Vector4());
+    this.target = new THREE.WebGLRenderTarget(SIGHT_SLOTS, 1, { depthBuffer: false });
+    this.quad = new FullScreenQuad(
+      new THREE.ShaderMaterial({
+        uniforms: {
+          tDepth: { value: null },
+          spots: { value: this.spots },
+          near: { value: 1 },
+          far: { value: 2 },
+          aspect: { value: 1 },
+        },
+        vertexShader: "void main() { gl_Position = vec4(position.xy, 0., 1.); }",
+        fragmentShader: `uniform sampler2D tDepth; uniform vec4 spots[${SIGHT_SLOTS}]; uniform float near, far, aspect;
+          float clear(vec2 uv, float dist) {
+            float d = texture2D(tDepth, uv).x;
+            return step(dist, near * far / max(far - d * (far - near), 1e-6));
+          }
+          void main() {
+            vec4 s = spots[int(gl_FragCoord.x)];
+            vec2 r = vec2(s.w / aspect, s.w);
+            float seen = clear(s.xy, s.z) * 2. + clear(s.xy + r * vec2(1., 0.), s.z) + clear(s.xy - r * vec2(1., 0.), s.z)
+              + clear(s.xy + r * vec2(0., 1.), s.z) + clear(s.xy - r * vec2(0., 1.), s.z);
+            gl_FragColor = vec4(seen / 6., 0., 0., 1.);
+          }`,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+  }
+  begin() {
+    this.count = 0;
+  }
+  /* a spot on the screen (0 to 1, y up), how far off anything there has to be, and how wide to look */
+  add(x, y, dist, spread) {
+    if (this.count >= SIGHT_SLOTS - 1) return -1;
+    this.spots[this.count].set(x, y, dist, spread);
+    return this.count++;
+  }
+  ask(done) {
+    let e = this.engine,
+      r = e.renderer,
+      u = this.quad.material.uniforms,
+      finish = (ok) => {
+        let trust = ok && this.pixels[(SIGHT_SLOTS - 1) * 4] > 0;
+        for (let i = 0; i < this.count; i++) this.shares[i] = trust ? this.pixels[i * 4] / 255 : 1;
+        this.busy = false;
+        done();
+      };
+    this.busy = true;
+    this.spots[SIGHT_SLOTS - 1].set(0.5, 0.5, e.camera.near * 1.2, 0.25);
+    u.tDepth.value = e.mainTarget.depthTexture;
+    u.near.value = e.camera.near;
+    u.far.value = e.camera.far;
+    u.aspect.value = e.width / e.height;
+    r.setRenderTarget(this.target);
+    this.quad.render(r);
+    /* stepped by hand (testing) there is no later: read it at once */
+    if (!e.raf) r.readRenderTargetPixels(this.target, 0, 0, SIGHT_SLOTS, 1, this.pixels);
+    r.setRenderTarget(null);
+    if (!e.raf) finish(true);
+    else
+      r.readRenderTargetPixelsAsync(this.target, 0, 0, SIGHT_SLOTS, 1, this.pixels).then(
+        () => finish(true),
+        () => finish(false),
+      );
+  }
+};
+/* The ring and the animal it is on. Alone, a creature is its own mark. In a colony (wasps, ants,
+   larvae) the ring takes one animal that is in clear view near the middle of the picture and stays
+   with it; it moves to another only when that one has left the picture or has been out of sight for
+   more than a moment, in one short glide. With nothing in view it waits. */
+var MARK_PICKS = 6,
+  MARK_LOOK = 0.2,
+  MARK_PATIENCE = 0.7,
+  MARK_GLIDE = 0.55;
+var creatureMark = () => ({
+  at: -1,
+  spot: new THREE.Vector3(),
+  from: new THREE.Vector3(),
+  glide: 1,
+  shown: false,
+  live: false,
+  hidden: 0,
+  out: 0,
+  rest: 0,
+  picks: Array.from({ length: MARK_PICKS }, () => ({ i: -1, score: 0, slot: -1, seen: 0 })),
+  fresh: false,
+});
 function crackStrip(s, t, e, n) {
   let o = [],
     r = [],
@@ -13304,6 +15586,192 @@ function portraitPull(s, t) {
   let e = Math.min(1, (0.72 - t) / 0.26);
   return 1 + (s - 1) * e;
 }
+/* Things spread over the whole yard and drawn as one (the lawn's blades, the trees' leaves, the
+   ridge caps) are in view if any one of them is, so all of them were drawn, every time. This cuts
+   such a set into neighbourhoods that can be left out one by one. Nothing about the picture changes. */
+function splitInstances(set) {
+  let shape = set.geometry,
+    attributes = Object.values(shape.attributes),
+    triangles = (shape.index ? shape.index.count : shape.attributes.position.count) / 3;
+  if (!set.isInstancedMesh || !set.frustumCulled || set.children.length || set.userData.dynamic || attributes.some((a) => a.isInstancedBufferAttribute)) return [set];
+  let at = set.instanceMatrix.array,
+    parts = [],
+    cut = (list) => {
+      let low = [1 / 0, 1 / 0, 1 / 0],
+        high = [-1 / 0, -1 / 0, -1 / 0];
+      for (let i of list)
+        for (let k = 0; k < 3; k++) {
+          let v = at[i * 16 + 12 + k];
+          if (v < low[k]) low[k] = v;
+          if (v > high[k]) high[k] = v;
+        }
+      let span = high.map((v, k) => v - low[k]),
+        size = Math.max(...span),
+        axis = span.indexOf(size),
+        load = list.length * triangles;
+      if (load <= 2500 || size <= 120 || (load <= 12e3 && size <= 800)) {
+        parts.push(list);
+        return;
+      }
+      let middle = low[axis] + size / 2;
+      cut(list.filter((i) => at[i * 16 + 12 + axis] <= middle));
+      cut(list.filter((i) => at[i * 16 + 12 + axis] > middle));
+    };
+  cut(Array.from({ length: set.count }, (v, i) => i));
+  if (parts.length < 2) return [set];
+  let meshes = parts.map((list) => {
+    let mesh = new THREE.InstancedMesh(shape, set.material, list.length),
+      copy = (from, to, n) => list.forEach((i, k) => to.set(from.subarray(i * n, i * n + n), k * n));
+    copy(at, mesh.instanceMatrix.array, 16);
+    if (set.instanceColor) {
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3);
+      copy(set.instanceColor.array, mesh.instanceColor.array, 3);
+    }
+    for (let k of ["name", "visible", "castShadow", "receiveShadow", "renderOrder", "customDepthMaterial"]) mesh[k] = set[k];
+    mesh.position.copy(set.position);
+    mesh.quaternion.copy(set.quaternion);
+    mesh.scale.copy(set.scale);
+    Object.assign(mesh.userData, set.userData);
+    return mesh;
+  });
+  set.parent.add(...meshes);
+  set.removeFromParent();
+  return meshes;
+}
+/* What stands still in the scene but can't be seen from where the camera is right now: outside the
+   frame, hidden behind the house (most of the back yard from the street, and the other way round),
+   or so far off that it is much smaller than a pixel (the litter by the woodpile, seen from the road).
+   Those are left out of the picture as it is drawn and put straight back, so nothing else needs to
+   know. All three tests err on the side of drawing, so nothing can pop in or out. */
+var Unseen = class {
+  constructor(groups, key) {
+    this.key = key;
+    this.lamp = new THREE.PerspectiveCamera();
+    this.items = [];
+    this.out = [];
+    this.frustum = new THREE.Frustum();
+    this.lit = new THREE.Frustum();
+    this.matrix = new THREE.Matrix4();
+    this.box = new THREE.Box3();
+    /* What blocks the view: the four walls, and a sheet standing lengthwise inside the house up to
+       the ridge (to see across it, a line of sight must have come in through a wall or the roof).
+       Corners counted round each one, with the way each faces; the sheet counts from both sides. */
+    let { x0, x1, z0, z1, wallTop, ridge } = HOUSE,
+      wall = (ax, az, bx, bz, nx, nz, top) => ({ nx, nz, x: ax, z: az, corners: [[ax, 0, az], [bx, 0, bz], [bx, top, bz], [ax, top, az]].map((c) => new THREE.Vector3(...c)) });
+    this.walls = [
+      wall(x0, z1, x1, z1, 0, 1, wallTop),
+      wall(x1, z0, x0, z0, 0, -1, wallTop),
+      wall(x0, z0, x0, z1, -1, 0, wallTop),
+      wall(x1, z1, x1, z0, 1, 0, wallTop),
+      wall(x0, 0, x1, 0, 0, 1, ridge - 4),
+      wall(x0, 0, x1, 0, 0, -1, ridge - 4),
+    ];
+    this.planes = this.walls.map(() => [0, 1, 2, 3, 4].map(() => new THREE.Plane()));
+    this.facing = [];
+    for (let group of groups) {
+      group.updateMatrixWorld(true);
+      group.traverse((o) => this.add(o));
+    }
+  }
+  add(mesh) {
+    let shape = mesh.geometry,
+      /* sets placed by their own attributes, not by a matrix each, can't be measured from here */
+      still = (o) =>
+        o.isMesh && !o.isSkinnedMesh && o.frustumCulled && !o.userData.dynamic && !o.geometry.isInstancedBufferGeometry && !Object.values(o.geometry.attributes).some((a) => a.isInstancedBufferAttribute);
+    if (!still(mesh) || !mesh.children.every((o) => still(o) && !o.children.length)) return;
+    /* a hand-written shader may draw outside its shape; the web threads only widen to a hair */
+    let radius = shape.attributes.aRad;
+    if (mesh.material.isShaderMaterial && !radius) return;
+    let box = new THREE.Box3();
+    for (let o of [mesh, ...mesh.children]) {
+      let from = o.isInstancedMesh ? o : o.geometry;
+      if (!from.boundingBox) from.computeBoundingBox();
+      box.union(this.box.copy(from.boundingBox).applyMatrix4(o.matrixWorld)); // the dew on a web goes with it
+    }
+    /* room for blades leaning in the wind */
+    box.expandByScalar(mesh.isInstancedMesh ? 8 : 1);
+    this.items.push({
+      mesh,
+      box,
+      at: mesh.matrixWorld.clone(),
+      center: box.getCenter(new THREE.Vector3()),
+      size: box.min.distanceTo(box.max),
+      thread: radius ? radius.array.reduce((a, b) => Math.max(a, b), 0) : 0,
+      piece: mesh.isInstancedMesh ? this.pieceSize(mesh) : 0,
+    });
+  }
+  /* how big the biggest single piece of a scattered set is */
+  pieceSize(mesh) {
+    let m = mesh.instanceMatrix.array,
+      most = 0;
+    for (let i = 0; i < mesh.count * 16; i += 16) for (let k = 0; k < 12; k += 4) most = Math.max(most, m[i + k] ** 2 + m[i + k + 1] ** 2 + m[i + k + 2] ** 2);
+    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+    return 2 * mesh.geometry.boundingSphere.radius * Math.sqrt(most);
+  }
+  behindHouse(box) {
+    for (let planes of this.facing) {
+      let inside = true;
+      for (let k = 0; inside && k < 5; k++) {
+        let { normal: n, constant: c } = planes[k];
+        inside = n.x * (n.x > 0 ? box.min.x : box.max.x) + n.y * (n.y > 0 ? box.min.y : box.max.y) + n.z * (n.z > 0 ? box.min.z : box.max.z) + c > 0;
+      }
+      if (inside) return true;
+    }
+    return false;
+  }
+  hide(camera, height) {
+    camera.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    let eye = camera.position,
+      zoom = camera.projectionMatrix.elements[5] * height * 0.5; // pixels per unit, one unit away
+    this.facing.length = 0;
+    this.walls.forEach((w, i) => {
+      if ((eye.x - w.x) * w.nx + (eye.z - w.z) * w.nz < 4) return;
+      let planes = this.planes[i],
+        c = w.corners;
+      for (let k = 0; k < 4; k++) {
+        planes[k].setFromCoplanarPoints(eye, c[k], c[(k + 1) % 4]);
+        if (planes[k].distanceToPoint(c[(k + 2) % 4]) < 0) planes[k].negate();
+      }
+      planes[4].normal.set(-w.nx, 0, -w.nz);
+      planes[4].constant = w.x * w.nx + w.z * w.nz - 40; // the panes, frames and curtains just inside a window do show
+      this.facing.push(planes);
+    });
+    /* what throws a shadow into the picture has to stay, seen or not */
+    let { key, lamp, lit } = this;
+    lamp.fov = (key.angle * 360) / Math.PI;
+    lamp.near = key.shadow.camera.near;
+    lamp.far = key.shadow.camera.far;
+    lamp.updateProjectionMatrix();
+    lamp.position.copy(key.position);
+    lamp.lookAt(key.target.position);
+    lamp.updateMatrixWorld();
+    lit.setFromProjectionMatrix(this.matrix.multiplyMatrices(lamp.projectionMatrix, lamp.matrixWorldInverse));
+    for (let i of this.items) {
+      let mesh = i.mesh;
+      if (!mesh.visible || i.moved || (mesh.castShadow && lit.intersectsBox(i.box))) continue;
+      if (!mesh.matrixWorld.equals(i.at)) {
+        i.moved = true; // it doesn't stand still after all
+        continue;
+      }
+      let away = Math.max(1, eye.distanceTo(i.center) - i.size / 2);
+      if (
+        (i.size * zoom) / away < 0.5 ||
+        (i.piece && (i.piece * zoom) / away < 0.1) ||
+        (i.thread && (i.thread * zoom) / away < 4e-4) || // thinner than this, the web shader draws nothing
+        !this.frustum.intersectsBox(i.box) ||
+        this.behindHouse(i.box)
+      ) {
+        mesh.visible = false;
+        this.out.push(mesh);
+      }
+    }
+  }
+  restore() {
+    for (let mesh of this.out) mesh.visible = true;
+    this.out.length = 0;
+  }
+};
 var World = class {
   constructor(t) {
     this.engine = t;
@@ -13328,6 +15796,9 @@ var World = class {
     this._v2 = new THREE.Vector3();
     this._v3 = new THREE.Vector3();
     this._look = new THREE.Vector3();
+    this._mk = new THREE.Matrix4();
+    this.marks = Object.fromEntries(Object.keys(CREATURE_STOPS).map((e) => [e, creatureMark()]));
+    this.sight = new SightCheck(t);
     this._r = new THREE.Vector3();
     this._u = new THREE.Vector3();
     this._f = new THREE.Vector3();
@@ -13348,6 +15819,7 @@ var World = class {
     n.fog = new THREE.FogExp2(fogColor(), 75e-6);
     this.sky = makeSky();
     n.add(this.sky);
+    this.sky.renderOrder = 50; // after everything solid: the sky is costly, so only what shows of it is worked out
     this.skyEnv = new SkyEnvironment(o, this.sky.material.uniforms, e.tier === "high" ? 128 : 64);
     n.environment = this.skyEnv.update(0, {
       force: true,
@@ -13696,6 +16168,7 @@ var World = class {
       }),
     ];
     for (let w of this.motes) n.add(w.points);
+    await this.bake; // its download runs alongside the build
     if (getLightBake()) {
       this.bakeStrength = {
         world: {
@@ -13758,8 +16231,39 @@ var World = class {
     this.fireflies = [this.motes[3], this.motes[4]];
     this.air = new DuskAir(this, e);
     this.life = buildYardLife(this);
+    this.settle();
     this.ready = true;
     await i("Done");
+  }
+  /* The last step of the build: the same scene, arranged so that a frame costs less to draw. */
+  settle() {
+    let { house, grounds, delta, bucket, nest, contacts, cracks, key } = this,
+      named = new Set([house, grounds].flatMap((o) => Object.values(o)));
+    for (let group of [house.group, grounds.group]) {
+      let sets = [];
+      group.traverse((o) => {
+        if (o.isInstancedMesh && !named.has(o)) sets.push(o);
+      });
+      for (let set of sets) {
+        let parts = splitInstances(set),
+          i = grounds.grass.findIndex((k) => k.mesh === set);
+        if (i >= 0) grounds.grass.splice(i, 1, ...parts.map((mesh) => ({ ...grounds.grass[i], mesh })));
+      }
+    }
+    /* Webs and wings are single sheets. Seen-from-both-sides see-through materials are drawn twice
+       by default (the backs, then the fronts) and set up again both times; once gives the same. */
+    this.scene.traverse((o) => {
+      for (let m of [].concat(o.material || [])) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true;
+    });
+    this.engine.unseen = new Unseen([house.group, grounds.group, delta.group, bucket.group, nest, contacts, cracks], key);
+  }
+  /* Whether any part of a ball around a point is in the picture, and more than a few pixels of it. */
+  sees(x, y, z, radius) {
+    let s = this._ball || (this._ball = new THREE.Sphere()),
+      e = this.camera;
+    s.center.set(x, y, z);
+    s.radius = radius;
+    return radius * e.projectionMatrix.elements[5] * this.engine.height > 16 * e.position.distanceTo(s.center) && this._view.intersectsSphere(s);
   }
   waspAnchor(t, e) {
     let n = NEST.pos,
@@ -13879,6 +16383,7 @@ var World = class {
       this._shiftDirty = false;
     }
     i.updateMatrixWorld();
+    (this._view || (this._view = new THREE.Frustum())).setFromProjectionMatrix((this._pv || (this._pv = new THREE.Matrix4())).multiplyMatrices(i.projectionMatrix, i.matrixWorldInverse));
     lawnSnap.value.set(Math.round(i.position.x / 110) * 110, Math.round(i.position.z / 110) * 110);
     let g = h.r;
     if (c > 0 && this.spider) g += (i.position.distanceTo(this.spider.group.getWorldPosition(this._v2)) - g) * c;
@@ -13940,7 +16445,8 @@ var World = class {
       let U = h.r < 150 && n > 0.6 && n < 0.7;
       if (U !== this.colony.bodies.castShadow) this.colony.bodies.castShadow = this.colony.legs.castShadow = U;
     }
-    if (q) {
+    /* the spider and the wasps on the comb live on the spot, so they only move while in the picture */
+    if (q && (c > 0 || this.sees(SPIDER_SITE.anchor[0], SPIDER_SITE.slab.top, SPIDER_SITE.anchor[2], 24))) {
       let U = r && this._pointerActive ? this.pointerOn(SPIDER_SITE.slab.top) : null;
       this.spider.update(k, A, U, 1);
     }
@@ -13959,7 +16465,7 @@ var World = class {
         U = this._att.copy(this.ray.ray.direction).multiplyScalar(N).add(this.ray.ray.origin);
       }
       this.wasp.update(k, A, U, 1);
-      if (loopWindow(n, 0.14, 0.16, 0.36, 0.38) > 0) this.colony3.update(k, A, r ? 1 : 0.15);
+      if (loopWindow(n, 0.14, 0.16, 0.36, 0.38) > 0 && this.sees(...NEST.pos, 60)) this.colony3.update(k, A, r ? 1 : 0.15);
     }
     if (
       (r && this.grounds.cellar && loopWindow(n, 0.1, 0.115, 0.175, 0.2) > 0 && animateCellarSpider(this.grounds.cellar, A),
@@ -14080,6 +16586,7 @@ var World = class {
       .multiplyScalar(0.06 + 0.94 * a)
       .add(this._glass || (this._glass = new THREE.Color(0.28, 0.27, 0.25)));
     this.grounds.nbWin.color.copy(this.nbBase).multiplyScalar(0.05 + 0.95 * a);
+    this.grounds.streetLamp.value = smoothstep(0.85, 0.955, t.tod);
     for (let u of this.fireflies || []) u.uniforms.opacity.value = 0.75 * Math.max(0, (t.tod - 0.7) / 0.3);
     let i = this._sunW || (this._sunW = new THREE.Vector3()),
       h = this._v.setFromMatrixColumn(e.matrixWorld, 2).negate(),
@@ -14102,7 +16609,26 @@ var World = class {
     this._plane.constant = -t;
     return this.ray.ray.intersectPlane(this._plane, this._att);
   }
+  /* Where a creature is, for the camera to lean toward while its page is open. A colony gives the
+     animal the ring was on, held where it was; the wasps give their nest. */
   bugPosition(t, e, n) {
+    switch (t) {
+      case "wasps":
+        return n.set(NEST.pos[0], NEST.pos[1] - 4, NEST.pos[2]);
+      case "larvae":
+      case "ants":
+        return n.copy(this.marks[t].spot);
+    }
+    return this.animalAt(t, 0, n);
+  }
+  animalCount(t) {
+    if (t === "ants") return this.colony.ants.length;
+    if (t === "wasps") return this.colony3.members.length + 1;
+    if (t === "larvae") return this.bucket.larvae.count;
+    return 1;
+  }
+  /* the middle of one animal's body, where it stands in this very frame */
+  animalAt(t, e, n) {
     switch (t) {
       case "recluse":
         this.spider.group.getWorldPosition(n);
@@ -14112,60 +16638,184 @@ var World = class {
         return n.set(-611, 40.5, -338);
       case "funnel":
         return n.set(HOUSE.x0 + 11, 268.5, -414.3);
-      case "wasps":
-        return n.set(NEST.pos[0], NEST.pos[1] - 4, NEST.pos[2]);
       case "mosquito":
         return this.hero.group.getWorldPosition(n);
       case "tick":
         return this.tick.root.getWorldPosition(n);
+      case "wasps":
+        return n.copy((this.colony3.members[e]?.w ?? this.wasp).position);
       case "larvae":
-        return n.set(YARD.bucket[0] - 1, WATER_LEVEL - 1.5, YARD.bucket[2] - 5);
+        this.bucket.larvae.getMatrixAt(e, this._mk);
+        return n.set(0, -0.4, 0).applyMatrix4(this._mk);
       case "ants": {
-        let o = [
-            [0.612, 60, 1, -797],
-            [0.632, 103, 2.5, -664],
-            [0.672, 172.5, 35, -401],
-            [0.684, 171, 14, -410],
-          ],
-          r = 0;
-        for (let c = 1; c < o.length; c++) {
-          if (Math.abs(e - o[c][0]) < Math.abs(e - o[r][0])) r = c;
-        }
-        let a = this._v3.set(o[r][1], o[r][2], o[r][3]),
-          i = this._trailPts || (this._trailPts = this.colony.trail.curve.getSpacedPoints(400)),
-          h = i[0],
-          l = 1 / 0;
-        for (let c of i) {
-          let u = c.distanceToSquared(a);
-          if (u < l) {
-            l = u;
-            h = c;
-          }
-        }
-        return n.copy(h);
+        let o = this.colony.ants[e];
+        return n.copy(o.pos).addScaledVector(o.up, 0.085 * this.colony.scale);
       }
     }
     return n;
   }
-  projectBugs(t, e, n, o, r = {}) {
-    let a = this._v;
-    for (let i in CREATURE_STOPS) {
-      let h =
-        r[i] ||
-        (r[i] = {
-          x: 0,
-          y: 0,
-          on: false,
-        });
-      h.on = false;
-      if (!(!o || !CREATURE_STOPS[i].some((l) => Math.abs(n - l) < 0.004))) {
-        this.bugPosition(i, n, a).project(this.camera);
-        h.x = (a.x * 0.5 + 0.5) * t;
-        h.y = (-a.y * 0.5 + 0.5) * e;
-        h.on = a.z < 1 && Math.abs(a.x) < 0.9 && Math.abs(a.y) < 0.85;
+  /* How good a mark one animal of a colony is, lower is better, Infinity for no: it has to be in the
+     clear part of the picture, and the closer to its middle the better, now and in two seconds. */
+  markScore(t, e, n, o, r) {
+    let a = this.animalAt(t, e, this._v2),
+      i = 0;
+    /* at the top of the wall an ant goes into the black gap under the siding */
+    if (t === "ants" && a.y > HOUSE.floor - 3) return 1 / 0;
+    if (t === "wasps") {
+      let l = this.colony3.members[e]?.kind;
+      if (l && !this.colony3.members[e].w.group.visible) return 1 / 0;
+      /* the ones walking on the comb first; one in the air only if there is no other */
+      i = l === "walk" ? 0 : l === "land" ? 1.5 : 3;
+    }
+    let h = a.distanceTo(this.camera.position),
+      low = n > 760 ? o - 56 : r.bottom - 32,
+      where = (l) => {
+        l.project(this.camera);
+        let c = (l.x * 0.5 + 0.5) * n,
+          u = (-l.y * 0.5 + 0.5) * o;
+        if (l.z > 1 || c < r.left + 32 || c > r.right - 32 || u < r.top + 8 || u > low) return 1 / 0;
+        return Math.hypot((c * 2 - r.left - r.right) / (r.right - r.left), (u * 2 - r.top - r.bottom) / (r.bottom - r.top));
+      },
+      b = this.engine.dof;
+    i += Math.min(1, Math.max(0, Math.abs(h - b.focus) / b.range - 0.6));
+    if (t === "ants") {
+      let l = this.colony.ants[e];
+      if (l.range) i += 0.3;
+      let c = this._v3.copy(l.pos).addScaledVector(l.fwd, l.speed * 2);
+      i += Math.min(1.5, where(c));
+    }
+    return i + where(a);
+  }
+  /* One creature's mark, once a frame while the film rests on it. */
+  follow(t, e, n, o, r, a) {
+    let i = this.marks[t],
+      h = this._v,
+      c = false;
+    if (i.at >= 0) {
+      this.animalAt(t, i.at, h);
+      this._v2.copy(h).project(this.camera);
+      let u = (this._v2.x * 0.5 + 0.5) * n,
+        d = (-this._v2.y * 0.5 + 0.5) * o;
+      c = this._v2.z < 1 && inPicture(u, d, r) && !(t === "ants" && h.y > HOUSE.floor - 3);
+      /* an ant at the end of the trail starts over at the other end: the ring doesn't go with it */
+      if (i.shown && i.glide === 1 && h.distanceToSquared(i.spot) > 400) {
+        h.copy(i.spot);
+        c = false;
       }
     }
+    if (i.fresh) {
+      i.fresh = false;
+      let u = false,
+        d = null;
+      for (let p of i.picks) {
+        if (p.i < 0) continue;
+        if (p.i === i.at) u = p.seen > 0.3;
+        else if (p.seen > 0.6 && (!d || p.score < d.score)) d = p;
+      }
+      i.hidden = u ? 0 : i.hidden + MARK_LOOK;
+      if (i.at < 0 || !c || i.hidden > MARK_PATIENCE) {
+        if (d) {
+          /* from one animal to the next: a glide, or with reduced motion a fade out and in */
+          i.from.copy(i.spot);
+          i.glide = i.shown && !reduceMotion ? 0 : 1;
+          i.rest = i.shown && reduceMotion ? 0.6 : 0;
+          i.at = d.i;
+          i.hidden = 0;
+          c = true;
+          this.animalAt(t, i.at, h);
+        } else i.at = -1;
+      }
+    }
+    /* gone from the picture: a ring that is showing holds on for the moment it takes to find the next one */
+    i.out = c ? 0 : i.out + e;
+    i.shown = i.at >= 0 && (c || i.glide < 1 || (i.shown && i.out < MARK_LOOK * 1.5));
+    if (i.rest > 0) {
+      i.rest -= e;
+      i.shown = false;
+    }
+    if (i.shown) {
+      if (i.glide < 1) {
+        i.glide = Math.min(1, i.glide + e / MARK_GLIDE);
+        i.spot.lerpVectors(i.from, h, smoothstep(0, 1, i.glide));
+      } else i.spot.copy(h);
+      h.copy(i.spot).project(this.camera);
+      a.x = (h.x * 0.5 + 0.5) * n;
+      a.y = (-h.y * 0.5 + 0.5) * o;
+    }
+    a.moving = i.glide < 1;
+    a.on = i.shown;
+  }
+  /* The animals worth asking about: the one the ring is on, and the best few others. */
+  shortlist(t, e, n, o) {
+    let r = this.marks[t].picks,
+      a = this.marks[t].at,
+      i = this.animalCount(t);
+    for (let h of r) (h.i = -1), (h.score = 1 / 0);
+    if (i === 1) {
+      this._v2.copy(this.animalAt(t, 0, this._v2)).project(this.camera);
+      if (this._v2.z < 1 && inPicture((this._v2.x * 0.5 + 0.5) * e, (-this._v2.y * 0.5 + 0.5) * n, o)) (r[0].i = 0), (r[0].score = 0);
+    } else {
+      if (a >= 0) (r[0].i = a), (r[0].score = -1);
+      for (let h = 0; h < i; h++) {
+        if (h === a) continue;
+        let l = this.markScore(t, h, e, n, o),
+          c = r.length;
+        while (c > 0 && l < r[c - 1].score) c--;
+        if (c === r.length || l === 1 / 0) continue;
+        let u = r.pop();
+        u.i = h;
+        u.score = l;
+        r.splice(c, 0, u);
+      }
+    }
+    let h = CREATURE_REACH[t],
+      l = Math.tan((this.camera.fov * Math.PI) / 360) * 2;
+    for (let c of r) {
+      if (c.i < 0) continue;
+      let u = this.animalAt(t, c.i, this._v2),
+        d = -this._v3.copy(u).applyMatrix4(this.camera.matrixWorldInverse).z;
+      u.project(this.camera);
+      c.slot = this.sight.add(u.x * 0.5 + 0.5, u.y * 0.5 + 0.5, d - h, (h * 0.3) / (l * d));
+    }
+  }
+  projectBugs(t, e, n, o, r, a, i) {
+    let h = false;
+    if (!this.marks.recluse.live && !this.marks.cellar.live) this._recluseFar = !this.recluseClear(t, e);
+    for (let l in CREATURE_STOPS) {
+      let c = r[l] || (r[l] = { x: 0, y: 0, on: false, moving: false }),
+        u = this.marks[l],
+        d = CREATURE_STOPS[l].some((p) => Math.abs(n - p) < 0.004);
+      if (d && Math.abs(n - 0.112) < 0.004) d = (l === "cellar") === this._recluseFar;
+      c.on = false;
+      u.live = d && o;
+      if (!d) u.at = -1;
+      if (!u.live) {
+        u.shown = u.fresh = false;
+        continue;
+      }
+      h = true;
+      this.follow(l, i, t, e, a, c);
+    }
+    this._looked = (this._looked ?? 0) + i;
+    if (h && this._looked >= MARK_LOOK && !this.sight.busy) {
+      this._looked = 0;
+      this.sight.begin();
+      for (let l in this.marks) if (this.marks[l].live) this.shortlist(l, t, e, a);
+      this.sight.ask(() => {
+        for (let l in this.marks) {
+          let c = this.marks[l];
+          for (let u of c.picks) u.seen = u.i >= 0 && u.slot >= 0 ? this.sight.shares[u.slot] : 0;
+          c.fresh = c.live;
+        }
+      });
+    }
     return r;
+  }
+  /* the recluse, 6 cm from leg tip to leg tip: under 24 px it reads as grit on the slab, and on an
+     upright phone it is down in the shade of the story text as well */
+  recluseClear(t, e) {
+    let n = this.animalAt("recluse", 0, this._v2).distanceTo(this.camera.position);
+    return t > 760 && (6 * e) / (2 * Math.tan((this.camera.fov * Math.PI) / 360) * n) >= 24;
   }
   projectHotspots(t, e, n = []) {
     let o = this._v,
@@ -14787,12 +17437,29 @@ function setupFieldGuide({ open: s }) {
     t.appendChild(h);
     o[i] = h;
   }
+  /* the scene list carries the count too: a small ring by each scene for every creature that can be
+     tagged there, filled in once it is found, so the list also says where the missing ones are */
+  let pips = {};
+  for (let i of FIELD_IDS) {
+    let h = hudButtons[chapterAt(CREATURE_STOPS[i][CREATURE_STOPS[i].length - 1])],
+      l = h.querySelector(".pips");
+    if (!l) {
+      l = document.createElement("span");
+      l.className = "pips";
+      l.setAttribute("aria-hidden", "true");
+      h.appendChild(l);
+    }
+    pips[i] = l.appendChild(document.createElement("i"));
+  }
   let r = () => {
     e.querySelector("b").textContent = String(n.size);
     e.setAttribute("aria-label", `Pests found: ${n.size} of ${FIELD_IDS.length}. Tap the tag on a creature to identify it.`);
     e.classList.toggle("done", n.size === FIELD_IDS.length);
     e.hidden = false;
-    for (let i of FIELD_IDS) o[i].classList.toggle("found", n.has(i));
+    for (let i of FIELD_IDS) {
+      o[i].classList.toggle("found", n.has(i));
+      pips[i].classList.toggle("got", n.has(i));
+    }
   };
   r();
   function mark(i) {
@@ -14806,6 +17473,7 @@ function setupFieldGuide({ open: s }) {
       e.classList.remove("tick");
       void e.offsetWidth;
       e.classList.add("tick");
+      openHud(3200);
     }
     return h && n.size === FIELD_IDS.length;
   }
@@ -14823,7 +17491,9 @@ function setupFieldGuide({ open: s }) {
   );
   return {
     found: n,
-    update(i, safe) {
+    update(dt, i, safe) {
+      let ease = 1 - Math.exp(-dt * 9),
+        before = null;
       for (let h of FIELD_IDS) {
         let l = o[h],
           c = i[h],
@@ -14835,46 +17505,53 @@ function setupFieldGuide({ open: s }) {
           l.setAttribute("aria-hidden", String(!u));
           if (!u && peekOwner === l) hidePeek();
         }
-        if (u) {
-          if (!l._seen) {
-            l._x = c.x;
-            l._y = c.y;
-            l._tx = null;
-            l._seen = true;
-            l._still = 0;
-          }
-          /* the reticle closes in once the creature has held still for a moment, and opens again when it moves */
-          l._still = Math.abs(c.x - l._cx) + Math.abs(c.y - l._cy) < 0.6 ? l._still + 1 : 0;
-          l._cx = c.x;
-          l._cy = c.y;
-          if (l._still > 10 !== !!l._lock) l.classList.toggle("lock", (l._lock = l._still > 10));
-          l._x += (c.x - l._x) * 0.25;
-          l._y += (c.y - l._y) * 0.25;
-          /* where the tag goes: beside the creature on the side facing the middle of the clear
-             area, then pulled inside that area */
-          let tag = l._tagSize || (l._tagSize = [l.querySelector(".glint-tag").offsetWidth || 120, 32]),
-            hw = tag[0] / 2 + 8,
-            hh = tag[1] / 2 + 8,
-            cx = (safe.left + safe.right) / 2,
-            cy = (safe.top + safe.bottom) / 2,
-            side = l._x < cx ? 1 : -1,
-            wantX = l._x + side * (56 + tag[0] / 2),
-            wantY = l._y - 64 + (cy - l._y) * 0.25,
-            tx = Math.min(Math.max(wantX, safe.left + hw), Math.max(safe.left + hw, safe.right - hw)),
-            ty = Math.min(Math.max(wantY, safe.top + hh), Math.max(safe.top + hh, safe.bottom - hh));
-          if (l._tx == null) (l._tx = tx), (l._ty = ty);
-          l._tx += (tx - l._tx) * 0.2;
-          l._ty += (ty - l._ty) * 0.2;
-          let dx = l._tx - l._x,
-            dy = l._ty - l._y,
-            d = Math.hypot(dx, dy),
-            lead = Math.max(0, d - Math.min(tag[0] / 2, Math.abs(dx) > 1 ? (tag[0] / 2) * (d / Math.abs(dx)) : 1e3, Math.abs(dy) > 1 ? (tag[1] / 2) * (d / Math.abs(dy)) : 1e3) - 26);
-          l.style.transform = `translate3d(${l._x.toFixed(1)}px, ${l._y.toFixed(1)}px, 0)`;
-          l.style.setProperty("--tx", `${dx.toFixed(1)}px`);
-          l.style.setProperty("--ty", `${dy.toFixed(1)}px`);
-          l.style.setProperty("--lead", `${lead.toFixed(1)}px`);
-          l.style.setProperty("--ang", `${Math.atan2(dy, dx).toFixed(4)}rad`);
-        } else l._seen = false;
+        if (!u) {
+          l._seen = false;
+          continue;
+        }
+        let first = !l._seen;
+        if (first) {
+          l._seen = true;
+          l._sure = 0;
+          l._side = 0;
+        }
+        /* the ring is where the animal is in this very frame; only the tag beside it eases along */
+        l._x = c.x;
+        l._y = c.y;
+        /* the reticle closes in once it has been on one animal for a moment, and opens to move on */
+        l._sure = c.moving ? 0 : l._sure + dt;
+        if (l._sure > 0.3 !== !!l._lock) l.classList.toggle("lock", (l._lock = l._sure > 0.3));
+        /* where the tag goes: beside the creature on the side facing the middle of the clear
+           area, then pulled inside that area; it changes sides only when the creature is well past
+           the middle, and keeps out of the way of another tag in the same picture */
+        let tag = l._tagSize || (l._tagSize = [l.querySelector(".glint-tag").offsetWidth || 120, 32]),
+          hw = tag[0] / 2 + 8,
+          hh = tag[1] / 2 + 8,
+          mid = (safe.left + safe.right) / 2 - l._x;
+        if (!l._side || mid * l._side < -48) l._side = mid > 0 ? 1 : -1;
+        let place = (side) => Math.min(Math.max(l._x + side * (56 + tag[0] / 2), safe.left + hw), Math.max(safe.left + hw, safe.right - hw)),
+          tx = place(l._side),
+          ty = Math.min(Math.max(l._y - 64 + ((safe.top + safe.bottom) / 2 - l._y) * 0.25, safe.top + hh), Math.max(safe.top + hh, safe.bottom - hh));
+        if (before && l._side === before._side && Math.abs(ty - before._ty) < 96) tx = place((l._side = -l._side));
+        if (before && Math.abs(tx - before._x) < hw + 28 && Math.abs(ty - before._y) < 52) ty = before._y + 52;
+        before = l;
+        if (first) {
+          l._tx = tx;
+          l._ty = ty;
+        } else if (peekOwner !== l) {
+          /* under the pointer the tag stays put, so it can't walk out from under it */
+          l._tx += (tx - l._tx) * ease;
+          l._ty += (ty - l._ty) * ease;
+        }
+        let dx = l._tx - l._x,
+          dy = l._ty - l._y,
+          d = Math.hypot(dx, dy),
+          lead = Math.max(0, d - Math.min(tag[0] / 2, Math.abs(dx) > 1 ? (tag[0] / 2) * (d / Math.abs(dx)) : 1e3, Math.abs(dy) > 1 ? (tag[1] / 2) * (d / Math.abs(dy)) : 1e3) - 26);
+        l.style.transform = `translate3d(${l._x.toFixed(1)}px, ${l._y.toFixed(1)}px, 0)`;
+        l.style.setProperty("--tx", `${dx.toFixed(1)}px`);
+        l.style.setProperty("--ty", `${dy.toFixed(1)}px`);
+        l.style.setProperty("--lead", `${lead.toFixed(1)}px`);
+        l.style.setProperty("--ang", `${Math.atan2(dy, dx).toFixed(4)}rad`);
       }
     },
     refreshSizes() {
@@ -15346,7 +18023,7 @@ var TAU = Math.PI * 2,
   scrollHint = selectOne("#scrollHint"),
   hotspotEls = selectAll(".hs"),
   hudEl = selectOne("#hud"),
-  hudButtons = selectAll("#hud button"),
+  hudButtons = selectAll("#hud [data-scene]"),
   hudPos = selectOne("#hudPos"),
   hudArc = selectOne("#hudArc"),
   hudTicks = selectOne("#hudTicks"),
@@ -15477,6 +18154,15 @@ function layoutHeadlines() {
     }
   });
 }
+/* Computers: at rest the scene list is five numbers and the name of the scene you are in, so it
+   never sits on the picture. It opens under the pointer and with the keyboard (demo.css), and here:
+   while the film travels from one scene to the next, and when a creature is found. */
+var hudOpenTimer = 0;
+function openHud(ms) {
+  hudEl.classList.add("open");
+  clearTimeout(hudOpenTimer);
+  hudOpenTimer = setTimeout(() => hudEl.classList.remove("open"), ms);
+}
 var lastChapter = -1;
 function chapterAt(s) {
   let t = 0,
@@ -15534,6 +18220,7 @@ function updateHud(s, t) {
     hudButtons.forEach((o, r) => o.setAttribute("aria-current", String(r === n)));
     hudSceneTicks.forEach((o, r) => o.classList.toggle("on", r === n));
     hudCurrent.textContent = `${number} ${CHAPTERS[n].label}`;
+    if (!first) openHud(2000);
     if (first || reduceMotion) return;
     /* phones: the scene name in the header rolls over, and while the camera is still travelling
        with no story card up, the new scene is named where the cards sit */
@@ -15549,22 +18236,18 @@ function updateHud(s, t) {
   }
 }
 var hotspotScreen = [],
-  hudObstaclesIdle = [],
-  hudObstaclesQuiet = [],
-  hudQuiet = false,
+  hudObstacles = [],
+  hudNames = [],
   hotspotObstacles = [];
 function updateHotspots(s) {
   let t = !isDrawerOpen() && loopWindow(s, 0.79, 0.805, 0.905, 0.92) > 0.5;
-  if (t !== hudQuiet) {
-    hudQuiet = t;
-    hudEl.classList.toggle("quiet", t);
-  }
   if (t) world.projectHotspots(engine.width, engine.height, hotspotScreen);
   let e = [];
   for (let i of storyCards) {
     if (i.o > 0.3 && i.rects) e.push(...i.rects);
   }
-  e.push(...(t ? hudObstaclesQuiet : hudObstaclesIdle));
+  e.push(...hudObstacles);
+  if (hudNames[lastChapter]) e.push(hudNames[lastChapter]);
   hotspotObstacles = e;
   let n = null,
     o = 14,
@@ -15736,30 +18419,12 @@ function onFrame(s, t) {
   if (!warmList && !world.moving) drawNextAhead();
   engine.adaptHold = (!!warmList || !aheadQueue || aheadQueue.length > 0) && !world.moving;
   if (statsEl) updateStats(s);
-  if (fieldGuide)
-    fieldGuide.update(
-      world.projectBugs(
-        engine.width,
-        engine.height,
-        filmPos,
-        !isDrawerOpen() && Math.abs(n - e) < 1e-6 && !document.body.classList.contains("dip"),
-        bugScratch,
-      ),
-      clearArea(),
-    );
-  placePeek();
-  /* a creature sitting under the scene list: fold the list back to its dial so it's in view */
-  {
-    let hr = hudObstaclesIdle[1],
-      under = false;
-    if (hr && fieldGuide)
-      for (let k in bugScratch) {
-        let b = bugScratch[k];
-        if (b.on && b.x > hr.left - 32 && b.x < hr.right + 32 && b.y > hr.top - 32 && b.y < hr.bottom + 32) under = true;
-      }
-    let q = hudQuiet || under;
-    if (q !== hudEl.classList.contains("quiet")) hudEl.classList.toggle("quiet", q);
+  if (fieldGuide) {
+    let safe = clearArea(),
+      resting = !isDrawerOpen() && Math.abs(n - e) < 1e-6 && !document.body.classList.contains("dip");
+    fieldGuide.update(s, world.projectBugs(engine.width, engine.height, filmPos, resting, bugScratch, safe, s), safe);
   }
+  placePeek();
 }
 /* The clear middle of the screen for the bug tags: below the header, clear of the story text
    (the left column on a computer, the bottom of a phone), the scene list and the scroll cue. */
@@ -15782,14 +18447,24 @@ function clearArea() {
       else if (r.left < W / 2) c.left = Math.max(c.left, r.right + 32);
     }
   }
-  for (let r of hudQuiet ? hudObstaclesQuiet : hudObstaclesIdle) {
-    if (!r || r.top < navH * 0.6) continue;
+  for (let r of hudObstacles) {
+    if (r.top < navH * 0.6) continue;
     if (phone) c.top = Math.max(c.top, Math.min(r.bottom + 16, H * 0.4));
     else if (r.left > W / 2) c.right = Math.min(c.right, r.left - 24);
   }
   if (c.right - c.left < 220) (c.left = 24), (c.right = W - 24);
   if (c.bottom - c.top < 120) (c.top = navH + 24), (c.bottom = H - 24);
   return c;
+}
+/* is a ring at this spot whole and in the open: inside the picture, below the header, off the text */
+function inPicture(x, y, safe) {
+  if (x < 24 || x > engine.width - 24 || y < navHpx + 24 || y > engine.height - 24) return false;
+  if (engine.width <= 760 && y > safe.bottom - 16) return false;
+  for (let i of storyCards) {
+    if (!(i.o > 0.3) || !i.rects) continue;
+    for (let r of i.rects) if (x > r.left - 32 && x < r.right + 32 && y > r.top - 32 && y < r.bottom + 32) return false;
+  }
+  return true;
 }
 function cardRects(s) {
   let t = [],
@@ -15836,7 +18511,12 @@ function onResize() {
   if (peekEl) peekEl._box = null;
   let s = window.matchMedia("(max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px)").matches;
   layoutHeadlines();
-  for (let a of storyCards) a.rects = cardRects(a);
+  for (let a of storyCards) {
+    a.rects = cardRects(a);
+    /* how far the card's text really reaches, for the shade behind it (demo.css) */
+    let i = a.el.getBoundingClientRect().left;
+    a.el.style.setProperty("--text-w", `${Math.ceil(a.rects.reduce((h, l) => Math.max(h, l.right - i), 0))}px`);
+  }
   for (let a of hotspotEls) {
     a._off = 0;
     a._w = 0;
@@ -15845,23 +18525,14 @@ function onResize() {
       let i = a?.getBoundingClientRect();
       return i && i.width && i.height ? i : null;
     },
-    e = [t(document.querySelector(".site-header .header-inner"))];
-  hudObstaclesIdle = e.concat([t(hudEl)]).filter(Boolean);
-  let n = hudEl.classList.contains("quiet");
-  hudEl.classList.add("quiet");
-  let o = t(hudEl.querySelector(".hud-current"));
-  hudObstaclesQuiet = e
-    .concat([
-      t(hudEl.querySelector(".hud-dial")),
-      o && {
-        left: o.right - 150,
-        right: o.right,
-        top: o.top,
-        bottom: o.bottom,
-      },
-    ])
-    .filter(Boolean);
-  hudEl.classList.toggle("quiet", n);
+    e = hudButtons.map((a) => t(a.querySelector(".n")));
+  /* what the scene list takes up at rest: its column of numbers and the name of the open scene
+     (phones and short screens have no list, there it is the whole bar) */
+  hudNames = hudButtons.map((a) => t(a.querySelector(".l")));
+  hudObstacles = [
+    t(document.querySelector(".site-header .header-inner")),
+    e[0] ? { left: e[0].left, right: t(hudEl).right, top: e[0].top, bottom: t(hudEl).bottom } : t(hudEl),
+  ].filter(Boolean);
   if (s) world.setShift(0, 0.2);
   else world.setShift(window.innerWidth < 1150 ? 0.21 : 0.15, 0);
 }
@@ -16048,8 +18719,8 @@ async function main() {
       aniso: Math.min(8, engine.renderer.capabilities.getMaxAnisotropy()),
       onProgress: (l) => e(l * 0.25, "Materials"),
     });
-  await o;
   world = new World(engine);
+  world.bake = o;
   let r = (l, c) => {
     loaderBar.style.transform = `scaleX(${Math.min(1, l).toFixed(3)})`;
     document.getElementById("loaderPct").textContent = `${Math.round(Math.min(1, l) * 100)}%`;
