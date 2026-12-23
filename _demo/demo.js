@@ -15,6 +15,14 @@ function seededRandom(s) {
     return ((e ^ (e >>> 14)) >>> 0) / 4294967296;
   };
 }
+/* A second, simpler generator, for the hairs and dew whose places were chosen with it. */
+function lehmerRandom(s) {
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+/* a place on the loop, 0 up to 1 */
+function wrap01(s) {
+  return s - Math.floor(s);
+}
 function hash3(s, t, e) {
   let n = (s * 374761393 + t * 668265263 + e * 2147483647) | 0;
   n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -128,10 +136,9 @@ var textureAnisotropy = 4;
 function setTextureAnisotropy(s) {
   textureAnisotropy = s;
 }
-function makeDataTexture(s, t, e, n = [1, 1]) {
+function makeDataTexture(s, t, e) {
   let o = new THREE.DataTexture(s, t, t, THREE.RGBAFormat);
   o.wrapS = o.wrapT = THREE.RepeatWrapping;
-  o.repeat.set(n[0], n[1]);
   o.generateMipmaps = true;
   o.minFilter = THREE.LinearMipmapLinearFilter;
   o.magFilter = THREE.LinearFilter;
@@ -146,7 +153,7 @@ function makeDataTexture(s, t, e, n = [1, 1]) {
    map, and generating them was the slowest part of starting up. The pixels are the same either
    way. `heightFn` and `colorFn` are given the picture's size once and return the function that
    answers for a pixel (u, v from 0 to 1, height, index), so each can prepare its noise first. */
-function proceduralMaps(size, { heightFn, colorFn, roughFn, normalStrength = 2, repeat = [1, 1] }) {
+function proceduralMaps(size, { heightFn, colorFn, roughFn, normalStrength = 2 }) {
   let count = size * size,
     heights = null,
     normalMap = null,
@@ -181,7 +188,7 @@ function proceduralMaps(size, { heightFn, colorFn, roughFn, normalStrength = 2, 
           pixels[p * 4 + 2] = (nz * 0.5 + 0.5) * 255;
           pixels[p * 4 + 3] = 255;
         }
-      return makeDataTexture(pixels, size, false, repeat);
+      return makeDataTexture(pixels, size, false);
     },
     makeSurface = () => {
       let h = heightField(),
@@ -202,7 +209,7 @@ function proceduralMaps(size, { heightFn, colorFn, roughFn, normalStrength = 2, 
           rough[p * 4] = rough[p * 4 + 1] = rough[p * 4 + 2] = clamp(r) * 255;
           rough[p * 4 + 3] = 255;
         }
-      return { map: makeDataTexture(color, size, true, repeat), roughnessMap: makeDataTexture(rough, size, false, repeat) };
+      return { map: makeDataTexture(color, size, true), roughnessMap: makeDataTexture(rough, size, false) };
     };
   return {
     get map() {
@@ -366,20 +373,6 @@ function paperMaps(s = 256, t = 17) {
       },
       roughFn: () => 0.95,
       normalStrength: 2,
-    }),
-  );
-}
-function hairMaps(s = 256, t = 19) {
-  return cached(`hair${s}${t}`, () =>
-    proceduralMaps(s, {
-      heightFn: (z) => {
-        let a = noiseLayer(z, 120, 12, 120, t),
-          i = noiseLayer(z, 240, 40, 240, t + 1);
-        return (e, n, p) => a[p] * 0.7 + i[p] * 0.3;
-      },
-      colorFn: () => (e, n, o) => [0.75 + o * 0.25, 0.75 + o * 0.25, 0.75 + o * 0.25],
-      roughFn: (e, n, o) => 0.45 + o * 0.4,
-      normalStrength: 1.6,
     }),
   );
 }
@@ -1157,8 +1150,6 @@ function chooseQuality({ tier: s = null, gpu: t = null } = {}) {
   return {
     mobile: n,
     tier: r,
-    mem: o,
-    gpu: t,
     low: r === "low",
     light: n && r !== "high",
     minDpr: 0.6,
@@ -1238,14 +1229,8 @@ var Engine = class {
     this.time = 0;
     this.frameHooks = [];
     this.adaptive = true;
-    this.paused = false;
     this._ft = [];
     this._lastAdapt = 0;
-    this.stats = {
-      frames: 0,
-      cpuMs: [],
-      dt: [],
-    };
     /* Small phones have no blur, glow or shafts, so the scene goes straight to the last pass: one
        full-screen pass fewer. What travels between the passes needs no depth buffer, and there it
        is already the finished 8-bit picture. */
@@ -1310,14 +1295,10 @@ var Engine = class {
       });
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
-    for (let n of this.resizeHooks || []) n(this.width, this.height);
   }
   /* How close the lens is working: 1 in the close-ups, 0 from a few metres out. */
   get closeness() {
     return 1 - Math.min(1, Math.max(0, (this.dof.focus - 150) / 450));
-  }
-  onResize(t) {
-    (this.resizeHooks || (this.resizeHooks = [])).push(t);
   }
   onFrame(t) {
     this.frameHooks.push(t);
@@ -1332,46 +1313,6 @@ var Engine = class {
   stop() {
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = null;
-  }
-  summary() {
-    let t = this.stats,
-      e = (h) => [...h].sort((l, c) => l - c),
-      n = (h, l) => (h.length ? h[Math.min(h.length - 1, Math.floor(h.length * l))] : 0),
-      o = e(t.dt),
-      r = e(t.cpuMs),
-      a = this.renderer.info,
-      i = t.dt.reduce((h, l) => h + l, 0);
-    return {
-      frames: t.frames,
-      sampled: o.length,
-      fpsMean: i ? t.dt.length / i : 0,
-      frameMs: {
-        p50: n(o, 0.5) * 1e3,
-        p95: n(o, 0.95) * 1e3,
-        p99: n(o, 0.99) * 1e3,
-        max: (o[o.length - 1] || 0) * 1e3,
-      },
-      cpuMs: {
-        p50: n(r, 0.5),
-        p95: n(r, 0.95),
-        p99: n(r, 0.99),
-        max: r[r.length - 1] || 0,
-      },
-      longFrames: t.dt.filter((h) => h > 1 / 30).length,
-      drawCalls: a.render.calls,
-      triangles: a.render.triangles,
-      programs: a.programs ? a.programs.length : 0,
-      textures: a.memory.textures,
-      geometries: a.memory.geometries,
-      pixelRatio: this.pixelRatio,
-      width: this.width,
-      height: this.height,
-      tier: this.quality.tier,
-      device: this.quality.mobile ? "phone/tablet" : "desktop",
-      gpuTestMs: this.quality.gpu ? +this.quality.gpu.ms.toFixed(2) : null,
-      gpu: this.quality.gpu?.renderer,
-      degradeLevel: this.degradeLevel,
-    };
   }
   onLost(t) {
     this.lostHooks.push(t);
@@ -1392,19 +1333,9 @@ var Engine = class {
     this.raf = requestAnimationFrame(e);
   }
   frame(t) {
-    let e = performance.now();
     if (this._resizePending) this._applyResize();
     this.time += t;
     for (let a of this.frameHooks) a(t, this.time);
-    if (this.paused || this.renderEnabled === false) {
-      this.stats.cpuMs.push(performance.now() - e);
-      this.stats.dt.push(t);
-      if (this.stats.cpuMs.length > 600) {
-        this.stats.cpuMs.shift();
-        this.stats.dt.shift();
-      }
-      return;
-    }
     let n = this.finalPass.uniforms;
     n.time.value = reduceMotion ? 0 : this.time;
     n.exposure.value = this.renderer.toneMappingExposure;
@@ -1414,15 +1345,6 @@ var Engine = class {
     n.shaftCol.value.copy(this.shafts.color);
     this.renderer.info.reset();
     this.composer.render(t);
-    let o = performance.now() - e,
-      r = this.stats;
-    r.frames++;
-    r.cpuMs.push(o);
-    r.dt.push(t);
-    if (r.cpuMs.length > 600) {
-      r.cpuMs.shift();
-      r.dt.shift();
-    }
     this.adapt(t);
   }
   degrade() {
@@ -2838,7 +2760,7 @@ var mosquitoPlus = (s, t = [0, 0, 0]) => {
   ];
 function cardWindows(s = STOPS) {
   let t = s.length,
-    e = (n) => n - Math.floor(n);
+    e = wrap01;
   return s.map(([n], o) => {
     let r = s[(o - 1 + t) % t][0],
       a = s[(o + 1) % t][0],
@@ -2848,7 +2770,6 @@ function cardWindows(s = STOPS) {
   });
 }
 var PACING = {
-    loopPx: 18e3,
     floor: 0.25,
     blur: 0.003,
     hold: 1.3,
@@ -2856,11 +2777,6 @@ var PACING = {
       [0.985, 0.1, 0.35, 0.02],
       [0.1, 0.205, 0.6, 0.02],
       [0.936, 0.985, 0.4, 0.015],
-    ],
-    shotsPerSec: 3,
-    slow: [
-      [0.33, 0.41, 0.3],
-      [0.936, 0.985, 2.2],
     ],
   },
   MOVE = {
@@ -3651,7 +3567,7 @@ var MonotoneCurve = class {
     }
   };
 function loopWindow(s, t, e, n, o) {
-  let r = (d) => d - Math.floor(d),
+  let r = wrap01,
     a = (d) => r(d - t),
     i = a(e),
     h = a(n),
@@ -3769,65 +3685,12 @@ var Pacing = class {
     return e + (r + i) / this.n;
   }
 };
-function makeShotRate(s, t, { shotsPerSec: e = 3, free: n = 0.3, n: o = 3e3, look: r = 0.004, slow: a = [] } = {}) {
-  let i = {
-      pos: [0, 0, 0],
-      look: [0, 0, 0],
-      params: {},
-    },
-    h = {
-      pos: [0, 0, 0],
-      look: [0, 0, 0],
-      params: {},
-    },
-    l = (m) => m - Math.floor(m),
-    c = (m) => {
-      let b = [m.look[0] - m.pos[0], m.look[1] - m.pos[1], m.look[2] - m.pos[2]],
-        S = Math.hypot(...b) || 1;
-      return b.map((M) => M / S);
-    },
-    u = new Float64Array(o);
-  for (let m = 0; m < o; m++) {
-    s.sample(l(t.toFilm(m / o)), i);
-    let b = i.r,
-      S = [...i.pos],
-      M = c(i);
-    s.sample(l(t.toFilm((m + 1) / o)), h);
-    let g = Math.hypot(h.pos[0] - S[0], h.pos[1] - S[1], h.pos[2] - S[2]) / Math.max(1, Math.min(b, h.r)),
-      T = c(h),
-      R = Math.min(1, Math.max(-1, M[0] * T[0] + M[1] * T[1] + M[2] * T[2]));
-    u[m] = (g + Math.acos(R) * 2) * o;
-  }
-  let d = Math.max(1, Math.round(r * o)),
-    p = new Float64Array(o);
-  for (let m = 0; m < o; m++) {
-    let b = 0;
-    for (let g = -d; g <= d; g++) b = Math.max(b, u[(m + g + o) % o]);
-    let S = e,
-      M = l(t.toFilm(m / o));
-    for (let [g, T, R] of a) {
-      let v = l(M - g),
-        E = l(T - g);
-      if (v <= E) S *= R;
-    }
-    p[m] = Math.min(n, S / Math.max(b, 1e-6));
-  }
-  let f = (m) => {
-    let b = l(m) * o,
-      S = Math.floor(b) % o,
-      M = b - Math.floor(b);
-    return p[S] + (p[(S + 1) % o] - p[S]) * M;
-  };
-  f.table = p;
-  f.rate = u;
-  return f;
-}
 function makeMoveFor(
   s,
   t,
-  { maxTurn: e = 60, maxTravel: n = 1.6, minDur: o = 3, maxDur: r = 8, turnLimit: a = 1 / 0, scale: i = null, weight: h = null, n: l = 600 } = {},
+  { maxTurn: e, maxTravel: n, minDur: o, maxDur: r, turnLimit: a, scale: i, n: l = 600 },
 ) {
-  let c = (f) => f - Math.floor(f),
+  let c = wrap01,
     u = {
       pos: [0, 0, 0],
       look: [0, 0, 0],
@@ -3860,7 +3723,7 @@ function makeMoveFor(
         N = Math.hypot(d.look[0] - T[0], d.look[1] - T[1], d.look[2] - T[2]),
         j = (U + 0.45 * N) / Math.max(1, Math.min(R, d.r));
       S[L] = S[L - 1] + (O * 180) / Math.PI;
-      b[L] = b[L - 1] + ((O * 180) / Math.PI / e + j / n + 1e-5) * (h ? h(z) : 1);
+      b[L] = b[L - 1] + ((O * 180) / Math.PI / e + j / n + 1e-5);
       M = G;
       g = d.pos.slice();
       T = d.look.slice();
@@ -3882,45 +3745,10 @@ function makeMoveFor(
       A[L] = f + (m - f) * Math.min(1, (_ + G) / l);
     }
     return {
-      dur: Math.max(Math.min(r, Math.max(o, 1.8 * v)), Math.min(r * 1.4, k)) * (i ? i(c(t.toFilm(f)), c(t.toFilm(m))) : 1),
+      dur: Math.max(Math.min(r, Math.max(o, 1.8 * v)), Math.min(r * 1.4, k)) * i(c(t.toFilm(f)), c(t.toFilm(m))),
       map: A,
       need: Math.max(o, 1.8 * v),
     };
-  };
-}
-function makeDurFor(s, t, e, { maxTurn: n = 120, limitScale: o = 0.55, minDur: r = 1.1, maxDur: a = 4.4, n: i = 120 } = {}) {
-  let h = (d) => d - Math.floor(d),
-    l = {
-      pos: [0, 0, 0],
-      look: [0, 0, 0],
-      params: {},
-    },
-    c = {
-      pos: [0, 0, 0],
-      look: [0, 0, 0],
-      params: {},
-    },
-    u = (d) => {
-      let p = [d.look[0] - d.pos[0], d.look[1] - d.pos[1], d.look[2] - d.pos[2]],
-        f = Math.hypot(...p) || 1;
-      return p.map((m) => m / f);
-    };
-  return (d, p) => {
-    if (d === p) return r;
-    let f = 0,
-      m = 0,
-      b = (S) => S * S * (3 - 2 * S);
-    for (let S = 0; S < i; S++) {
-      let M = d + ((p - d) * (S + 0.5)) / i;
-      f += Math.abs(p - d) / i / e(M);
-      s.sample(h(t.toFilm(d + (p - d) * b(S / i))), l);
-      s.sample(h(t.toFilm(d + (p - d) * b((S + 1) / i))), c);
-      let g = u(l),
-        T = u(c),
-        R = (Math.acos(Math.min(1, g[0] * T[0] + g[1] * T[1] + g[2] * T[2])) * 180) / Math.PI;
-      m = Math.max(m, R * i);
-    }
-    return Math.min(a, Math.max(r, f * 1.5 * o, m / n));
   };
 }
 /* The operator's hand on the film camera. The film gives the keyed frame; this adds what a person
@@ -4627,9 +4455,8 @@ function webStrands(s, t = {}) {
   p.setIndex(new THREE.BufferAttribute(l, 1));
   p.computeBoundingSphere();
   let f = new THREE.Mesh(p, webMaterial(t));
-  if (((f.renderOrder = 3), (f.frustumCulled = true), (f.userData.noOcclude = true), t.dew !== 0)) {
-    let m = 1 + s.length * 7919,
-      b = () => (m = (m * 16807) % 2147483647) / 2147483647,
+  if (((f.renderOrder = 3), (f.frustumCulled = true), t.dew !== 0)) {
+    let b = lehmerRandom(1 + s.length * 7919),
       S = [];
     for (let M of s)
       for (let g = 1; g < M.pts.length - 1; g++) {
@@ -4644,7 +4471,6 @@ function webStrands(s, t = {}) {
         T.makeScale(E, E * 0.92, E).setPosition(v.x, v.y - E * 0.5, v.z);
         g.setMatrixAt(R, T);
       }
-      g.userData.noOcclude = true;
       g.userData.noBake = true;
       g.computeBoundingSphere();
       f.add(g);
@@ -4763,7 +4589,6 @@ function webSheet(s, t, e, { opacity: n = 0.32, droop: o = 0.25 } = {}) {
     }),
   );
   l.renderOrder = 2;
-  l.userData.noOcclude = true;
   return l;
 }
 var roomVertexShader = `
@@ -6078,7 +5903,6 @@ function buildHouse(s) {
     let ct = new THREE.MeshBasicMaterial({
       color: 328708,
     });
-    ct.userData.blocker = true;
     t.add(new THREE.Mesh(dt, ct));
   }
   let v = 35,
@@ -7586,10 +7410,6 @@ function buildDelta(s) {
   }
   R.visible = false;
   t.add(R);
-  for (let v of [t])
-    v.traverse((E) => {
-      if (E.isMesh) E.userData.noOcclude = true;
-    });
   for (let v of [T, R])
     v.traverse((E) => {
       if (E.isMesh) E.userData.dynamic = true;
@@ -8925,7 +8745,6 @@ function footShadows(spots) {
     }),
   );
   m.renderOrder = 1;
-  m.userData.noOcclude = true;
   return m;
 }
 /* Wood parts for the porch furniture. softBox: a board with every edge rounded over (the
@@ -9641,7 +9460,6 @@ function buildWebSpider(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = fals
         knee: L.clone(),
         dir: E.clone(),
         front: T === 0,
-        rear: T === 3,
         len: v * e,
       });
       i.push({
@@ -9688,7 +9506,6 @@ function buildWebSpider(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = fals
   if (s === "cellar") addTranslucence(m, { tint: 0xffe6c4, amount: 0.8 });
   if (!n) {
     let g = new THREE.Mesh(f, m);
-    g.userData.noOcclude = true;
     return g;
   }
   let b = new THREE.Bone(),
@@ -9706,7 +9523,6 @@ function buildWebSpider(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = fals
   let M = new THREE.SkinnedMesh(f, m);
   M.add(b);
   M.bind(new THREE.Skeleton(S));
-  M.userData.noOcclude = true;
   M.userData.dynamic = true;
   M.userData.legs = h;
   M.userData.reach = o.abd[2] * e;
@@ -10052,7 +9868,6 @@ varying float vGH, vBX, vBH, vCut, vFar;`,
   }
   p.count = R;
   p.receiveShadow = true;
-  p.userData.noOcclude = true;
   p.computeBoundingSphere();
   return {
     mesh: p,
@@ -10365,7 +10180,6 @@ function standingTufts(q, spots, { blades = 6, wide = 0.2, carpet = 0, from = 45
   mesh.count = count;
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
-  mesh.userData.noOcclude = true;
   mesh.onBeforeRender = (r, s, cam) => {
     g.instanceCount = cam.position.y > from ? mesh.count : 0;
     if (!carpet) return;
@@ -10463,7 +10277,6 @@ function fallenLeaves(count) {
   };
   m.customProgramCacheKey = () => "fallen";
   leaves.receiveShadow = true;
-  leaves.userData.noOcclude = true;
   return leaves;
 }
 function buildGrounds(s) {
@@ -10820,7 +10633,6 @@ function buildGrounds(s) {
     strandWeb(tt.slice(0, 8), {
       seed: 3,
       sag: 0.05,
-      radius: 0.0035,
     }),
   );
   e.add(
@@ -10840,7 +10652,6 @@ function buildGrounds(s) {
         seed: 12,
         count: 45,
         maxLen: 30,
-        radius: 0.04,
         sets: [(I) => [D, 58 + I() * 34, F + 6 + I() * 60], (I) => [D - 6 - I() * 40, 56 + I() * 6, F + 8 + I() * 58]],
         sheets: [
           {
@@ -10882,7 +10693,6 @@ function buildGrounds(s) {
         seed: 19,
         count: 60,
         maxLen: 45,
-        radius: 0.09,
         opacity: 0.32,
         sets: [
           (I) => {
@@ -10926,7 +10736,6 @@ function buildGrounds(s) {
         seed: 71,
         count: 70,
         maxLen: 26,
-        radius: 0.04,
         opacity: 0.5,
         sag: [0.04, 0.12],
         sets: [(B) => [D, 22 + B() * 46, -362 + B() * 30], F, (B) => [D - 1 - B() * 6, 62 + B() * 8, -360 + B() * 28]],
@@ -10969,7 +10778,6 @@ function buildGrounds(s) {
           seed: lt,
           count: Math.round(oo * 1.6),
           maxLen: 16,
-          radius: 0.035,
           opacity: 0.6,
           sag: [0.06, 0.16],
           sets: [
@@ -10996,7 +10804,6 @@ function buildGrounds(s) {
         seed: 48,
         count: 46,
         maxLen: 30,
-        radius: 0.06,
         opacity: 0.45,
         sets: [
           de,
@@ -11023,7 +10830,6 @@ function buildGrounds(s) {
         seed: 49,
         count: 9,
         maxLen: 70,
-        radius: 0.07,
         opacity: 0.55,
         sets: [de, (lt) => [D - 40 + lt() * 80, I - 0.2, F - 2 - lt() * 44], (lt) => [D - 30 + lt() * 60, 225 + lt() * 50, F - 0.05]],
       }),
@@ -11034,7 +10840,6 @@ function buildGrounds(s) {
         seed: 50,
         count: 40,
         maxLen: 34,
-        radius: 0.06,
         opacity: 0.42,
         sets: [
           (lt) => [xe + lt() * 26, 289.5, B + (lt() - 0.5) * 8],
@@ -11051,9 +10856,6 @@ function buildGrounds(s) {
         ],
       }),
     );
-    Bt.traverse((lt) => {
-      if (lt.isMesh) lt.userData.noOcclude = true;
-    });
     e.add(Bt);
     {
       let lt = HOUSE.x0 - 9,
@@ -11065,7 +10867,6 @@ function buildGrounds(s) {
             seed: Se,
             count: $e,
             maxLen: 18,
-            radius: 0.04,
             opacity: 0.55,
             sag: [0.05, 0.14],
             sets: [
@@ -11086,9 +10887,6 @@ function buildGrounds(s) {
       Oe.add(so(63, 134, 172, 64, [Qt(152, 24), Qt(140, 10, 7)]));
       Oe.add(so(64, 172, 215, 30, [Qt(196, 9, 7)]));
       Oe.add(so(65, 215, 262, 36, [Qt(244, 14, 9)]));
-      Oe.traverse((Se) => {
-        if (Se.isMesh) Se.userData.noOcclude = true;
-      });
       e.add(Oe);
     }
     e.add(
@@ -11141,7 +10939,6 @@ function buildGrounds(s) {
     }
     wt.castShadow = true;
     wt.receiveShadow = true;
-    wt.userData.noOcclude = true;
     e.add(wt);
     let sand = new THREE.InstancedMesh(
       new THREE.TetrahedronGeometry(1, 0),
@@ -11164,7 +10961,6 @@ function buildGrounds(s) {
       sand.setColorAt(D, gc.setScalar(0.25 + o() * 0.35).convertSRGBToLinear());
     }
     sand.receiveShadow = true;
-    sand.userData.noOcclude = true;
     e.add(sand);
   }
   /* Dead leaves blown in against the slab: four kinds (oak, elm, maple, willow), each its
@@ -11228,7 +11024,6 @@ function buildGrounds(s) {
         }
         im.castShadow = true;
         im.receiveShadow = true;
-        im.userData.noOcclude = true;
         e.add(im);
       }
     });
@@ -12067,7 +11862,6 @@ var LimbTubes = class {
     this.mesh = new THREE.Mesh(i, e);
     this.mesh.frustumCulled = false;
     this._li = 0;
-    this._prevN = new THREE.Vector3();
     this._c = new THREE.Vector3();
     this._d = new THREE.Vector3();
     this._tmp = new THREE.Vector3();
@@ -12085,7 +11879,7 @@ var LimbTubes = class {
   /* `radiusFn(span, 0..1)`, times `size`, replaces the radii in `e` for limbs whose segments have
      shapes of their own; `crisp` straightens the segments so the joints read as joints; `uvFrom` is
      added to the length coordinate, to tell limbs apart in a shader. */
-  limb(t, e, { swell: n = 0.1, pinch: o = 0.12, colors: r = null, colorFn: a = null, up: i = null, tipLen: h = 0, radiusFn = null, size = 1, crisp = 0, uvFrom = 0 } = {}) {
+  limb(t, e, { swell: n = 0.1, pinch: o = 0.12, colors: r = null, colorFn: a = null, tipLen: h = 0, radiusFn = null, size = 1, crisp = 0, uvFrom = 0 } = {}) {
     let l = this.layout[this._li++],
       c = this.radial + 1,
       u = l.v0,
@@ -12095,7 +11889,7 @@ var LimbTubes = class {
       b = t.length - 1;
     catmullPoint(t, 0, 0, f);
     catmullPoint(t, 0, 0.02, tmpV1).sub(f).normalize();
-    tmpV2.copy(i || THREE.Object3D.DEFAULT_UP).addScaledVector(tmpV1, -(i || THREE.Object3D.DEFAULT_UP).dot(tmpV1));
+    tmpV2.copy(THREE.Object3D.DEFAULT_UP).addScaledVector(tmpV1, -THREE.Object3D.DEFAULT_UP.dot(tmpV1));
     if (tmpV2.lengthSq() < 1e-6) tmpV2.set(1, 0, 0).addScaledVector(tmpV1, -tmpV1.x);
     tmpV2.normalize();
     m.copy(f);
@@ -12259,9 +12053,7 @@ function insectMaterial({
   hair: n = 0,
   sheenColor: o = 13081202,
   vertexColors: r = false,
-  normalScale: a = 0.6,
   relief: i = null,
-  uvHair: h = false,
   clearcoatRoughness: l = 0.35,
   rim = 1,
 } = {}) {
@@ -12276,10 +12068,6 @@ function insectMaterial({
     sheenColor: new THREE.Color(o),
     vertexColors: r,
   });
-  if (h) {
-    c.normalMap = hairMaps().normalMap;
-    c.normalScale = new THREE.Vector2(a, a);
-  }
   addRimLight(c, rim);
   if (i) addRelief(c, i);
   return c;
@@ -12596,23 +12384,14 @@ function tubeAlong(s, t, e, n = 24, o = 6) {
   return a;
 }
 var Setae = class {
-  constructor(t, e, { length: n = 0.12, thickness: o = 0.006, color: r = 2759956, seed: a = 1, tilt: i = [0.35, 0.8], material: h } = {}) {
+  constructor(t, e, { length: n = 0.12, thickness: o = 0.006, seed: a = 1, tilt: i = [0.35, 0.8], material: h }) {
     let l = new THREE.CylinderGeometry(0, o, 1, 3, 1, true);
     l.translate(0, 0.5, 0);
-    let c =
-      h ||
-      new THREE.MeshStandardMaterial({
-        color: r,
-        roughness: 0.6,
-      });
-    this.mesh = new THREE.InstancedMesh(l, c, t * e);
+    this.mesh = new THREE.InstancedMesh(l, h, t * e);
     this.mesh.frustumCulled = false;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.perSeg = e;
-    let u = (() => {
-      let d = a * 9301;
-      return () => ((d = (d * 16807) % 2147483647), d / 2147483647);
-    })();
+    let u = lehmerRandom(a * 9301);
     this.hairs = [];
     for (let d = 0; d < t; d++)
       for (let p = 0; p < e; p++) {
@@ -12627,7 +12406,6 @@ var Setae = class {
           len: n * (0.5 + u() * 0.8),
         });
       }
-    this._i = 0;
     this._seg = 0;
     this._m = new THREE.Matrix4();
     this._q = new THREE.Quaternion();
@@ -12667,17 +12445,16 @@ var Setae = class {
 function furOver(
   s,
   t,
-  { length: e = 0.08, thickness: n = 0.008, colors: o = [3811870, 3811870], seed: r = 3, combDir: a = new THREE.Vector3(0, 0, -1), comb: i = 0.6, material: h } = {},
+  { length: e = 0.08, thickness: n = 0.008, colors: o = [3811870, 3811870], seed: r = 3, combDir: a = new THREE.Vector3(0, 0, -1), comb: i = 0.6 } = {},
 ) {
   let l = s.attributes.position,
     c = s.attributes.normal,
     u = new THREE.CylinderGeometry(0, n, 1, 3, 1, true);
   u.translate(0, 0.5, 0);
-  let d = h || new THREE.MeshStandardMaterial({ roughness: 0.7 }),
+  let d = new THREE.MeshStandardMaterial({ roughness: 0.7 }),
     [dark, pale] = o.map((k) => new THREE.Color(k)),
     p = new THREE.InstancedMesh(u, d, t),
-    f = r * 7919,
-    m = () => ((f = (f * 16807) % 2147483647), f / 2147483647),
+    m = lehmerRandom(r * 7919),
     b = new THREE.Matrix4(),
     S = new THREE.Quaternion(),
     M = new THREE.Vector3(),
@@ -13401,7 +13178,6 @@ var NEST_R = 5.3,
       this._Y = new THREE.Vector3(0, -1, 0);
       this._Z = new THREE.Vector3();
       this._home = new THREE.Vector3();
-      this._land = new THREE.Vector3();
       for (let a of this.members)
         if (a.kind === "orbit" || a.kind === "land") {
           this.orbitPoint(a, 0, this._home);
@@ -13460,13 +13236,13 @@ var NEST_R = 5.3,
         }
     }
   };
-function mergeStatic(s, { keep: t = new Set() } = {}) {
+function mergeStatic(s) {
   s.updateMatrixWorld(true);
   let e = new THREE.Matrix4().copy(s.matrixWorld).invert(),
     n = new Map(),
     o = [];
   s.traverse((h) => {
-    if (!h.isMesh || h.isInstancedMesh || h.isSkinnedMesh || t.has(h)) return;
+    if (!h.isMesh || h.isInstancedMesh || h.isSkinnedMesh) return;
     let l = h.material;
     if (!l || Array.isArray(l) || l.isShaderMaterial || l.transparent || l.onBeforeCompile?.toString().includes("time") || h.userData.dynamic) return;
     let c = `${l.uuid}|${h.castShadow}|${h.receiveShadow}|${h.renderOrder}`;
@@ -13480,14 +13256,9 @@ function mergeStatic(s, { keep: t = new Set() } = {}) {
       });
     n.get(c).items.push(h);
   });
-  let r = 0,
-    a = 0,
-    i = new THREE.Matrix4();
+  let i = new THREE.Matrix4();
   for (let h of n.values()) {
-    if (((r += h.items.length), h.items.length < 2)) {
-      a += h.items.length;
-      continue;
-    }
+    if (h.items.length < 2) continue;
     let l = [];
     for (let d of h.items) {
       let p = d.geometry.clone();
@@ -13504,10 +13275,7 @@ function mergeStatic(s, { keep: t = new Set() } = {}) {
       o.push(d);
     }
     let c = mergeGeometries(l, false);
-    if (!c) {
-      a += h.items.length;
-      continue;
-    }
+    if (!c) continue;
     c.computeBoundingSphere();
     let u = new THREE.Mesh(c, h.material);
     u.castShadow = h.cast;
@@ -13515,13 +13283,8 @@ function mergeStatic(s, { keep: t = new Set() } = {}) {
     u.renderOrder = h.order;
     u.name = `merged:${h.material.type}`;
     s.add(u);
-    a += 1;
   }
   for (let h of o) h.parent?.remove(h);
-  return {
-    before: r,
-    after: a,
-  };
 }
 var SIDES = [1, -1],
   RECLUSE_LEGS = [
@@ -13567,7 +13330,6 @@ var SIDES = [1, -1],
       this.alert = 0;
       this.bounds = 2.4;
       this.center = new THREE.Vector2(0, 0);
-      this.legsWorld = [];
       this.flinch = 0;
       this.dash = 0;
       this.groom = 0;
@@ -13624,7 +13386,6 @@ var SIDES = [1, -1],
       let i = new THREE.Mesh(o, a);
       i.position.set(0, 0, 0.32);
       this.body.add(i);
-      this.carapace = i;
       let h = blob({
           rx: 0.3,
           ry: 0.06,
@@ -15002,7 +14763,6 @@ var Tick = class {
     this.mesh.bindMode = THREE.DetachedBindMode;
     this.mesh.bind(new THREE.Skeleton(this.bones, this.bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
     this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0.6);
-    this.mesh.userData.noOcclude = true;
     this.mesh.castShadow = true;
     this.root = new THREE.Group();
     this.root.scale.setScalar(scale);
@@ -15796,6 +15556,8 @@ var World = class {
     this._v2 = new THREE.Vector3();
     this._v3 = new THREE.Vector3();
     this._look = new THREE.Vector3();
+    /* the creature whose field-guide entry is open: the camera leans toward it */
+    this.inspect = { id: null, amt: 0, sx: 0, sy: 0, p: new THREE.Vector3() };
     this._mk = new THREE.Matrix4();
     this.marks = Object.fromEntries(Object.keys(CREATURE_STOPS).map((e) => [e, creatureMark()]));
     this.sight = new SightCheck(t);
@@ -15829,16 +15591,14 @@ var World = class {
     await i("Sky");
     this.house = buildHouse(e);
     n.add(this.house.group);
-    this.mergeStats = {
-      house: mergeStatic(this.house.group),
-    };
+    mergeStatic(this.house.group);
     await i("House");
     this.grounds = buildGrounds(e);
     n.add(this.grounds.group);
-    this.mergeStats.grounds = mergeStatic(this.grounds.group);
+    mergeStatic(this.grounds.group);
     this.delta = buildDelta(e);
     n.add(this.delta.group);
-    this.mergeStats.delta = mergeStatic(this.delta.group);
+    mergeStatic(this.delta.group);
     {
       let w = HOUSE,
         k = {
@@ -16204,7 +15964,6 @@ var World = class {
       }
     }
     this.windows = [];
-    this.emissives = [];
     n.traverse((w) => {
       for (let k of Array.isArray(w.material) ? w.material : w.material ? [w.material] : []) {
         if (k.isShaderMaterial && k.uniforms?.lit && k.uniforms?.dusk) {
@@ -16213,17 +15972,7 @@ var World = class {
               m: k,
               lit: k.uniforms.lit.value > 0.5,
             });
-        } else if (
-          k.isMeshStandardMaterial &&
-          k.emissiveIntensity > 1 &&
-          k.emissive &&
-          k.emissive.r + k.emissive.g + k.emissive.b > 0.5 &&
-          !this.emissives.some((A) => A.m === k)
-        )
-          this.emissives.push({
-            m: k,
-            base: k.emissiveIntensity,
-          });
+        }
       }
     });
     this.bulbBase = this.grounds.bulbMat.color.clone();
@@ -16336,15 +16085,7 @@ var World = class {
     let d = this._look.fromArray(h.look);
     d.x += u.x * c;
     d.z += u.z * c;
-    let p =
-      this.inspect ||
-      (this.inspect = {
-        id: null,
-        amt: 0,
-        sx: 0,
-        sy: 0,
-        p: new THREE.Vector3(),
-      });
+    let p = this.inspect;
     p.amt = dampTo(p.amt, p.id ? 1 : 0, 2.2, t);
     if (p.amt > 0.001) {
       if (p.id) this.bugPosition(p.id, n, p.p);
@@ -16542,7 +16283,6 @@ var World = class {
     }
     this.house.band.material.uniforms.reveal.value = smoothstep(0.1, 0.6, G);
     this.house.band.visible = G > 0.01;
-    this.traceLevel = G;
   }
   applyTimeOfDay(t, e) {
     let n = this.engine,
@@ -16580,7 +16320,6 @@ var World = class {
       d.lit.value = u.lit ? 0.06 + 0.94 * a : 0.06;
       d.dusk.value = 1 + (1 - a) * 2.2;
     }
-    for (let u of this.emissives) u.m.emissiveIntensity = u.base * (0.04 + 0.96 * a);
     this.grounds.bulbMat.color
       .copy(this.bulbBase)
       .multiplyScalar(0.06 + 0.94 * a)
@@ -16833,36 +16572,22 @@ var World = class {
     return n;
   }
 };
-var wrap01 = (s) => s - Math.floor(s),
-  loopDelta = (s, t) => {
+var loopDelta = (s, t) => {
     let e = wrap01(t - s);
     return e > 0.5 ? e - 1 : e;
   },
   ScrollJourney = class {
-    constructor({ loopPx: t = 1e4, smoothTime: e = 0.2, maxLead: n = 0.045 } = {}) {
-      this.loopPx = t;
-      this.smoothTime = e;
-      this.maxLead = n;
+    constructor() {
       this.target = 0;
       this.current = 0;
       this.velocity = 0;
-      this.inertia = 0;
       this.tween = null;
       this.locked = false;
       this.mode = "smooth";
-      this.stations = [];
-      this.onCut = null;
       this.onDip = null;
-      this._wheelAcc = 0;
-      this.speedLimit = null;
-      this.queueSeconds = 1.6;
-      this.chase = 0;
-      this.chaseVel = 0;
       this.stops = [];
       this.at = 0;
-      this.durFor = null;
       this.moveFor = null;
-      this.peek = 0.35;
       this._gate = false;
       this.tVel = 0;
       this._tPrev = 0;
@@ -16888,14 +16613,16 @@ var wrap01 = (s) => s - Math.floor(s),
     }
     goToStop(t, e) {
       let n = this.stopU(t);
-      if (((this.at = t), this.mode === "stations")) {
+      this.at = t;
+      if (this.mode === "stations") {
         this.cutTo(n);
         return;
       }
-      this.inertia = 0;
       let o = this.tween;
-      if (o && o.map && e === void 0 && Math.sign(n - o.target0) === Math.sign(o.to - o.target0) && Math.abs(n - o.target0) > Math.abs(o.to - o.target0)) {
-        let u = this.moveFor(o.target0, n),
+      if (o?.map && e === void 0 && Math.sign(n - o.from) === Math.sign(o.to - o.from) && Math.abs(n - o.from) > Math.abs(o.to - o.from)) {
+        /* Already on the way there and asked for one stop more: the same move made longer, picked up
+           at the place and speed the picture has now. */
+        let u = this.moveFor(o.from, n),
           d = u.map,
           p = this.target,
           f = 0,
@@ -16916,28 +16643,20 @@ var wrap01 = (s) => s - Math.floor(s),
         }
         let g = Math.abs(this._tweenSpeed()),
           T = Math.abs((d[Math.min(d.length - 1, f + 1)] - d[f]) * (d.length - 1)) || 1e-9,
-          R = g > 1e-6 ? (6 * M * (1 - M) * T) / g : u.dur,
-          v = u.need ?? u.dur,
-          E = Math.min(Math.max(u.dur, v * 0.85) * 1.6, Math.max(v * 0.85, R));
+          R = g > 1e-6 ? (6 * M * (1 - M) * T) / g : u.dur;
         this.tween = {
-          from: o.target0,
-          target0: o.target0,
+          from: o.from,
           to: n,
           t: M,
-          dur: E,
-          v0: 0,
-          hermite: true,
+          dur: Math.min(Math.max(u.dur, u.need * 0.85) * 1.6, Math.max(u.need * 0.85, R)),
           map: d,
         };
         return;
       }
       let r = this.target,
-        a = this.moveFor && r !== n ? this.moveFor(r, n) : null,
-        i = e ?? (a ? a.dur : this.durFor ? this.durFor(r, n) : 1.4),
-        h = a ? 0 : o ? this._tweenVel() : this._touching ? 0 : this.velocity,
-        l = Math.max(0.25, i),
+        a = r !== n ? this.moveFor(r, n) : null,
+        l = Math.max(0.25, e ?? a?.dur ?? 1.1),
         c = n - r;
-      h = Math.sign(h) !== Math.sign(c) ? 0 : (Math.sign(c) * Math.min(Math.abs(h * l), Math.abs(c))) / l;
       /* Carry: the speed the picture has right now (a finger just let go, or a move turned back
          on itself) is kept and fades out while the new move eases in, so a fast flick is already
          travelling and a reversal brakes instead of hitting a wall. From rest it is zero. */
@@ -16946,185 +16665,93 @@ var wrap01 = (s) => s - Math.floor(s),
       x = Math.max(-y, Math.min(y, x));
       this.tween = {
         from: r,
-        target0: r,
         to: n,
         t: 0,
         dur: l,
-        v0: h * l,
-        hermite: true,
         map: a?.map,
         carry: x,
         gain: c ? 1 - x / c : 1,
       };
     }
+    /* how fast the move under way is going, in scroll per second */
     _tweenSpeed() {
-      let t = this.tween;
-      if (!t) return 0;
-      let e = t.t,
-        n = 6 * e * (1 - e);
-      if (!t.map) return ((t.to - t.from) * n) / t.dur;
-      let o = t.map,
+      let t = this.tween,
+        e = t.t,
+        o = t.map,
         r = (3 * e * e - 2 * e * e * e) * (o.length - 1),
         a = Math.min(o.length - 2, Math.floor(r));
-      return ((o[a + 1] - o[a]) * (o.length - 1) * n) / t.dur;
-    }
-    _tweenVel() {
-      let t = this.tween;
-      if (!t) return 0;
-      if (t.map) return this.velocity;
-      let e = t.t,
-        n = t.to - t.from;
-      if (!t.hermite) return 0;
-      let o = 3 * e * e - 4 * e + 1,
-        r = -6 * e * e + 6 * e;
-      return (t.v0 * o + n * r) / t.dur;
-    }
-    get moving() {
-      return !!this.tween || Math.abs(this.velocity) > 1e-4;
+      return ((o[a + 1] - o[a]) * (o.length - 1) * (6 * e * (1 - e))) / t.dur;
     }
     reset(t) {
-      this.target = this.current = this.chase = this._tPrev = t;
-      this.velocity = this.chaseVel = this.tVel = 0;
+      this.target = this.current = this._tPrev = t;
+      this.velocity = this.tVel = 0;
       this.tween = null;
-      this.inertia = 0;
-      if (this.stops.length) this.at = this.nearestStop(t);
+      this.at = this.nearestStop(t);
     }
     get phase() {
       return wrap01(this.current);
     }
-    get loops() {
-      return Math.floor(this.current);
-    }
-    scrollBy(t, e = typeof performance < "u" ? performance.now() : 0) {
-      if (!this.locked) {
-        if (this.stops.length) {
-          this._wheelStep(t, e);
-          return;
-        }
-        if (((this.tween = null), this.mode === "stations")) {
-          this._stationWheel(t);
-          return;
-        }
-        this.target += t / this.loopPx;
-        this._clampLead();
-      }
-    }
     step(t) {
-      if (this.stops.length) {
-        if (this.locked || (this.tween && Math.sign(this.stopU(this.at) - this.current) === t)) return;
-        this.goToStop(this.at + t);
-        return;
-      }
-      if (!this.stations.length) return;
-      let e = wrap01(this.mode === "stations" ? this.current : this.target),
-        n = this.stations,
-        o = null;
-      for (let a of n) {
-        let i = wrap01(a - e);
-        if (t < 0) i = wrap01(e - a);
-        if (!(i < 0.004) && (o === null || i < o)) o = i;
-      }
-      if (o === null) return;
-      let r = (this.mode === "stations" ? this.current : this.target) + t * o;
-      if (this.mode === "stations") this.cutTo(r);
-      else this.travelTo(r, Math.min(1.6, 0.6 + o * 6));
-    }
-    travelTo(t, e = 1.6) {
-      if (this.mode === "stations") {
-        this.cutTo(t);
-        return;
-      }
-      this.inertia = 0;
-      this.tween = {
-        from: this.target,
-        to: t,
-        t: 0,
-        dur: e,
-      };
+      if (this.locked || (this.tween && Math.sign(this.stopU(this.at) - this.current) === t)) return;
+      this.goToStop(this.at + t);
     }
     goToPhase(t) {
-      let e = this.target + loopDelta(this.target, t),
-        n = Math.abs(e - this.target);
-      if (this.stops.length) {
-        let o = this.nearestStop(e),
-          r = Math.abs(this.stopU(o) - this.target),
-          a = this.nearestStop(this.current);
-        if (Math.abs(o - a) > 2 && this.onDip) {
-          this.onDip(o);
-          return;
-        }
-        this.goToStop(o, Math.max(2.2, Math.min(7, 1.8 + r * 12)));
-        return;
-      }
-      this.travelTo(e, Math.max(2.2, Math.min(7, 1.8 + n * 12)));
+      let o = this.nearestStop(this.target + loopDelta(this.target, t)),
+        a = this.nearestStop(this.current);
+      if (Math.abs(o - a) > 2) this.onDip(o);
+      else this.goToStop(o, Math.max(2.2, Math.min(7, 1.8 + Math.abs(this.stopU(o) - this.target) * 12)));
     }
     cutTo(t) {
       this.tween = null;
-      this.inertia = 0;
-      this.target = this.current = this.chase = this._tPrev = t;
-      this.velocity = this.chaseVel = this.tVel = 0;
-      this.onCut?.();
+      this.target = this.current = this._tPrev = t;
+      this.velocity = this.tVel = 0;
     }
     touchStart() {
-      if (((this.inertia = 0), (this._touching = true), this.stops.length)) {
-        this._drag = {
-          px: 0,
-          base: this.at,
-          moving: !!this.tween,
-        };
-        return;
-      }
-      this.tween = null;
+      this._touching = true;
+      this._drag = {
+        px: 0,
+        base: this.at,
+        moving: !!this.tween,
+      };
     }
     touchMove(t) {
-      if (!this.locked) {
-        if (this.stops.length && this._drag) {
-          let e = this._drag;
-          if (((e.px += t), e.moving || this.mode === "stations")) return;
-          let n = this.viewH || 800,
-            o = Math.sign(e.px) || 1,
-            r = Math.min(1, Math.abs(e.px) / (n * 1.2)),
-            a = 1 - (1 - r) * (1 - r);
-          if (
-            (e.dir !== o && ((e.dir = o), (e.mv = this.moveFor ? this.moveFor(this.stopU(e.base), this.stopU(e.base + o)) : null)), (this.tween = null), e.mv)
-          ) {
-            let i = e.mv.map,
-              l = Math.min(0.35, 0.45 / Math.max(1, e.mv.dur)) * a * (i.length - 1),
-              c = Math.min(i.length - 2, Math.floor(l));
-            this.target = i[c] + (i[c + 1] - i[c]) * (l - c);
-          } else this.target = this.stopU(e.base) + (this.stopU(e.base + o) - this.stopU(e.base)) * this.peek * a;
-          return;
-        }
-        this.target += t / this.loopPx;
-        this._clampLead();
+      if (this.locked) return;
+      let e = this._drag;
+      e.px += t;
+      if (e.moving || this.mode === "stations") return;
+      let n = this.viewH || 800,
+        o = Math.sign(e.px) || 1,
+        r = Math.min(1, Math.abs(e.px) / (n * 1.2)),
+        a = 1 - (1 - r) * (1 - r);
+      if (e.dir !== o) {
+        e.dir = o;
+        e.mv = this.moveFor(this.stopU(e.base), this.stopU(e.base + o));
       }
+      this.tween = null;
+      let i = e.mv.map,
+        l = Math.min(0.35, 0.45 / Math.max(1, e.mv.dur)) * a * (i.length - 1),
+        c = Math.min(i.length - 2, Math.floor(l));
+      this.target = i[c] + (i[c + 1] - i[c]) * (l - c);
     }
     touchEnd(t) {
-      if (((this._touching = false), this.stops.length && this._drag)) {
-        let n = this._drag;
-        if (((this._drag = null), this.locked)) return;
-        let o = t,
-          r = this.viewH || 800,
-          a = Math.abs(n.px) > r * 0.08 ? Math.sign(n.px) : Math.abs(o) > 220 && (n.px === 0 || Math.sign(o) === Math.sign(n.px)) ? Math.sign(o) : 0;
-        if (a) this.step(a);
-        else if (!n.moving) this.goToStop(n.base, 0.5);
-        return;
-      }
-      if (this.mode === "stations") {
-        this._stationWheel(t * 0.25);
-        return;
-      }
-      let e = Math.max(-4e3, Math.min(4e3, t));
-      this.inertia = e / this.loopPx;
+      let n = this._drag;
+      this._touching = false;
+      this._drag = null;
+      if (this.locked) return;
+      let r = this.viewH || 800,
+        a = Math.abs(n.px) > r * 0.08 ? Math.sign(n.px) : Math.abs(t) > 220 && (n.px === 0 || Math.sign(t) === Math.sign(n.px)) ? Math.sign(t) : 0;
+      if (a) this.step(a);
+      else if (!n.moving) this.goToStop(n.base, 0.5);
     }
-    _wheelStep(t, e) {
+    /* One turn of the wheel, or one push on a trackpad with its long tail, is one step. */
+    scrollBy(t, e = performance.now()) {
+      if (this.locked) return;
       let n = e - (this._wLast ?? -1e9),
         o = Math.abs(t),
         r = Math.sign(t);
       if (n > 180 || (r && r !== this._wDir)) {
         this._gate = false;
         this._wAcc = 0;
-        this._wPeak = 0;
       } else if (this._gate && o > 12 && o > (this._wMin ?? 0) * 2.5 && e - (this._wFired ?? 0) > 280) {
         this._gate = false;
         this._wAcc = 0;
@@ -17142,98 +16769,52 @@ var wrap01 = (s) => s - Math.floor(s),
         }
       }
     }
-    _stationWheel(t) {
-      if (((this._wheelAcc += t), Math.abs(this._wheelAcc) > 60)) {
-        let e = Math.sign(this._wheelAcc);
-        this._wheelAcc = 0;
-        this.step(e);
-      }
-    }
-    _clampLead() {
-      if (this.speedLimit) {
-        let e = Math.min(this.maxLead, Math.max(0.004, this.speedLimit(this.chase) * this.queueSeconds)),
-          n = this.target - this.chase;
-        if (n > e) this.target = this.chase + e;
-        if (n < -e) this.target = this.chase - e;
-        return;
-      }
-      let t = this.target - this.current;
-      if (t > this.maxLead) this.target = this.current + this.maxLead;
-      if (t < -this.maxLead) this.target = this.current - this.maxLead;
-    }
-    _advanceChase(t) {
-      if (!this.speedLimit || this.tween || this.mode === "stations" || this.stops.length) {
-        this.chase = this.target;
-        this.chaseVel = 0;
-        return;
-      }
-      this._acc = (this._acc || 0) + t;
-      let e = 1 / 240;
-      for (; this._acc >= e; ) {
-        this._acc -= e;
-        let n = this.target - this.chase,
-          o = this.speedLimit(this.chase),
-          r = Math.sign(n) * Math.min(Math.abs(n) * 25, o),
-          a = Math.max(o * 3.5, 2);
-        this.chaseVel += Math.max(-a * e, Math.min(a * e, r - this.chaseVel));
-        let i = this.chase + this.chaseVel * e;
-        if ((this.target - i) * n <= 0) {
-          this.chase = this.target;
-          this.chaseVel = 0;
-        } else this.chase = i;
-      }
-    }
     update(t) {
-      if (((t = Math.min(Math.max(t, 0), 0.1)), this.tween)) {
+      t = Math.min(Math.max(t, 0), 0.1);
+      if (this.tween) {
         let l = this.tween;
         l.t = Math.min(1, l.t + t / l.dur);
-        let c = l.t;
-        if (l.hermite) {
-          let u = c * c * c - 2 * c * c + c,
-            d = -2 * c * c * c + 3 * c * c,
-            p = l.from + (l.to - l.from) * d;
-          if (l.map) {
-            let f = l.map,
-              m = d * (f.length - 1),
-              b = Math.min(f.length - 2, Math.floor(m));
-            p = f[b] + (f[b + 1] - f[b]) * (m - b);
-            if (l.carry && c < 1) p = l.from + (p - l.from) * l.gain + (l.carry * (1 - Math.exp((-c * l.dur) / FEEL.kickTau))) / (1 - Math.exp(-l.dur / FEEL.kickTau));
-          }
-          this.target = p + l.v0 * u;
-        } else {
-          let u = c < 0.5 ? 4 * c ** 3 : 1 - (-2 * c + 2) ** 3 / 2;
-          this.target = l.from + (l.to - l.from) * u;
+        let c = l.t,
+          d = -2 * c * c * c + 3 * c * c,
+          p = l.from + (l.to - l.from) * d;
+        if (l.map) {
+          let f = l.map,
+            m = d * (f.length - 1),
+            b = Math.min(f.length - 2, Math.floor(m));
+          p = f[b] + (f[b + 1] - f[b]) * (m - b);
+          if (l.carry && c < 1) p = l.from + (p - l.from) * l.gain + (l.carry * (1 - Math.exp((-c * l.dur) / FEEL.kickTau))) / (1 - Math.exp(-l.dur / FEEL.kickTau));
         }
+        this.target = p;
         if (l.t >= 1) this.tween = null;
       }
       if (t > 0) this.tVel += ((this.target - this._tPrev) / t - this.tVel) * (1 - Math.exp(-t / 0.05));
       this._tPrev = this.target;
-      if (
-        (this.inertia &&
-          ((this.target += this.inertia * t), (this.inertia *= Math.exp(-t / 0.33)), Math.abs(this.inertia) < 1e-5 && (this.inertia = 0), this._clampLead()),
-        this.mode === "stations")
-      )
-        return (this.current = this.chase = this.target), (this.velocity = 0), this.phase;
-      this._advanceChase(t);
-      let e = this.chase,
-        o = 2 / (this.stops.length ? (this._touching ? 0.08 : 0.06) : this.tween ? 0.08 : this._touching ? 0.1 : this.smoothTime),
+      if (this.mode === "stations") {
+        this.current = this.target;
+        this.velocity = 0;
+        return this.phase;
+      }
+      let e = this.target,
+        o = 2 / (this._touching ? 0.08 : 0.06),
         r = this.current - e,
         a = Math.exp(-o * t),
         i = this.velocity + o * r,
         h = e + (r + i * t) * a;
-      if (
-        ((this.velocity = (this.velocity - o * i * t) * a),
-        r !== 0 && Math.sign(h - e) !== Math.sign(r) && ((h = e), (this.velocity = 0)),
-        (this.current = h),
-        Math.abs(this.current) > 1e3)
-      ) {
+      this.velocity = (this.velocity - o * i * t) * a;
+      if (r !== 0 && Math.sign(h - e) !== Math.sign(r)) {
+        h = e;
+        this.velocity = 0;
+      }
+      this.current = h;
+      if (Math.abs(this.current) > 1e3) {
         let l = Math.floor(this.current);
         this._tPrev -= l;
-        if (((this.current -= l), (this.target -= l), (this.chase -= l), this.tween)) {
+        this.current -= l;
+        this.target -= l;
+        if (this.tween) {
           let c = this.tween;
           c.from -= l;
           c.to -= l;
-          if (c.target0 !== void 0) c.target0 -= l;
           if (c.map) c.map = c.map.map((u) => u - l);
         }
         this.at -= l * this.stops.length;
@@ -17308,8 +16889,7 @@ var wrap01 = (s) => s - Math.floor(s),
           this.step(-1);
         } else if (d === "Home" || d === "End") {
           c.preventDefault();
-          let p = this.stops.length ? this.stops : this.stations;
-          this.goToPhase(p[d === "End" ? p.length - 1 : 0] ?? 0);
+          this.goToPhase(this.stops.at(d === "End" ? -1 : 0));
         }
       });
     }
@@ -18038,7 +17618,6 @@ var TAU = Math.PI * 2,
     return {
       el: s,
       w: cardWin[t],
-      station: STOPS[t][0],
       o: 0,
       on: false,
     };
@@ -18237,8 +17816,7 @@ function updateHud(s, t) {
 }
 var hotspotScreen = [],
   hudObstacles = [],
-  hudNames = [],
-  hotspotObstacles = [];
+  hudNames = [];
 function updateHotspots(s) {
   let t = !isDrawerOpen() && loopWindow(s, 0.79, 0.805, 0.905, 0.92) > 0.5;
   if (t) world.projectHotspots(engine.width, engine.height, hotspotScreen);
@@ -18248,7 +17826,6 @@ function updateHotspots(s) {
   }
   e.push(...hudObstacles);
   if (hudNames[lastChapter]) e.push(hudNames[lastChapter]);
-  hotspotObstacles = e;
   let n = null,
     o = 14,
     r = hotspotEls.map((i, h) =>
@@ -18707,25 +18284,19 @@ async function main() {
     return;
   }
   document.documentElement.classList.add("film");
-  let e = (l, c) => {
+  let r = (l, c) => {
       loaderBar.style.transform = `scaleX(${Math.min(1, l).toFixed(3)})`;
       document.getElementById("loaderPct").textContent = `${Math.round(Math.min(1, l) * 100)}%`;
       if (c) loaderText.textContent = c;
     },
-    n = new URLSearchParams(location.search),
-    o = n.get("bake") === "0" ? null : loadLightBake();
-  if (t.tier !== "low" && n.get("photos") !== "0")
+    o = loadLightBake();
+  if (t.tier !== "low")
     await loadTextures({
       aniso: Math.min(8, engine.renderer.capabilities.getMaxAnisotropy()),
-      onProgress: (l) => e(l * 0.25, "Materials"),
+      onProgress: (l) => r(l * 0.25, "Materials"),
     });
   world = new World(engine);
   world.bake = o;
-  let r = (l, c) => {
-    loaderBar.style.transform = `scaleX(${Math.min(1, l).toFixed(3)})`;
-    document.getElementById("loaderPct").textContent = `${Math.round(Math.min(1, l) * 100)}%`;
-    if (c) loaderText.textContent = c;
-  };
   try {
     await world.build((l, c) => r(0.25 + l * 0.5, c === "Done" ? "Lighting" : c));
   } catch (l) {
@@ -18741,19 +18312,9 @@ async function main() {
     regions: PACING.regions,
     plateaus: storyCards.map((l) => [l.w[1], l.w[2]]),
   });
-  journey = new ScrollJourney({
-    loopPx: PACING.loopPx,
-  });
+  journey = new ScrollJourney();
   journey.stops = STOPS.map(([l]) => wrap01(pacing.toScroll(l)));
-  journey.durFor = makeDurFor(
-    world.path,
-    pacing,
-    makeShotRate(world.path, pacing, {
-      shotsPerSec: PACING.shotsPerSec,
-    }),
-  );
   journey.moveFor = makeMoveFor(world.path, pacing, MOVE);
-  journey.stations = journey.stops.slice();
   journey.mode = reduceMotion ? "stations" : "smooth";
   /* `?at=` opens the demo at a stop, so other pages can link straight to a pest: a stop's own
      name (spider, nest, ticks, bucket, anthill ...) or a plain word for it. */
@@ -18839,15 +18400,7 @@ async function main() {
       }),
   });
   setOnBug((l) => {
-    let c =
-      world.inspect ||
-      (world.inspect = {
-        id: null,
-        amt: 0,
-        sx: 0,
-        sy: 0,
-        p: new THREE.Vector3(),
-      });
+    let c = world.inspect;
     if (((c.id = l), document.documentElement.classList.toggle("bug-open", !!l), !l)) return;
     let u = window.innerWidth,
       d = u <= 760 && window.innerHeight > u * 0.9;
@@ -18855,7 +18408,6 @@ async function main() {
     c.sy = d ? 0.3 : 0;
   });
   hudButtons.forEach((l, c) => l.addEventListener("click", () => journey.goToPhase(wrap01(pacing.toScroll(CHAPTERS[c].land)))));
-  /* The logo leaves the demo for the main site, like the logo on every other page. */
   r(0.78, "Lighting");
   await new Promise((l) => requestAnimationFrame(l));
   let h = wrap01(pacing.toFilm(startScroll));
@@ -18876,67 +18428,45 @@ async function main() {
       await new Promise((u) => requestAnimationFrame(u));
     }
   }
-  if (
-    ((warmList = listDrawables()),
-    (engine.dof.enabled = false),
-    engine.composer.render(1 / 60),
-    (engine.dof.enabled = true),
-    updateCards(wrap01(pacing.toFilm(startScroll))),
-    updateHud(wrap01(pacing.toFilm(startScroll)), startScroll),
-    engine.onLost(() => {
-      fallbackShown = true;
-      document.documentElement.classList.remove("film");
-      showFallback();
-      let l = document.getElementById("lostNote");
-      if (l) l.hidden = false;
-    }),
-    new URLSearchParams(location.search).has("stats") &&
-      ((statsEl = document.createElement("div")),
-      statsEl.setAttribute("aria-hidden", "true"),
-      (statsEl.style.cssText =
-        "position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:99;font:10px/1 ui-monospace,Menlo,monospace;color:#fff;opacity:.55;pointer-events:none;text-shadow:0 0 3px #000"),
-      document.body.appendChild(statsEl)),
-    engine.onFrame(onFrame),
-    (engine.adaptiveDelay = 3),
-    engine.start(),
-    (loaderText.textContent = "Ready"),
-    requestAnimationFrame(logoHandoff),
-    (window.__THREE = THREE),
-    (window.__engine = engine),
-    (window.__world = world),
-    (window.__journey = journey),
-    (window.__pacing = pacing),
-    (window.__phase = () => filmPos),
-    (window.__stops = STOPS),
-    (window.__hsObstacles = () => hotspotObstacles),
-    (window.__stats = () => engine.summary()),
-    (window.__warmLeft = (l) => (l && (warmList = null), warmList ? warmList.length : 0)),
-    (window.__viewsLeft = () => (aheadQueue ? aheadQueue.length : -1)),
-    (window.__manual = () => engine.stop()),
-    (window.__place = (l, c = 12, u = 1 / 30) => {
+  warmList = listDrawables();
+  engine.dof.enabled = false;
+  engine.composer.render(1 / 60);
+  engine.dof.enabled = true;
+  updateCards(h);
+  updateHud(h, startScroll);
+  engine.onLost(() => {
+    fallbackShown = true;
+    document.documentElement.classList.remove("film");
+    showFallback();
+    let l = document.getElementById("lostNote");
+    if (l) l.hidden = false;
+  });
+  if (new URLSearchParams(location.search).has("stats")) {
+    statsEl = document.createElement("div");
+    statsEl.setAttribute("aria-hidden", "true");
+    statsEl.style.cssText =
+      "position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:99;font:10px/1 ui-monospace,Menlo,monospace;color:#fff;opacity:.55;pointer-events:none;text-shadow:0 0 3px #000";
+    document.body.appendChild(statsEl);
+  }
+  engine.onFrame(onFrame);
+  engine.adaptiveDelay = 3;
+  engine.start();
+  loaderText.textContent = "Ready";
+  requestAnimationFrame(logoHandoff);
+  /* for tests: stop the clock, then place the film at a stop and step it by hand */
+  Object.assign(window, {
+    __engine: engine,
+    __world: world,
+    __journey: journey,
+    __pacing: pacing,
+    __stops: STOPS,
+    __manual: () => engine.stop(),
+    __place: (l, c = 12, u = 1 / 30) => {
       journey.reset(l);
       for (let d = 0; d < c; d++) engine.frame(u);
       return filmPos;
-    }),
-    (window.__scroll = (l, c = 1, u = 1 / 60) => {
-      journey.scrollBy(l);
-      let d = Math.round(c / u);
-      for (let p = 0; p < d; p++) engine.frame(u);
-      return filmPos;
-    }),
-    (window.__ready = true),
-    location.hash === "#perf")
-  ) {
-    let l = document.createElement("div");
-    l.style.cssText =
-      "position:fixed;left:8px;bottom:8px;z-index:200;font:12px/1.4 ui-monospace,monospace;background:rgba(0,0,0,.75);color:#fff;padding:6px 8px;pointer-events:none;white-space:pre";
-    document.body.appendChild(l);
-    setInterval(() => {
-      let c = engine.summary();
-      l.textContent = `tier ${c.tier} (${c.device})  gpu test ${c.gpuTestMs ?? "-"} ms
-${c.fpsMean.toFixed(0)} fps  p95 ${c.frameMs.p95.toFixed(1)} ms  res ${c.pixelRatio.toFixed(2)}x  step-down ${c.degradeLevel}
-${c.drawCalls} draws  ${(c.triangles / 1e3).toFixed(0)}k tris  baked light ${world.bakedMaterials ? "on" : "off"}`;
-    }, 1e3);
-  }
+    },
+    __ready: true,
+  });
 }
 main();

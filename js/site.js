@@ -184,7 +184,7 @@
         if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { active = false; return; }
         if (Math.abs(mx) < 6) return;
         horiz = true; el.classList.add("dragging"); el.classList.remove("nudge");
-        try { el.setPointerCapture(id); } catch (err) {}
+        try { el.setPointerCapture(id); } catch {}
       }
       var dt = e.timeStamp - lt;
       if (dt > 0) { v = .6 * v + .4 * ((e.clientX - lx) / dt); lx = e.clientX; lt = e.timeStamp; }

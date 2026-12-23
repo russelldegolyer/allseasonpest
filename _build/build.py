@@ -6,6 +6,6 @@ import os
 here = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(here, "data.py")).read() + "\n" + open(os.path.join(here, "pages.py")).read()
 exec(compile(src, "build", "exec"), {"__file__": os.path.join(here, "data.py"), "__name__": "__main__"})
-# The pages load css/site.min.css: the same rules with comments and spacing stripped (the demo still loads site.css).
+# The pages load css/site.min.css: the same rules with comments and spacing stripped.
 import subprocess, sys
 subprocess.run([sys.executable, os.path.join(here, "..", "tools", "minify_css.py"), os.path.join(here, "..", "css", "site.css")], check=True)

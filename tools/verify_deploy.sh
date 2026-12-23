@@ -53,7 +53,7 @@ site() {
     for a in /favicon.ico /robots.txt /sitemap.xml /img/logo.svg /apple-touch-icon.png; do
       [ "$(code "$B$a")" = 200 ] && pass "$a 200" || fail "$a missing"
     done
-    css=$(curl -s -m 20 "$B/" | grep -o '/css/site.css?v=[^"]*' | head -1)
+    css=$(curl -s -m 20 "$B/" | grep -o '/css/site.min.css?v=[^"]*' | head -1)
     cc=$(curl -s -D - -o /dev/null -m 20 "$B$css" | tr -d '\r' | grep -i '^cache-control:')
     grep -qi immutable <<<"$cc" && grep -q 'v=' <<<"$css" && pass "CSS cached for good, with a version in its address" || fail "CSS caching: $cc"
     hc=$(headers "$B/" | grep '^cache-control:')
