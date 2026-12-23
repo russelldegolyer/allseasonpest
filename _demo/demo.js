@@ -544,6 +544,9 @@ var dofShader = {
       maxBlur: {
         value: 6,
       },
+      falloff: {
+        value: 0,
+      },
       resolution: {
         value: new THREE.Vector2(1, 1),
       },
@@ -552,21 +555,45 @@ var dofShader = {
     fragmentShader: `
     precision highp float;
     uniform sampler2D tColor; uniform sampler2D tDepth; uniform sampler2D tAO; uniform float aoOn;
-    uniform float near, far, focus, range, maxBlur; uniform vec2 resolution;
+    uniform float near, far, focus, range, maxBlur, falloff; uniform vec2 resolution;
     float aoAt(vec2 uv){ if (aoOn < 0.5) return 1.; vec2 t = 2. / resolution; float s = 0.; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) s += texture2D(tAO, uv + vec2(float(x), float(y)) * t).x; return s / 9.; }
     varying vec2 vUv;
     float viewZ(float d){ float z = d*2.-1.; return (2.*near*far)/(far+near - z*(far-near)); }
-    float coc(vec2 uv){ float z = viewZ(texture2D(tDepth, uv).x); float c = clamp((abs(z-focus) - range*0.25)/range, 0., 1.); return c >= 0. ? c : 0.; }
+    float cocAt(float d){ float z = viewZ(d); float c = clamp((abs(z-focus) - range*0.25)/range, 0., 1.); return c >= 0. ? c : 0.; }
+    float coc(vec2 uv){ return cocAt(texture2D(tDepth, uv).x); }
     // no NaN or overflow ever leaves this pass (comparisons with NaN are false)
     vec4 clean(vec4 c){ c.rgb = min(c.rgb, vec3(512.)); return vec4(c.r >= 0. ? c.r : 0., c.g >= 0. ? c.g : 0., c.b >= 0. ? c.b : 0., 1.); }
     void main(){
-      float c0 = coc(vUv);
+      float d0 = texture2D(tDepth, vUv).x;
+      float c0 = cocAt(d0);
       vec4 base = clean(texture2D(tColor, vUv));
       float ao = aoAt(vUv); ao = ao >= 0. && ao <= 1. ? ao : 1.;
-      if (c0 < 0.02 || maxBlur < 0.5) { gl_FragColor = vec4(base.rgb * ao, base.a); return; }
+      if (c0 < 0.02 || maxBlur < 0.5) {
+        #ifdef SHARP
+        // the plane of focus resolves a little crisper: fine texture is lifted, edges that are
+        // already hard are left alone, and nothing goes past its neighbours (no halos)
+        if (c0 < 0.02) {
+          vec2 px = 1. / resolution;
+          vec3 a = clean(texture2D(tColor, vUv + vec2(px.x, 0.))).rgb, b = clean(texture2D(tColor, vUv - vec2(px.x, 0.))).rgb;
+          vec3 c = clean(texture2D(tColor, vUv + vec2(0., px.y))).rgb, d = clean(texture2D(tColor, vUv - vec2(0., px.y))).rgb;
+          vec3 mn = min(base.rgb, min(min(a, b), min(c, d))), mx = max(base.rgb, max(max(a, b), max(c, d)));
+          float k = 0.22 * (1. - c0 * 50.) * (1. - smoothstep(0.15, 0.6, (mx.g - mn.g) / (mx.g + mn.g + 0.02)));
+          base.rgb = clamp(base.rgb + (base.rgb * 4. - a - b - c - d) * k, mn, mx);
+        }
+        #endif
+        // where the lens blur is off (small phones), the out-of-focus ground in close-ups falls
+        // away a little in light and colour instead, so the subject still stands apart
+        float f = d0 < 0.9999 ? falloff * c0 : 0.;
+        base.rgb = mix(base.rgb, vec3(dot(base.rgb, vec3(.299,.587,.114))), f * 0.8) * (1. - f);
+        gl_FragColor = vec4(base.rgb * ao, base.a); return;
+      }
       vec4 sum = base; float wsum = 1.;
       float r = c0 * maxBlur;
       const float GA = 2.39996323;
+      // toward the corners the lens barrel clips the aperture, so the blur discs narrow along the
+      // line to the centre (cat's-eye bokeh)
+      vec2 q = (vUv - .5) * vec2(resolution.x / resolution.y, 1.); float ql = dot(q, q);
+      vec2 rad = q * inversesqrt(max(ql, 1e-4)); float squeeze = 0.34 * smoothstep(0.06, 0.7, ql);
       // the spiral is turned by a different amount at every pixel, so a wide blur resolves into
       // fine grain instead of ghost copies of every edge
       float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -574,7 +601,8 @@ var dofShader = {
       for (int i = 1; i < TAPS; i++) {
         float fi = float(i);
         float rr = sqrt((fi - 0.5 + (jit - 0.5) * 0.6) / float(TAPS - 1)) * r;
-        vec2 o = vec2(cos(fi*GA + rot), sin(fi*GA + rot)) * rr / resolution;
+        vec2 o = vec2(cos(fi*GA + rot), sin(fi*GA + rot)) * rr;
+        o = (o - rad * dot(o, rad) * squeeze) / resolution;
         float cs = coc(vUv + o);
         float w = smoothstep(0., 1., cs * maxBlur - rr + 1.);
         vec4 s = clean(texture2D(tColor, vUv + o));
@@ -704,8 +732,23 @@ var dofShader = {
       ca: {
         value: 25e-5,
       },
-      aspect: {
+      lensScale: {
+        value: new THREE.Vector2(1, 1),
+      },
+      grainPx: {
         value: 1,
+      },
+      tHalo: {
+        value: null,
+      },
+      tGlare: {
+        value: null,
+      },
+      tStreak: {
+        value: null,
+      },
+      glow: {
+        value: 0,
       },
       fade: {
         value: 1,
@@ -721,7 +764,8 @@ var dofShader = {
     fragmentShader: `
     precision highp float;
     uniform sampler2D tDiffuse, tShafts; uniform float shaftOn; uniform vec3 shaftCol;
-    uniform float time, vignette, grain, ca, aspect, fade, exposure, warm; varying vec2 vUv;
+    uniform float time, vignette, grain, ca, grainPx, glow, fade, exposure, warm; uniform vec2 lensScale; varying vec2 vUv;
+    uniform sampler2D tHalo, tGlare, tStreak;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + fract(time)*7.13) * 43758.5453); }
     vec3 neutral(vec3 c){
       const float S = 0.76, D = 0.15;
@@ -736,13 +780,21 @@ var dofShader = {
     vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
     void main(){
       vec2 d = vUv - .5;
-      float r2 = dot(d*vec2(aspect,1.), d*vec2(aspect,1.));
+      float r2 = dot(d*lensScale, d*lensScale);
       vec2 off = d * ca * (1. + r2*3.);
       vec3 col;
       col.r = texture2D(tDiffuse, vUv + off).r;
       col.g = texture2D(tDiffuse, vUv).g;
       col.b = texture2D(tDiffuse, vUv - off).b;
       if (shaftOn > 0.001) col += texture2D(tShafts, vUv).r * shaftCol * shaftOn;
+      #ifdef GLOW
+      // the lens answers bright lamps and lit glass: a tight red-orange halo (light scattering back
+      // through the film) and a wider warm glare, both read from the glow's own blurs
+      col += (dot(texture2D(tHalo, vUv).rgb, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.13, 0.039, 0.01) + texture2D(tGlare, vUv).rgb * vec3(0.12, 0.103, 0.084)) * glow;
+      #endif
+      #ifdef STREAK
+      col += texture2D(tStreak, vUv).rgb * glow;
+      #endif
       col = max(col, 0.);
       col *= mix(.3, 1., smoothstep(1.3, .2, r2 * vignette * 1.5));
       col = clamp(neutral(col * exposure), 0., 1.);
@@ -756,11 +808,92 @@ var dofShader = {
       col = mix(col, col * col * (3. - 2. * col), 0.16);
       float y = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col = mix(vec3(y), col, 1.05 + 0.07 * warm);
-      col += (h(vUv * 913.) - .5) * grain * (0.35 + 0.65 * (1. - y));
-      // per-channel triangular dither of about one 8-bit step, so smooth skies never band
-      col += (vec3(h(vUv * 517.3), h(vUv * 731.9 + 3.1), h(vUv * 619.7 + 7.7)) + vec3(h(vUv * 377.1 + 1.3), h(vUv * 823.3 + 5.9), h(vUv * 451.9 + 2.2)) - 1.) / 255.;
+      // film grain: the same size on every screen, strongest in the lower mid-tones, gone in pure black
+      vec2 gp = floor(gl_FragCoord.xy / grainPx);
+      col += (h(gp * 0.731) - .5) * grain * 2.6 * sqrt(y) * (1. - y);
+      // dither of one 8-bit step per channel, so smooth skies never band
+      float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + fract(time) * 61., vec2(0.06711056, 0.00583715))));
+      col += (fract(n + vec3(0., 0.333, 0.667)) - .5) / 255.;
       gl_FragColor = vec4(clamp(col, 0., 1.) * fade, 1.);
     }`,
+  },
+  streakShader = {
+    uniforms: {
+      tSrc: {
+        value: null,
+      },
+      knee: {
+        value: 2.5,
+      },
+      gain: {
+        value: 0.9,
+      },
+    },
+    vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }",
+    fragmentShader: `
+    precision highp float;
+    uniform sampler2D tSrc; uniform float knee, gain; varying vec2 vUv;
+    void main(){
+      vec3 s = vec3(0.); float ws = 0.;
+      for (int i = -15; i <= 15; i++) {
+        float f = float(i), w = exp(-abs(f) * 0.24);
+        vec3 c = texture2D(tSrc, vUv + vec2(f * STEP, 0.)).rgb;
+        s += c * smoothstep(knee, knee * 2.5, dot(c, vec3(0.2126, 0.7152, 0.0722))) * w; ws += w;
+      }
+      s = min(s / ws * gain, vec3(4.));
+      gl_FragColor = vec4(s.r >= 0. ? s.r : 0., s.g >= 0. ? s.g : 0., s.b >= 0. ? s.b : 0., 1.);
+    }`,
+  },
+  /* The last pass: grade, vignette, grain. With a glow pass before it, it also reads that pass's
+     blurs for the lens halo and glare, and on the high tier first draws the horizontal streak of
+     the very brightest lamps into a small strip (1/16 of the width, 1/4 of the height). */
+  GradePass = class extends ShaderPass {
+    constructor(t) {
+      let e = !!t.bloom && t.quality.glow,
+        n = e && t.quality.streak,
+        o = {};
+      if (e) o.GLOW = 1;
+      if (n) o.STREAK = 1;
+      super({
+        ...gradeShader,
+        defines: o,
+      });
+      this.engine = t;
+      if (e) {
+        this.uniforms.tHalo.value = t.bloom.renderTargetsVertical[1].texture;
+        this.uniforms.tGlare.value = t.bloom.renderTargetsVertical[3].texture;
+      }
+      if (n) {
+        this.streakTarget = new THREE.WebGLRenderTarget(8, 8, {
+          type: THREE.HalfFloatType,
+          depthBuffer: false,
+        });
+        this.streakQuad = new FullScreenQuad(
+          new THREE.ShaderMaterial({
+            ...streakShader,
+            defines: {
+              STEP: "0.0125",
+            },
+          }),
+        );
+        this.streakQuad.material.uniforms.tSrc.value = t.bloom.renderTargetsVertical[0].texture;
+        this.uniforms.tStreak.value = this.streakTarget.texture;
+      }
+    }
+    render(t, e, n, o, r) {
+      let a = this.engine,
+        i = !!a.bloom && a.bloom.enabled;
+      this.uniforms.glow.value = i ? 1 : 0;
+      if (i && this.streakTarget) {
+        let h = Math.max(8, a.mainTarget.width >> 4),
+          l = Math.max(8, a.mainTarget.height >> 2),
+          c = this.streakTarget;
+        if (c.width !== h || c.height !== l) c.setSize(h, l);
+        t.setRenderTarget(c);
+        this.streakQuad.render(t);
+      }
+      super.render(t, e, n, o, r);
+    }
   },
   PostPass = class extends Pass {
     constructor(t) {
@@ -770,7 +903,8 @@ var dofShader = {
         new THREE.ShaderMaterial({
           ...dofShader,
           defines: {
-            TAPS: t.quality?.mobile ? 16 : 28,
+            TAPS: t.quality.mobile ? 16 : t.quality.bokeh ? 40 : 28,
+            ...(t.quality.sharp ? { SHARP: 1 } : null),
           },
         }),
       );
@@ -835,7 +969,11 @@ var dofShader = {
       i.far.value = n.camera.far;
       i.focus.value = n.dof.focus;
       i.range.value = n.dof.range;
-      i.maxBlur.value = n.dof.enabled && n.quality.dof ? n.dof.maxBlur * n.pixelRatio : 0;
+      /* how close the lens is working: 1 in the close-ups, 0 from a few metres out. Close-ups get a
+         wider blur on the high tier, and the light falloff where there is no blur at all. */
+      let u = 1 - Math.min(1, Math.max(0, (n.dof.focus - 150) / 450));
+      i.maxBlur.value = n.dof.enabled && n.quality.dof ? n.dof.maxBlur * n.pixelRatio * (1 + n.quality.bokeh * u) : 0;
+      i.falloff.value = i.maxBlur.value ? 0 : 0.14 * u;
       i.resolution.value.set(o.width, o.height);
       this.dofQuad.render(t);
     }
@@ -1011,6 +1149,13 @@ function chooseQuality({ tier: s = null, gpu: t = null } = {}) {
     minDpr: 0.6,
     shadows: true,
     fxaa: a.samples === 0,
+    /* lens extras, all inside passes that already run: glow = halo and glare read from the glow
+       pass (two texture reads), streak = lamp streak (one small strip), sharp = crisper plane of
+       focus (four reads on in-focus pixels), bokeh = extra blur width in close-ups (40 taps not 28) */
+    glow: a.bloom && r !== "low",
+    streak: a.bloom && r === "high",
+    sharp: r === "high" || (!n && r === "mid"),
+    bokeh: !n && r === "high" ? 0.4 : 0,
     ...a,
   };
 }
@@ -1093,7 +1238,7 @@ var Engine = class {
       this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.28, 0.5, 0.9);
       this.composer.addPass(this.bloom);
     }
-    this.finalPass = new ShaderPass(gradeShader);
+    this.finalPass = new GradePass(this);
     this.composer.addPass(this.finalPass);
     if (e.fxaa) {
       this.fxaa = new ShaderPass(FXAAShader);
@@ -1118,7 +1263,12 @@ var Engine = class {
     this.composer.setPixelRatio(this.pixelRatio);
     this.composer.setSize(this.width, this.height);
     if (this.bloom) this.bloom.setSize(this.width * this.pixelRatio * 0.5, this.height * this.pixelRatio * 0.5);
-    this.finalPass.uniforms.aspect.value = this.width / this.height;
+    {
+      /* the vignette follows the long side, so upright phones get a gentle one top and bottom */
+      let n = this.width / this.height;
+      this.finalPass.uniforms.lensScale.value.set(Math.max(n, 1), n < 1 ? 0.8 / n : 1);
+      this.finalPass.uniforms.grainPx.value = Math.max(1, this.pixelRatio * 0.75);
+    }
     if (this.fxaa) this.fxaa.material.uniforms.resolution.value.set(1 / (this.width * this.pixelRatio), 1 / (this.height * this.pixelRatio));
     let t = Math.max(1, Math.floor(this.width * this.pixelRatio)),
       e = Math.max(1, Math.floor(this.height * this.pixelRatio));
@@ -1226,7 +1376,7 @@ var Engine = class {
       return;
     }
     let n = this.finalPass.uniforms;
-    n.time.value = this.time;
+    n.time.value = reduceMotion ? 0 : this.time;
     n.exposure.value = this.renderer.toneMappingExposure;
     n.warm.value = this.grade.warm;
     n.shaftOn.value = this.shaftTexture ? this.shafts.strength : 0;
@@ -1755,13 +1905,17 @@ vWthr = (modelMatrix * vec4(transformed, 1.)).xyz;`,
    the same photo again at finer scales so the ground never magnifies into blur, shading to the
    thatch and soil that lie between the blades. */
 var lawnSnap = {
-  value: new THREE.Vector2(),
-};
+    value: new THREE.Vector2(),
+  },
+  lawnWind = {
+    value: 0,
+  };
 function lawnMaterial(s, { period: t = 7, amount: e = 0.25, tile: n = 110 } = {}) {
   let o = s.onBeforeCompile;
   s.onBeforeCompile = (a, i) => {
     o?.call(s, a, i);
     a.uniforms.lawnSnap = lawnSnap;
+    a.uniforms.lawnWind = lawnWind;
     a.vertexShader = a.vertexShader
       .replace(
         "#include <common>",
@@ -1794,6 +1948,7 @@ varying vec2 vLawnW;`,
         "#include <common>",
         `#include <common>
         varying vec2 vLawnW;
+        uniform float lawnWind;
         float mvH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float mvN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
           return mix(mix(mvH(i), mvH(i + vec2(1, 0)), f.x), mix(mvH(i + vec2(0, 1)), mvH(i + vec2(1, 1)), f.x), f.y); }`,
@@ -1816,6 +1971,10 @@ varying vec2 vLawnW;`,
             float yard = (1. - smoothstep(1700., 2500., length(vLawnW - vec2(0., -300.)))) * (1. - smoothstep(900., 5200., dist))
               * (1. - smoothstep(0.2, 0.6, fwidth(sx) / 53.));
             diffuseColor.rgb *= 1. + st * 0.055 * yard; }
+          // gusts: the same fronts that bend the blades (grassPatch) show on the turf as a paler
+          // band rolling in from the field, where the grass leans over and shows its sheen
+          { float gust = pow(max(sin(vLawnW.y * 0.0042 - vLawnW.x * 0.0013 + lawnWind * 0.85), 0.), 5.) * (0.6 + 0.4 * sin(lawnWind * 0.31 + vLawnW.x * 0.003));
+            diffuseColor.rgb *= 1. + gust * 0.09 * (0.5 + v) * (1. - smoothstep(2500., 9000., dist)); }
           // the photo again, finer, where the lens is close
           vec3 mean = vec3(0.1261, 0.1609, 0.0347);
           float k1 = 1. - smoothstep(70., 420., dist), k2 = 1. - smoothstep(6., 70., dist);
@@ -1882,7 +2041,7 @@ function addFineDetail(s, { mean: t, scale: e = 5.3, near: n = 40, far: o = 260,
    toward its own average (contrast), cools it toward grey, lifts it a little, then adds the
    fine broom striations running across the pour (broom: world axis the broom was pulled
    along, 'x' or 'z'; off for walls) and a few broad, faint stains. */
-function addConcreteFinish(s, { contrast: t = 0.45, desat: e = 0.55, lift: n = 1.12, broom: o = "x", broomAmt: r = 0.07, stain: a = 0.08, ties: ti = false, pores: po = false, key: k = "" } = {}) {
+function addConcreteFinish(s, { contrast: t = 0.45, desat: e = 0.55, lift: n = 1.12, broom: o = "x", broomAmt: r = 0.07, stain: a = 0.08, ties: ti = false, pores: po = false, wall: wl = false, key: k = "" } = {}) {
   let i = s.onBeforeCompile;
   s.onBeforeCompile = (h, l) => {
     i?.call(s, h, l);
@@ -1943,11 +2102,30 @@ float cfN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     c *= 1. - fade * (0.32 * pit - 0.16 * (sp - 0.25)); }`
       : ""
   }
+  ${
+    wl
+      ? `{ // a poured wall up close: the air voids left against the form, a hairline shrinkage crack
+    // every few feet running down from the sill, and lime bloom weeping below the form seam
+    float al = vCfW.x + vCfW.z, aw = fwidth(al) + fwidth(vCfW.y), fade = 1. - smoothstep(0.4, 1.4, aw);
+    vec2 pq = vec2(al, vCfW.y) * 0.6, cell = floor(pq), fr = fract(pq) - 0.5;
+    vec2 jit = vec2(cfH(cell), cfH(cell + 17.3)) - 0.5;
+    float ps = 0.03 + 0.09 * cfH(cell + 3.1) * cfH(cell + 3.1);
+    float pit = (1. - smoothstep(ps, ps + 0.04 + aw * 0.6, length(fr - jit * 0.7))) * step(0.86, cfH(cell + 9.7));
+    float ci = floor((al - 68.5) / 137. + 0.5);
+    float wob = (cfN(vec2(vCfW.y / 7., ci)) - 0.5) * 9. + (cfN(vec2(vCfW.y / 1.6, ci + 9.)) - 0.5) * 1.4;
+    float cw = 0.03 + 0.06 * cfN(vec2(vCfW.y / 5., ci + 3.));
+    float crack = (1. - smoothstep(cw, cw + 0.05 + aw, abs(al - ci * 137. - 68.5 - wob)))
+      * step(0.3, cfH(vec2(ci, 8.))) * smoothstep(4. + 30. * cfH(vec2(ci, 2.)), 16. + 30. * cfH(vec2(ci, 2.)), vCfW.y);
+    c *= 1. - fade * (0.26 * pit + 0.5 * crack);
+    float bloom = smoothstep(0.5, 0.85, cfN(vec2(al / 9., 3.))) * (1. - smoothstep(21., 22.3, vCfW.y)) * smoothstep(6., 19., vCfW.y) * (0.4 + 0.6 * cfN(vec2(al / 1.3, vCfW.y / 14.)));
+    c = mix(c, vec3(lm * 1.45), bloom * 0.2); }`
+      : ""
+  }
   diffuseColor.rgb = c; }`,
       );
   };
   let m = s.customProgramCacheKey?.() || "";
-  s.customProgramCacheKey = () => `${m}|cf${t}${e}${n}${o}${r}${a}${ti}${po}${k}`;
+  s.customProgramCacheKey = () => `${m}|cf${t}${e}${n}${o}${r}${a}${ti}${po}${wl}${k}`;
   return s;
 }
 function addMacroVariation(s, { period: t = 6, amount: e = 0.22 } = {}) {
@@ -2398,6 +2576,51 @@ function smoothBand(s, t, e, n, o) {
   };
   return r(t, e, s) * (1 - r(n, o, s));
 }
+/* Camera feel: every amplitude, rhythm and time constant of the life added on top of the film
+   (see CameraFeel and the carry in ScrollJourney). Lengths are fractions of the distance to the
+   subject, angles are fractions of the lens angle, rates are per second. All of it is off for
+   reduced motion and while the engine is stepped by hand (the test hooks), and all of it settles
+   back to the keyed framing. */
+var FEEL = {
+  // rest: how fast the life fades out when a move starts and seeps back in after it lands
+  restOut: 5,
+  restIn: 0.7,
+  still: 0.002, // scroll speed (loops per second) below which the camera counts as resting
+  phone: 0.6, // phones are held close: wander, roll and breath are scaled by this
+  // slow float around the subject (as before this pass): sideways and vertical, radians per second
+  floatX: 0.005,
+  floatY: 0.003,
+  floatRates: [0.23, 0.61, 0.19],
+  // handheld wander of the aim: three unrelated slow rhythms per axis (Hz), strongest first; the
+  // peaks reach 1.75 times `wander` and 1.5 times `roll`
+  wander: 0.0013,
+  wanderHz: [0.071, 0.173, 0.397],
+  roll: 0.0005, // radians (0.03 degrees)
+  rollHz: [0.053, 0.131],
+  // breathing: a small rise and fall, its rhythm slightly uneven
+  breath: 0.0012,
+  breathHz: 0.21,
+  // computers: lean toward the pointer (spring rate; sideways and vertical reach)
+  pointerX: 0.035,
+  pointerY: 0.021,
+  pointerRate: 5,
+  // phones: a sideways drag turns the scene with the finger and springs back
+  touchX: 0.015,
+  touchSpan: 0.5, // of the screen width for the full lean
+  touchRate: 6,
+  // arrival: the move lands a touch wide and keeps pushing in to the keyed frame
+  settle: 0.01,
+  settleIn: 2.5,
+  settleOut: 0.8,
+  // arrival focus pull: focus starts in front of the subject (in rest focus ranges) and lands on it
+  focusPull: 1.1,
+  focusIn: 4,
+  focusOut: 2.4,
+  inspectTighten: 0.35, // field guide open: this much shallower, so the background falls away
+  // carry: speed kept through a reversal or a finger release (seconds; share of the move at most)
+  kickTau: 0.28,
+  kickMax: 0.3,
+};
 var CAMERA_KEYS = [
   {
     p: 0,
@@ -3341,6 +3564,68 @@ function makeDurFor(s, t, e, { maxTurn: n = 120, limitScale: o = 0.55, minDur: r
     return Math.min(a, Math.max(r, f * 1.5 * o, m / n));
   };
 }
+/* The operator's hand on the film camera. The film gives the keyed frame; this adds what a person
+   adds: a slow float and breath at rest, a lean toward the pointer (or with a dragging finger), a
+   last slow push-in and a focus pull after each move. Inputs are set once a frame from onFrame;
+   aim() is the one call in World.update. Nothing here allocates. */
+var CameraFeel = class {
+    constructor() {
+      this.live = false;
+      this.moving = false;
+      this.touch = 0;
+      this.pull = 0;
+      this.rangeMul = 1;
+      this.t = 0;
+      this.rest = 0;
+      // springs as [value, speed] pairs: pointer x, pointer y, touch, settle, focus
+      this.s = new Float64Array(10);
+    }
+    // critically damped: eases out of rest and into the target, never overshoots
+    spring(t, e, n, o) {
+      let r = this.s,
+        a = r[t] - e,
+        i = r[t + 1] + n * a,
+        h = Math.exp(-n * o);
+      r[t + 1] = (r[t + 1] - n * i * o) * h;
+      return (r[t] = e + (a + i * o) * h);
+    }
+    wave(t, e, n) {
+      let o = this.t * 6.2832;
+      return (Math.sin(o * t[0] + n) + 0.5 * Math.sin(o * t[1] + n * 2.3 + 1.3) + (t[2] ? 0.25 * Math.sin(o * t[2] + n * 3.1 + 4.1) : 0)) * e;
+    }
+    aim(t, e, n, o, r, a, i, h, l, c) {
+      if (!a || !this.live) {
+        this.s.fill(0);
+        this.rest = this.pull = 0;
+        this.rangeMul = 1;
+        return;
+      }
+      let u = FEEL,
+        d = this.moving;
+      this.t += o;
+      this.rest = dampTo(this.rest, d ? 0 : 1, d ? u.restOut : u.restIn, o);
+      let p = this.spring(0, r.x, u.pointerRate, o),
+        f = this.spring(2, r.y, u.pointerRate, o),
+        m = this.spring(4, this.touch, u.touchRate, o),
+        b = this.spring(6, d ? 1 : 0, d ? u.settleIn : u.settleOut, o),
+        S = this.rest,
+        M = S * (l ? u.phone : 1),
+        g = u.floatRates,
+        T = this.t,
+        R = (t.fov * Math.PI) / 180;
+      this.pull = u.focusPull * this.spring(8, d ? 1 : 0, d ? u.focusIn : u.focusOut, o);
+      this.rangeMul = 1 - u.inspectTighten * c;
+      t.position
+        .addScaledVector(i, n * (p * u.pointerX - m * u.touchX + S * u.floatX * (Math.sin(T * g[0]) + 0.3 * Math.sin(T * g[1] + 2))))
+        .addScaledVector(h, n * (f * u.pointerY + S * u.floatY * Math.sin(T * g[2] + 1) + M * u.breath * Math.sin(T * 6.2832 * u.breathHz + 0.6 * Math.sin(T * 0.83))));
+      t.lookAt(e);
+      t.translateZ(n * u.settle * b);
+      t.rotateY(this.wave(u.wanderHz, M * u.wander * R, 0.4));
+      t.rotateX(this.wave(u.wanderHz, M * u.wander * R * 0.8, 2.9));
+      t.rotateZ(this.wave(u.rollHz, M * u.roll, 5.2));
+    }
+  },
+  cameraFeel = new CameraFeel();
 var SUN_AZIMUTH = new THREE.Vector3(0.47, 0, -0.88).normalize();
 function todMix(s, t, e, n) {
   return n < 0.45 ? s + (t - s) * (n / 0.45) : t + (e - t) * ((n - 0.45) / 0.55);
@@ -3367,6 +3652,13 @@ var atmosphere = {
     z: 6,
     w: 0,
   },
+  /* ground mist: x density, y 1 / depth of the layer, z slow drift of its patches */
+  mist: {
+    x: 0,
+    y: 1 / 80,
+    z: 0,
+    w: 0,
+  },
 };
 THREE.ShaderChunk.fog_pars_vertex = `
 #ifdef USE_FOG
@@ -3386,6 +3678,7 @@ THREE.ShaderChunk.fog_pars_fragment = `
 	uniform vec3 hazeSun;
 	uniform vec3 hazeSunCol;
 	uniform vec4 hazeParams;
+	uniform vec4 hazeMist;
 	#ifdef FOG_EXP2
 		uniform float fogDensity;
 	#else
@@ -3403,6 +3696,14 @@ THREE.ShaderChunk.fog_fragment = `
 		// optical depth of exponential height fog along the ray from the camera to this point
 		float fb = hazeParams.y, fdy = fogD.y * fogL * fb;
 		float fogOD = hazeParams.x * exp( - max( cameraPosition.y, 0.0 ) * fb ) * fogL * ( abs( fdy ) > 1e-4 ? ( 1.0 - exp( - fdy ) ) / fdy : 1.0 - 0.5 * fdy );
+		if ( hazeMist.x > 0.0 ) {
+			// a knee-high layer of mist lying on the ground, in soft patches; the same integral
+			// written from the two heights the ray runs between, so it can never overflow
+			vec3 fogW = cameraPosition + vFogRay;
+			float mb = hazeMist.y, my0 = max( cameraPosition.y, 0.0 ) * mb, my1 = max( fogW.y, 0.0 ) * mb, mdy = my1 - my0;
+			float mp = 0.62 + 0.38 * sin( fogW.x * 0.0019 + hazeMist.z ) * sin( fogW.z * 0.0023 - hazeMist.z * 0.7 + 1.3 );
+			fogOD += hazeMist.x * mp * fogL * ( abs( mdy ) > 1e-3 ? ( exp( - my0 ) - exp( - my1 ) ) / mdy : exp( - my0 ) );
+		}
 		fogFactor = 1.0 - exp( - fogOD );
 		fogCol = mix( fogColor, hazeSunCol, pow( max( dot( fogD, hazeSun ), 0.0 ), hazeParams.z ) );
 	} else {
@@ -3426,6 +3727,9 @@ for (let s of Object.keys(THREE.ShaderLib)) {
     t.hazeParams = {
       value: atmosphere.params,
     };
+    t.hazeMist = {
+      value: atmosphere.mist,
+    };
   }
 }
 function skyState(s, t = {}) {
@@ -3438,27 +3742,32 @@ function skyState(s, t = {}) {
   t.hemiGround = todColor([0.5, 0.4, 0.26], [0.38, 0.28, 0.2], [0.29, 0.227, 0.17], e, t.hemiGround || new THREE.Color());
   t.hemiI = todMix(1.05, 1.25, 1.7, e);
   t.envI = todMix(0.62, 0.58, 0.85, e);
-  t.fogCol = todColor([0.5, 0.56, 0.68], [0.36, 0.33, 0.44], [0.15, 0.14, 0.2], e, t.fogCol || new THREE.Color());
+  t.fogCol = todColor([0.5, 0.56, 0.68], [0.36, 0.33, 0.44], [0.17, 0.18, 0.28], e, t.fogCol || new THREE.Color());
   t.hazeSunCol = todColor([1.55, 1.05, 0.56], [1.35, 0.64, 0.3], [0.5, 0.3, 0.25], e, t.hazeSunCol || new THREE.Color());
-  t.hazeDensity = todMix(13e-6, 15e-6, 11e-6, e);
+  t.hazeDensity = todMix(13e-6, 2e-5, 4e-5, e);
+  t.mist = 3e-4 * smoothstep(0.08, 0.3, e) * (1 - 0.2 * smoothstep(0.6, 1, e));
   t.hazeFalloff = 1 / todMix(650, 550, 450, e);
   t.hazeLobe = todMix(9, 10, 5, e);
   t.exposure = todMix(0.74, 0.86, 1, e);
   t.lights = smoothstep(0.42, 0.82, e);
-  t.stars = smoothstep(0.7, 1, e) * 0.22;
+  t.stars = smoothstep(0.62, 1, e);
   t.keyCol = todColor([1, 0.9, 0.78], [1, 0.88, 0.78], [1, 0.94, 0.88], e, t.keyCol || new THREE.Color());
   t.shafts = smoothstep(0.62, 0, e);
   t.gradeWarm = todMix(1, 0.8, 0.25, e);
   return t;
 }
 var skyChunk = `
-  uniform vec3 sunDir; uniform float tod; uniform float time; uniform float stars;
+  uniform vec3 sunDir; uniform float tod; uniform float time; uniform float stars; uniform float drift;
   varying vec3 vDir;
   float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
   float fbm(vec2 p){ float a = 0.5, s = 0.; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }
+  // value noise that repeats every 'per' cells across, so it can wrap right round the horizon
+  float vnp(vec2 p, float per){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+    float x0 = mod(i.x, per), x1 = mod(i.x + 1., per);
+    return mix(mix(h2(vec2(x0, i.y)), h2(vec2(x1, i.y)), f.x), mix(h2(vec2(x0, i.y + 1.)), h2(vec2(x1, i.y + 1.)), f.x), f.y); }
   vec3 tri3(vec3 a, vec3 b, vec3 c, float t){ return t < 0.45 ? mix(a, b, t / 0.45) : mix(b, c, (t - 0.45) / 0.55); }
   float CLOUD;   // cloud cover of the last sky() lookup (stars hide behind it)
   // sky radiance in direction d (linear, HDR). withSun: draw the sun's disc (the visible sky does;
@@ -3475,6 +3784,14 @@ var skyChunk = `
     vec3 horS = tri3(vec3(1.9, 1.3, 0.72), vec3(2.3, 1.0, 0.4), vec3(0.95, 0.5, 0.3), t);          // horizon, toward it
     vec3 col = mix(mix(horA, horS, pow(s, 3.)), mid, smoothstep(0.0, 0.2, el));
     col = mix(col, zen, smoothstep(0.15, 0.8, el));
+    // dusk: a band of green-blue between the afterglow and the deep blue on the sun's side; on the
+    // far side the earth's shadow, slate blue along the horizon, under a pink band
+    float sc = dot(normalize(vec3(d.x, 0., d.z) + vec3(1e-5)), sh), dusk = smoothstep(0.45, 1., t), eu = max(el, 0.);
+    col = mix(col, vec3(0.15, 0.25, 0.29), dusk * s * s * smoothstep(0.03, 0.13, eu) * (1. - smoothstep(0.13, 0.42, eu)) * 0.5);
+    float anti = (1. - smoothstep(-0.75, 0.25, sc)) * dusk;
+    col = mix(col, vec3(0.12, 0.14, 0.24), anti * (1. - smoothstep(0.0, 0.07, eu)) * 0.75);
+    float pk = (eu - 0.1) / 0.05; // squared by hand: pow() of a negative is undefined on some phones
+    col += vec3(0.26, 0.11, 0.15) * anti * exp(-pk * pk) * 0.55;
     // the afterglow: warm light low around the sun's bearing
     float glow = pow(s, 4.0) * exp(-max(el, 0.0) * mix(4.5, 7.0, t));
     float band = pow(s, 1.5) * exp(-max(el, 0.0) * 18.0);
@@ -3500,6 +3817,18 @@ var skyChunk = `
       cc += tri3(vec3(3.0, 2.1, 1.1), vec3(2.6, 1.1, 0.45), vec3(0.), t) * pow(m, 30.) * (1. - smoothstep(0.62, 0.86, n)) * up * 1.6;
       CLOUD = cover;
       col = mix(col, cc, cover * 0.88);
+      // far cloud along the horizon: long thin bars, dark against the glow with their thin edges
+      // catching the last light; they wrap right round and drift very slowly
+      float per = 14., amp = 0.5, bars = 0.;
+      vec2 bp = vec2((atan(d.x, d.z) / 6.2831853 + 0.5) * per + drift * 0.0009, el * 30.);
+      for (int i = 0; i < 4; i++) { bars += amp * vnp(bp, per); bp = bp * 2. + vec2(0., 7.3); per *= 2.; amp *= 0.5; }
+      bars /= 0.9375;
+      float bc = smoothstep(0.5, 0.66, bars) * smoothstep(0.012, 0.045, el) * (1. - smoothstep(0.15, 0.3, el));
+      float edge = bc * (1. - bc) * 4.;
+      vec3 bcol = tri3(vec3(0.6, 0.58, 0.64), vec3(0.3, 0.25, 0.36), vec3(0.11, 0.11, 0.19), t);
+      bcol += tri3(vec3(1.3, 0.95, 0.6), vec3(1.5, 0.6, 0.32), vec3(1.05, 0.42, 0.3), t) * (0.1 + 0.9 * s * s) * (0.25 + 0.75 * edge) * 0.55;
+      col = mix(col, bcol, bc * 0.8);
+      CLOUD = max(CLOUD, bc);
     }
     // below the horizon: the land (only reflections and the environment see it)
     col = mix(col, tri3(vec3(0.3, 0.27, 0.2), vec3(0.17, 0.13, 0.12), vec3(0.07, 0.065, 0.08), t), smoothstep(0.0, -0.06, el));
@@ -3521,6 +3850,9 @@ function makeSky(s = 4e4) {
         stars: {
           value: 0,
         },
+        drift: {
+          value: 0,
+        },
       },
       vertexShader:
         "varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }",
@@ -3530,24 +3862,61 @@ function makeSky(s = 4e4) {
       void main(){
         vec3 d = normalize(vDir);
         vec3 col = sky(d, 1.);
-        // stars: hashed cells, twinkle slowly, fade near the glow and the horizon and behind cloud
-        vec3 cell = floor(d * 380.0);
-        float st = step(0.9975, h(cell)) * smoothstep(0.12, 0.5, d.y) * stars * (1. - CLOUD);
-        col += vec3(0.8, 0.85, 1.0) * st * (0.4 + 0.6 * sin(time * 0.8 + h(cell + 3.1) * 40.0));
-        // the moon, rising in the south-east as the evening goes: a waxing gibbous with faint maria,
-        // pale by day and brightening into blue hour, with a soft halo in the haze
+        // the first stars: soft points of mixed brightness, out first on the dark side of the sky and
+        // high up, hidden by cloud and by the afterglow
         {
-          vec3 M = normalize(vec3(-0.78, 0.30, 0.55));
-          float mc = dot(d, M), R = 0.0105;
-          float rr = sqrt(max(0., 2. * (1. - mc))) / R;                  // 0 at the centre, 1 at the limb
+          vec3 sp = d * 260., cell = floor(sp);
+          float hs = h(cell);
+          if (hs > 0.992 && stars > 0.) {
+            vec3 o = (vec3(h(cell + 1.7), h(cell + 5.3), h(cell + 9.1)) - 0.5) * 0.5;
+            float pt = 1. - smoothstep(0.03, 0.26, length(fract(sp) - 0.5 - o));
+            float mag = (hs - 0.992) / 0.008;
+            float sunSide = pow(max(dot(normalize(vec3(d.x, 0., d.z) + vec3(1e-5)), normalize(vec3(sunDir.x, 0., sunDir.z))), 0.), 1.5);
+            float seen = smoothstep(0.03, 0.2, d.y) * (1. - 0.9 * sunSide * (1. - smoothstep(0.25, 0.7, d.y))) * (1. - CLOUD);
+            col += mix(vec3(0.75, 0.83, 1.0), vec3(1.0, 0.9, 0.78), h(cell + 2.3)) * pt * (0.18 + 1.5 * mag * mag * mag) * stars * seen
+                 * (0.75 + 0.25 * sin(drift * 1.1 + hs * 4000.));
+          }
+        }
+        // a thin new moon low in the afterglow, its lit edge toward the sun that has just set and
+        // the rest of the disc faintly shown by earthshine
+        {
+          vec3 M = normalize(vec3(-0.372, 0.108, -0.922));
+          float R = 0.0105;
           vec3 mx = normalize(cross(M, vec3(0., 1., 0.))), my = cross(mx, M);
           vec2 q = vec2(dot(d - M, mx), dot(d - M, my)) / R;
-          float lit = smoothstep(-0.05, 0.05, q.x + 0.55 * sqrt(max(0., 1. - q.y * q.y)) - 0.25);   // the terminator
-          float maria = 0.78 + 0.22 * vn(q * 2.6 + 4.) * vn(q * 5.1 + 1.);
-          float disc = smoothstep(1.02, 0.96, rr) * lit * maria * (1. - 0.25 * rr * rr);
-          float show = mix(0.18, 1., smoothstep(0.35, 0.9, tod)) * (1. - CLOUD * 0.8);
-          col = mix(col, vec3(1.0, 0.97, 0.9) * mix(1.2, 3.2, smoothstep(0.4, 1., tod)), disc * show);
-          col += vec3(0.5, 0.55, 0.7) * pow(max(mc, 0.), 2400.) * 0.25 * show * smoothstep(0.4, 1., tod);
+          float rr = length(q);
+          if (rr < 7.) {
+            vec3 sp = sunDir - M * dot(sunDir, M);
+            vec2 sv = normalize(vec2(dot(sp, mx), dot(sp, my)));
+            float u = dot(q, sv), v = dot(q, vec2(-sv.y, sv.x));
+            float limb = 1. - smoothstep(0.94, 1.02, rr);
+            float lit = smoothstep(-0.07, 0.07, u - 0.62 * sqrt(max(0., 1. - v * v)));
+            float show = smoothstep(0.4, 0.9, tod) * (1. - CLOUD * 0.85);
+            col += vec3(0.045, 0.055, 0.085) * limb * show;
+            col = mix(col, vec3(1.0, 0.93, 0.8) * 2.6 * (0.8 + 0.2 * vn(q * 2.6 + 4.)), limb * lit * show);
+            col += vec3(0.5, 0.46, 0.5) * exp(-rr * rr * 0.12) * 0.05 * show;
+          }
+        }
+        // the evening star, lower and nearer the glow
+        {
+          vec3 dv = d - normalize(vec3(-0.207, 0.07, -0.976));
+          float a2 = dot(dv, dv);
+          col += vec3(1.0, 0.95, 0.85) * (exp(-a2 / 1.6e-6) * 3. + exp(-a2 / 6e-5) * 0.12) * smoothstep(0.55, 0.95, tod) * (1. - CLOUD);
+        }
+        // a jet's trail high enough to still be in sunlight: a short bright line that widens and
+        // fades behind it
+        {
+          vec3 C = normalize(vec3(-0.54, 0.105, -0.835));
+          if (dot(d, C) > 0.9) {
+            vec3 cx = normalize(cross(C, vec3(0., 1., 0.))), cy = cross(cx, C);
+            vec2 q = vec2(dot(d - C, cx), dot(d - C, cy)), dir = vec2(0.94, 0.342);
+            float lap = fract(drift / 500. + 0.45);
+            float back = lap * 0.3 - 0.12 - dot(q, dir), across = dot(q, vec2(-dir.y, dir.x));
+            float w = 0.0007 + max(back, 0.) * 0.02;
+            float a = exp(-across * across / (w * w)) * smoothstep(0., 0.003, back) * pow(1. - smoothstep(0., 0.075, back), 1.6) * (0.0007 / w + 0.25);
+            col += tri3(vec3(1.2, 1.0, 0.8), vec3(1.5, 0.8, 0.5), vec3(1.5, 0.62, 0.45), tod) * a * 0.8
+                 * smoothstep(0.3, 0.75, tod) * smoothstep(0., 0.1, lap) * (1. - smoothstep(0.85, 1., lap)) * (1. - CLOUD);
+          }
         }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -3574,6 +3943,9 @@ var SkyEnvironment = class {
           value: 0,
         },
         stars: {
+          value: 0,
+        },
+        drift: {
           value: 0,
         },
       },
@@ -3604,6 +3976,171 @@ var SkyEnvironment = class {
 function fogColor() {
   return new THREE.Color(0.15, 0.14, 0.2);
 }
+/* Light in the air and life in the sky. Glow: one draw call of soft additive cards, a halo round
+   each porch light and a faint spill in front of each lit window, coming up with the lights at
+   dusk (every tier; phones without bloom gain the most). Geese: one draw call, a far skein
+   crossing the afterglow about every two and a half minutes (mid and high tiers only: the thin
+   wings need anti-aliasing). Also keeps the slow clock that the sky's drifting things and the
+   ground mist run on, which stands still when motion is reduced. */
+var DuskAir = class {
+  constructor(t, e) {
+    this.sky = t.sky.material.uniforms;
+    this.clock = 0;
+    let n = [],
+      o = [],
+      r = [],
+      a = [],
+      i = [],
+      h = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1],
+      l = (d, p, f, m, b) => {
+        for (let S = 0; S < 12; S += 2) {
+          n.push(h[S], h[S + 1], 0);
+          o.push(d.x, d.y, d.z);
+          r.push(p.x, p.y, p.z);
+          a.push(f.x, f.y, f.z);
+          i.push(m, b);
+        }
+      },
+      c = new THREE.Vector3(),
+      u = new THREE.Vector3();
+    for (let d of [t.house.lights.front, t.house.lights.back]) l(d, c.set(95, 105, 24), u.set(0, 0, 0), 1, 0.5);
+    t.house.group.updateMatrixWorld(true);
+    t.house.group.traverse((d) => {
+      let p = d.material?.uniforms;
+      if (!d.isMesh || !p?.lit || !p.win || p.lit.value < 0.5) return;
+      let f = new THREE.Vector3().setFromMatrixPosition(d.matrixWorld),
+        m = new THREE.Vector3().setFromMatrixColumn(d.matrixWorld, 2).normalize();
+      if (m.x * f.x + m.z * f.z < 0) m.negate();
+      l(
+        f.addScaledVector(m, 12),
+        new THREE.Vector3().setFromMatrixColumn(d.matrixWorld, 0).normalize().multiplyScalar(p.win.value.x * 2.1),
+        new THREE.Vector3().setFromMatrixColumn(d.matrixWorld, 1).normalize().multiplyScalar(p.win.value.y * 1.9),
+        0,
+        0.11,
+      );
+    });
+    let g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(n, 3));
+    g.setAttribute("aC", new THREE.Float32BufferAttribute(o, 3));
+    g.setAttribute("aU", new THREE.Float32BufferAttribute(r, 3));
+    g.setAttribute("aV", new THREE.Float32BufferAttribute(a, 3));
+    g.setAttribute("aK", new THREE.Float32BufferAttribute(i, 2));
+    this.glow = new THREE.Mesh(
+      g,
+      new THREE.ShaderMaterial({
+        uniforms: {
+          lights: {
+            value: 0,
+          },
+        },
+        vertexShader: `
+        attribute vec3 aC, aU, aV; attribute vec2 aK; varying vec2 vQ; varying vec2 vK;
+        void main(){
+          vQ = position.xy; vK = aK;
+          vec3 wp = aC + aU * position.x + aV * position.y;
+          if (aK.x > 0.5) {
+            // a halo faces the lens and sits a little toward it, clear of the wall behind the lamp
+            vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+            wp = aC + normalize(cameraPosition - aC) * aU.z + r * position.x * aU.x + up * (position.y - 0.25) * aU.y;
+          }
+          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.);
+        }`,
+        fragmentShader: `
+        uniform float lights; varying vec2 vQ; varying vec2 vK;
+        void main(){
+          float r2 = dot(vQ, vQ);
+          float a = max(0., exp(-r2 * 4.) - 0.0183) + vK.x * exp(-r2 * 60.) * 0.9;
+          gl_FragColor = vec4(vec3(1.0, 0.66, 0.36) * a * vK.y * lights, 1.);
+        }`,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      }),
+    );
+    this.glow.frustumCulled = false;
+    this.glow.renderOrder = 6;
+    t.scene.add(this.glow);
+    this.geese = null;
+    if (!e.low) {
+      let d = [],
+        p = [],
+        f = seededRandom(77);
+      for (let m = 0; m < 11; m++) {
+        let b = m === 0 ? 0 : m % 2 ? 1 : -1,
+          S = Math.ceil(m / 2),
+          M = b * S * 95 + (f() - 0.5) * 30,
+          T = -S * 120 + (f() - 0.5) * 40,
+          R = (f() - 0.5) * 30,
+          v = f() * 6.28;
+        // seen from far off and side on, a goose is a dash (the body and neck) with wings beating above and below it
+        for (let E of [-1, 1]) {
+          d.push(M, R, T + 34, M, R + E * 5, T - 6, M, R, T - 30);
+          p.push(0, v, 0, v, 0, v);
+          d.push(M, R + 2, T + 14, M + E * 50, R + 2, T - 6, M, R + 2, T - 16);
+          p.push(0, v, 1, v, 0, v);
+        }
+      }
+      let m = new THREE.BufferGeometry();
+      m.setAttribute("position", new THREE.Float32BufferAttribute(d, 3));
+      m.setAttribute("aFlap", new THREE.Float32BufferAttribute(p, 2));
+      this.geese = new THREE.Mesh(
+        m,
+        new THREE.ShaderMaterial({
+          uniforms: {
+            at: {
+              value: new THREE.Vector3(),
+            },
+            flap: {
+              value: 0,
+            },
+            color: {
+              value: new THREE.Color(),
+            },
+            opacity: {
+              value: 0,
+            },
+          },
+          vertexShader: `
+          attribute vec2 aFlap; uniform vec3 at; uniform float flap;
+          void main(){
+            // the skein flies along +x of its own frame, turned to its heading; wing tips beat
+            vec3 p = position; p.y += aFlap.x * sin(flap + aFlap.y) * 26.;
+            vec3 w = at + vec3(p.z * 0.992 - p.x * 0.125, p.y, -p.z * 0.125 - p.x * 0.992);
+            gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
+          }`,
+          fragmentShader: "uniform vec3 color; uniform float opacity; void main(){ gl_FragColor = vec4(color, opacity); }",
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          fog: false,
+        }),
+      );
+      this.geese.frustumCulled = false;
+      this.geese.renderOrder = -5;
+      t.scene.add(this.geese);
+    }
+  }
+  /* dt is 0 while motion is reduced, so everything here then holds where it is */
+  update(t, e) {
+    this.clock += t;
+    this.sky.drift.value = this.clock;
+    atmosphere.mist.x = e.mist;
+    atmosphere.mist.z = this.clock * 0.012;
+    this.glow.material.uniforms.lights.value = e.lights;
+    this.glow.visible = e.lights > 0.01;
+    if (this.geese) {
+      let n = this.geese.material.uniforms,
+        o = (this.clock / 150 + 0.42) % 1,
+        r = smoothstep(0.62, 0.86, e.tod) * smoothstep(0, 0.08, o) * (1 - smoothstep(0.92, 1, o));
+      this.geese.visible = r > 0.01;
+      n.at.value.set(-9e3 + 16e3 * o, 1150 + 150 * o, -7e3 - 2e3 * o);
+      n.flap.value = this.clock * 9;
+      n.color.value.setRGB(0.02, 0.02, 0.035).lerp(e.fogCol, 0.4);
+      n.opacity.value = r * 0.9;
+    }
+  }
+};
 var webLighting = {
     keyDir: {
       value: new THREE.Vector3(0, 1, 0),
@@ -3881,6 +4418,7 @@ var roomVertexShader = `
   uniform vec3 wallCol, floorCol, sofaCol, artCol;
   uniform float curtain;  // curtain width as a fraction of the half opening
   uniform float dusk;     // light coming in from outside
+  uniform vec3 tv;        // light off a television on the right-hand wall (0 = no set in this room)
   varying vec3 vP; varying vec3 vCam;
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -3945,6 +4483,17 @@ var roomVertexShader = `
     float ao = surf == 4 ? 0.8 : mix(0.5, 1., smoothstep(0., 50., min(min(dX, dF), min(dC, dZ))));
     vec3 warm = vec3(1., 0.64, 0.36);
     vec3 col = base * ao * (lit * warm * 2.3 * diff * fall + dusk * vec3(0.10, 0.11, 0.16) * (0.5 + 0.5 * smoothstep(-D, 0., h.z)));
+
+    // a television on the right-hand wall, facing across the room: its light on everything it
+    // faces, and the screen itself when the wall is in view
+    if (tv.r + tv.g + tv.b > 0.) {
+      vec3 tp = vec3(hw - 4., yr.x + 92., -D * 0.42);
+      vec3 TL = tp - h; float td = length(TL); TL /= td;
+      float tf = clamp(TL.x * 1.4 + 0.15, 0., 1.) / (1. + td * td * 0.00006);
+      col += base * ao * tv * (max(dot(n, TL), 0.) * 0.75 + 0.25) * tf;
+      vec2 sq = abs(vec2(h.z - tp.z, h.y - tp.y));
+      if (surf == 1 && rd.x > 0. && sq.x < 46. && sq.y < 27.) col = (sq.x < 43. && sq.y < 24.) ? tv * 1.9 : vec3(0.004);
+    }
 
     // the lamp shade, seen directly
     float s = dot(lamp - ro, rd);
@@ -4030,6 +4579,9 @@ function windowRoom({ w: s, h: t, sill: e, lit: n, seed: o = 1 }) {
       },
       dusk: {
         value: 1,
+      },
+      tv: {
+        value: new THREE.Vector3(),
       },
     },
   });
@@ -4490,7 +5042,7 @@ function buildHouse(s) {
           streaks: 0,
           damp: 0.18,
         },
-      ), { broom: null, ties: true, contrast: 0.55, lift: 1.05, stain: 0.12, key: "found" }),
+      ), { broom: null, ties: true, wall: true, contrast: 0.55, lift: 1.05, stain: 0.12, key: "found" }),
     a = sidingMaps(e, 41, [0.2, 0.205, 0.215], 6),
     i = new THREE.MeshStandardMaterial({
       color: 14276303,
@@ -5035,6 +5587,7 @@ function buildHouse(s) {
     }
   }
   let z = [],
+    tvRoom = null,
     G = new THREE.MeshStandardMaterial({
       color: 1776670,
       roughness: 0.5,
@@ -5101,6 +5654,8 @@ function buildHouse(s) {
          sloped sill on an apron. */
       Dt.position.z = -7;
       vt.add(Dt);
+      /* the front room behind the wide window has the television on */
+      if (ct === 11) tvRoom = Dt.material.uniforms.tv;
       let bx = (w, h, d, x, y, z, m = i, sh = false) => {
           let o = new THREE.Mesh(softBox(w, h, d, Math.min(0.45, w / 3, h / 3, d / 3), 1), m);
           o.position.set(x, y, z);
@@ -5483,6 +6038,57 @@ function buildHouse(s) {
   ge.rotation.z = Math.PI / 2;
   ge.position.set(HOUSE.x1 + 6, 60, 120);
   t.add(ge);
+  {
+    /* A garden hose on the spigot: a short lead that droops and climbs to a hanger on the siding,
+       five loops hung over it (sagging, no two the same size), and the last length hanging down
+       to a brass nozzle. */
+    let wx = HOUSE.x1 + f + 1.6,
+      hz = 168,
+      pts = [
+        [HOUSE.x1 + 10.5, 60, 120],
+        [HOUSE.x1 + 12, 57, 122],
+        [wx + 3, 48, 131],
+        [wx + 2.6, 50, 143],
+      ];
+    for (let k = 0; k <= 60; k++) {
+      let a = -2.25 + (k / 60) * (Math.PI * 9 + 2.25),
+        lp = k / 12,
+        ry = 23 + 2.2 * Math.sin(lp * 2.3),
+        rz = 18 + 1.6 * Math.sin(lp * 1.7 + 1);
+      pts.push([wx + 2.4 + lp * 1.5 + 0.5 * Math.sin(a * 0.5), 103.3 - (ry + 1.2) * (1 - Math.sin(a)), hz + rz * Math.cos(a)]);
+    }
+    pts.push([wx + 10.3, 62, hz - 18.6], [wx + 10, 46, hz - 18], [wx + 9, 33, hz - 17.4]);
+    let hc = new THREE.CatmullRomCurve3(
+        pts.map((v) => new THREE.Vector3(...v)),
+        false,
+        "centripetal",
+      ),
+      hose = new THREE.Mesh(
+        new THREE.TubeGeometry(hc, s.low ? 150 : 300, 1.15, s.low ? 5 : 7),
+        new THREE.MeshStandardMaterial({
+          color: 1915174,
+          roughness: 0.62,
+        }),
+      ),
+      brass = new THREE.MeshStandardMaterial({
+        color: 11901798,
+        metalness: 0.85,
+        roughness: 0.4,
+      }),
+      nz = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.05, 9, 10), brass),
+      cp = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 2.6, 10), brass),
+      hk = new THREE.Mesh(softBox(4, 3, 13, 0.8), G),
+      lipk = new THREE.Mesh(softBox(4, 6, 2, 0.8), G);
+    nz.position.set(wx + 8.7, 28, hz - 17.2);
+    nz.rotation.z = -0.07;
+    cp.rotation.z = Math.PI / 2;
+    cp.position.set(HOUSE.x1 + 10.6, 60, 120);
+    hk.position.set(wx + 5.5, 100.5, hz);
+    hk.rotation.y = Math.PI / 2;
+    lipk.position.set(wx + 11.5, 102.5, hz);
+    hose.castShadow = hose.receiveShadow = true;
+    t.add(hose, nz, cp, hk, lipk);
+  }
   let Nt = 7,
     wo = 1.2,
     Tn = [
@@ -5598,6 +6204,7 @@ function buildHouse(s) {
       front: P,
       back: V,
     },
+    tv: tvRoom,
   };
 }
 var DELTA = {
@@ -6565,6 +7172,7 @@ var DustMotes = class {
     opacity: a = 0.55,
     seed: i = 1,
     drift: h = 0.08,
+    firefly: fy = false,
   } = {}) {
     let l = seededRandom(i),
       c = new Float32Array(t * 3),
@@ -6606,6 +7214,9 @@ var DustMotes = class {
       pixelRatio: {
         value: 1,
       },
+      awake: {
+        value: 1,
+      },
     };
     let p = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -6613,32 +7224,188 @@ var DustMotes = class {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       vertexShader: `
-        uniform float time, size, drift, pixelRatio; uniform vec3 box, center; attribute float phase; varying float vA;
+        uniform float time, size, drift, pixelRatio, awake; uniform vec3 box, center; attribute float phase; varying float vA;
         void main(){
           vec3 p = position;
           p.x += sin(time*0.13 + phase) * drift * 3.;
           p.z += cos(time*0.11 + phase*1.3) * drift * 3.;
+          #ifdef FIREFLY
+          // the common eastern firefly cruises low and dark, and every six seconds or so lights up
+          // for most of a second while it dips and climbs, drawing a J in the air; then it sinks back
+          float per = 5.2 + fract(phase * 7.31) * 2.6;
+          float cyc = time / per + phase * 0.37;
+          float k = fract(cyc) * per / 0.75, fl = min(k, 1.);
+          float rest = 1. - smoothstep(1., per / 0.75, k);
+          float head = phase * 2.4 + floor(cyc) * 1.9, swoop = 9. + 7. * fract(phase * 3.17);
+          p.y += sin(time*0.17 + phase*2.) * drift * 2. + swoop * (fl * fl * 1.25 - 0.25 * sin(fl * 3.14159)) * rest;
+          p.xz += vec2(cos(head), sin(head)) * swoop * 0.8 * smoothstep(0., 1., fl) * rest;
+          #else
           p.y = center.y + mod(position.y - center.y + time * drift * 0.4 + box.y*0.5, box.y) - box.y*0.5;
+          #endif
           vec4 mv = modelViewMatrix * vec4(p, 1.);
           gl_Position = projectionMatrix * mv;
           float ps = size * 600. * pixelRatio / max(-mv.z, 0.01);
+          #ifdef FIREFLY
+          // dark between flashes; the first ones are out before sunset, the rest wake as it gets darker
+          vA = smoothstep(0., 0.14, fl) * (1. - smoothstep(0.6, 1., k)) * step(fract(phase * 0.613), awake);
+          float lo = 1.7 * pixelRatio;
+          vA *= clamp(ps / lo, 0.45, 1.);
+          gl_PointSize = clamp(ps, lo, 64. * pixelRatio);
+          #else
           gl_PointSize = min(ps, 64. * pixelRatio);
           vA = 0.4 + 0.6 * abs(sin(time*0.7 + phase*3.));
+          #endif
           // a mote drifting right past the lens would be a huge soft blob: fade it out instead
           vA *= 1. - smoothstep(22. * pixelRatio, 56. * pixelRatio, ps);
         }`,
       fragmentShader: `
         uniform sampler2D map; uniform vec3 color; uniform float opacity; varying float vA;
-        void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(color * t.rgb, t.a * opacity * vA); }`,
+        void main(){ vec4 t = texture2D(map, gl_PointCoord);
+          #ifdef FIREFLY
+          t.rgb *= 1. + 1.6 * t.a;
+          #endif
+          gl_FragColor = vec4(color * t.rgb, t.a * opacity * vA); }`,
     });
     this.points = new THREE.Points(d, p);
     this.points.frustumCulled = false;
+    this.clock = null;
+    if (fy) this.asFireflies();
+  }
+  /* Fireflies run on the yard's own clock (see buildYardLife), which stops under reduced motion. */
+  asFireflies() {
+    this.points.material.defines.FIREFLY = "";
+    this.points.material.needsUpdate = true;
+    this.clock = 0;
+    return this;
   }
   update(t, e = 1) {
-    this.uniforms.time.value = t;
+    this.uniforms.time.value = this.clock ?? t;
     this.uniforms.pixelRatio.value = e;
   }
 };
+/* Moths at the porch lights: a few pale moths circling each lantern once it is on, bumping back
+   off the wall, their wings catching the light as they beat. One draw call of a few points. */
+function porchMoths(lamps, per) {
+  let n = lamps.length * per,
+    pos = new Float32Array(n * 3),
+    wall = new Float32Array(n * 3),
+    ph = new Float32Array(n),
+    rnd = seededRandom(57);
+  lamps.forEach(([p, out], li) => {
+    for (let k = 0; k < per; k++) {
+      let i = li * per + k;
+      pos.set(p, i * 3);
+      wall.set(out, i * 3);
+      ph[i] = rnd() * 40;
+    }
+  });
+  let g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("wall", new THREE.BufferAttribute(wall, 3));
+  g.setAttribute("phase", new THREE.BufferAttribute(ph, 1));
+  let uniforms = {
+      time: { value: 0 },
+      lights: { value: 0 },
+      viewH: webLighting.viewH,
+    },
+    m = new THREE.Points(
+      g,
+      new THREE.ShaderMaterial({
+        uniforms,
+        transparent: true,
+        depthWrite: false,
+        vertexShader: `
+        uniform float time, lights, viewH; attribute vec3 wall; attribute float phase; varying float vFlap; varying float vL; varying float vA;
+        void main(){
+          float t = time * (0.75 + 0.45 * fract(phase * 3.7)) + phase * 10.;
+          float th = t * 2.3 + 1.3 * sin(t * 0.83 + phase) + 0.6 * sin(t * 2.9);
+          float R = 12. + 7. * sin(t * 0.61 + phase * 2.) + 3. * sin(t * 3.3);
+          vec3 off = vec3(wall.z, 0., -wall.x) * cos(th) * R + wall * (3. + abs(sin(th)) * R * 0.8);
+          off.y = 5. * sin(t * 1.7 + phase * 5.) + 2. * sin(t * 4.1) - 3.;
+          vec4 mv = modelViewMatrix * vec4(position + off, 1.);
+          gl_Position = projectionMatrix * mv;
+          float px = 3.2 * projectionMatrix[1][1] * viewH * 0.5 / max(-mv.z, 1.), lo = viewH / 500.;
+          gl_PointSize = max(px, lo);
+          vA = min(1., px / lo) * step(0.01, lights);
+          vFlap = abs(sin(time * 34. + phase * 20.));
+          vL = lights * (0.2 + 1.5 / (1. + dot(off, off) / 140.));
+        }`,
+        fragmentShader: `
+        varying float vFlap; varying float vL; varying float vA;
+        void main(){
+          vec2 q = gl_PointCoord * 2. - 1.;
+          q.x /= 0.3 + 0.7 * vFlap;
+          float a = (1. - smoothstep(0.55, 1., length(q))) * vA;
+          if (a < 0.02) discard;
+          // pale wings, but darker than the lit siding behind them: they read as flickering specks
+          gl_FragColor = vec4(vec3(0.5, 0.39, 0.27) * vL * (0.25 + 0.65 * vFlap), a);
+        }`,
+      }),
+    );
+  m.frustumCulled = false;
+  return { points: m, uniforms };
+}
+/* The small life of the yard that runs on its own clock: fireflies over the back lawn (and the
+   front and side ones switched to the same flashing), moths at both porch lights, the television
+   in the front room and the gusts crossing the lawn. The clock follows the film's time and stops
+   under reduced motion, so all of it holds still then. */
+function buildYardLife(s) {
+  let q = s.engine.quality,
+    back = new DustMotes({
+      count: q.low ? 36 : q.mobile ? 56 : 84,
+      box: [1500, 110, 1000],
+      center: [-120, 72, -1280],
+      color: 14086778,
+      size: 2.2,
+      opacity: 0.8,
+      drift: 1.2,
+      seed: 12,
+      firefly: true,
+    }),
+    flies = [back, ...s.fireflies.map((f) => f.asFireflies())],
+    L = s.house.lights,
+    moths = porchMoths(
+      [
+        [[L.front.x, L.front.y - 1, HOUSE.z1 + 16], [0, 0, 1]],
+        [[L.back.x, L.back.y - 1, HOUSE.z0 - 16], [0, 0, -1]],
+      ],
+      q.low ? 3 : q.mobile ? 4 : 6,
+    ),
+    tv = s.house.tv,
+    rnd = seededRandom(73),
+    now = [0.3, 0.34, 0.42],
+    aim = [0.3, 0.34, 0.42],
+    cut = 0,
+    clock = 0;
+  s.scene.add(back.points, moths.points);
+  return {
+    update(time, dt, sky, motion) {
+      if (motion) {
+        clock = time;
+        /* television: a new picture every cut, each with its own brightness and cast */
+        if (clock > cut) {
+          let b = 0.22 + rnd() * 0.85;
+          aim[0] = b * (0.7 + 0.3 * rnd());
+          aim[1] = b * (0.8 + 0.2 * rnd());
+          aim[2] = b * (0.9 + 0.3 * rnd());
+          cut = clock + 0.35 + rnd() * rnd() * 3.6;
+        }
+        let e = Math.min(1, dt * 14);
+        for (let k = 0; k < 3; k++) now[k] += (aim[k] - now[k]) * e;
+      }
+      let w = 1.25 * (1 + 0.05 * Math.sin(clock * 5.3));
+      tv.value.set(now[0] * w, now[1] * w, now[2] * w);
+      for (let f of flies) f.clock = clock;
+      back.uniforms.awake.value = smoothstep(0.24, 0.62, sky.tod);
+      back.points.visible = sky.tod > 0.24;
+      back.update(clock, s.engine.pixelRatio);
+      moths.points.visible = sky.lights > 0.01;
+      moths.uniforms.time.value = clock;
+      moths.uniforms.lights.value = sky.lights;
+      lawnWind.value = clock;
+    },
+  };
+}
 function strandWeb(s, { seed: t = 2, sag: n = 0.25 } = {}) {
   let o = new THREE.Group(),
     r = seededRandom(t),
@@ -6785,6 +7552,9 @@ var WEB_SPIDERS = {
     leg: 7232586,
     band: 4864814,
     bands: false,
+    /* a cellar spider's joints: a dark ring with a pale band either side of it */
+    kneeDark: 0x2e2218,
+    kneePale: 0xd6cbb6,
   },
   funnel: {
     ceph: [0.32, 0.2, 0.4],
@@ -6862,7 +7632,7 @@ function buildWebSpider(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = fals
       O.y = 0;
       let U = new THREE.CatmullRomCurve3([w, L, z, G, O], false, "catmullrom", 0.2),
         N = 20,
-        j = 4,
+        j = creatureSense.detail() < 1 ? 4 : 6,
         P = new THREE.TubeGeometry(U, N, o.legR * (T === 0 || T === 3 ? 1 : 0.92), j, false),
         V = P.attributes.position,
         Z = j + 1;
@@ -6880,6 +7650,10 @@ function buildWebSpider(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = fals
         let De = Math.floor(we / Z) / N,
           ge = o.bands && (Math.abs(De - 0.3) < 0.05 || Math.abs(De - 0.62) < 0.05 || Math.abs(De - 0.88) < 0.04);
         ht.copy(c(ge ? o.band : o.leg)).lerp(c(o.bodyDark), De > 0.93 ? 0.6 : 0);
+        if (o.kneePale) {
+          let jt = Math.min(Math.abs(De - 0.25), Math.abs(De - 0.5));
+          if (jt < 0.034) ht.lerp(c(jt < 0.014 ? o.kneeDark : o.kneePale), jt < 0.014 ? 0.85 : 0.55);
+        }
       });
       a.push(P);
       let st = 0,
@@ -6900,6 +7674,7 @@ function buildWebSpider(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = fals
         dir: E.clone(),
         front: T === 0,
         rear: T === 3,
+        len: v * e,
       });
       i.push({
         g: P,
@@ -6941,6 +7716,8 @@ function buildWebSpider(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = fals
     roughness: 0.55,
     metalness: 0,
   });
+  /* the cellar spider is pale and half clear: light comes through its body and legs */
+  if (s === "cellar") addTranslucence(m, { tint: 0xffe6c4, amount: 0.8 });
   if (!n) {
     let g = new THREE.Mesh(f, m);
     g.userData.noOcclude = true;
@@ -6964,6 +7741,7 @@ function buildWebSpider(s = "cellar", { seed: t = 5, scale: e = 1, rig: n = fals
   M.userData.noOcclude = true;
   M.userData.dynamic = true;
   M.userData.legs = h;
+  M.userData.reach = o.abd[2] * e;
   return M;
 }
 var UP = new THREE.Vector3(0, 1, 0),
@@ -6979,6 +7757,10 @@ function animateCellarSpider(s, t) {
     n = s.userData.idle = {
       rnd: h,
       last: t,
+      at: s.getWorldPosition(new THREE.Vector3()),
+      whirl: 0,
+      spin: 0,
+      calm: 0,
       next: t + 1.5 + h() * 3,
       body: 0,
       bodyFrom: 0,
@@ -6996,9 +7778,21 @@ function animateCellarSpider(s, t) {
       })),
     };
   }
-  let o = n.rnd;
+  let o = n.rnd,
+    dt = Math.min(0.05, Math.max(0, t - n.last));
   if (t - n.last > 1) n.next = Math.max(n.next, t + 0.8 + o() * 2.5);
   n.last = t;
+  /* Disturbed (the pointer or a tap close by), a cellar spider whirls: it swings its body round
+     and round in the web, feet holding on, too fast to see clearly, then winds down. */
+  if (n.whirl < 0.02 && t > n.calm && creatureSense.near(n.at) < 7) {
+    n.whirl = 1;
+    n.calm = t + 7;
+  }
+  n.whirl = Math.max(0, n.whirl - dt / 2.8);
+  n.spin += dt * (8 + 26 * n.whirl);
+  let wr = s.userData.reach * 0.42 * n.whirl * n.whirl * (3 - 2 * n.whirl),
+    wx = Math.cos(n.spin) * wr,
+    wz = Math.sin(n.spin) * wr;
   let r = (h, l) => {
     let c = n.leg[h],
       u = e[h].front;
@@ -7036,6 +7830,7 @@ function animateCellarSpider(s, t) {
   }
   let i = s.skeleton.bones;
   i[0].quaternion.setFromAxisAngle(UP, n.body * DEG);
+  i[0].position.set(wx, Math.sin(n.spin * 2) * wr * 0.2, wz);
   for (let h = 0; h < e.length; h++) {
     let l = n.leg[h];
     if (l.t0 >= 0 && t >= l.t0) {
@@ -7048,7 +7843,8 @@ function animateCellarSpider(s, t) {
         l.swing = l.to;
       }
     }
-    tmpQuatA.setFromAxisAngle(UP, l.swing * DEG);
+    /* each leg turns at the hip against the body's swing, so its foot stays on its thread */
+    tmpQuatA.setFromAxisAngle(UP, l.swing * DEG + (wx * e[h].lift.x + wz * e[h].lift.z) / (e[h].len * 0.85));
     tmpQuatB.setFromAxisAngle(e[h].lift, l.lift * DEG);
     i[1 + 2 * h].quaternion.multiplyQuaternions(tmpQuatA, tmpQuatB);
     i[2 + 2 * h].quaternion.setFromAxisAngle(e[h].lift, -0.55 * l.lift * DEG);
@@ -8929,7 +9725,8 @@ function buildBucket(s, t) {
       .replace(
         "#include <common>",
         `#include <common>
-uniform float time; uniform vec3 bulbsV[${A}];`,
+uniform float time; uniform vec3 bulbsV[${A}];
+float bwH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`,
       )
       .replace(
         "#include <emissivemap_fragment>",
@@ -8940,11 +9737,38 @@ uniform float time; uniform vec3 bulbsV[${A}];`,
           vec2 q = wp.xz;
           vec3 rip = vec3(sin(q.x * 1.7 + time * 1.3) + 0.7 * sin(q.y * 2.3 - time * 1.1) + 0.3 * sin((q.x + q.y) * 4.1 + time * 2.7), 0.,
                           cos(q.y * 1.9 + time * 1.2) + 0.6 * cos(q.x * 2.9 - time * 0.9)) * 0.014;
+          // still water in a bucket: slow rings spreading from where the larvae hang at the surface,
+          // and the meniscus, the film climbing the plastic all round the edge
+          vec2 bc = q - vec2(${n.toFixed(1)}, ${o.toFixed(1)});
+          float br = length(bc), bR = ${(bucketRadiusAt(WATER_LEVEL) - 0.05).toFixed(3)};
+          for (int i = 0; i < 3; i++) {
+            vec2 d = bc - (i == 0 ? vec2(-3., -6.) : i == 1 ? vec2(5., -9.) : vec2(-7., -2.5));
+            float dl = length(d) + 0.05;
+            rip.xz += d / dl * cos(dl * 2.1 - time * 1.5 + float(i) * 2.1) * exp(-dl * 0.16) * 0.02;
+          }
+          rip.xz -= bc / max(br, 0.01) * smoothstep(bR - 0.55, bR, br) * 0.8;
           vec3 nn = normalize(normal + (viewMatrix * vec4(rip, 0.)).xyz);
           vec3 R = reflect(normalize(pv), nn);
           float gl = 0.;
           for (int i = 0; i < ${A}; i++) gl += smoothstep(0.99978, 0.99997, dot(R, normalize(bulbsV[i] - pv)));
           totalEmissiveRadiance += vec3(1., 0.62, 0.32) * gl * 5.;
+          // the water mirrors the pale wall above it: follow the reflected ray to the bucket wall, and
+          // if it meets plastic before it clears the rim, that is what shows (the sky otherwise)
+          vec3 Rw = normalize((inverse(viewMatrix) * vec4(R, 0.)).xyz);
+          float qa = max(dot(Rw.xz, Rw.xz), 1e-5), qb = dot(bc, Rw.xz);
+          float hit = (-qb + sqrt(max(qb * qb - qa * (br * br - bR * bR), 0.))) / qa * Rw.y;
+          float fres = 0.03 + 0.97 * pow(1. - clamp(dot(normalize(-pv), nn), 0., 1.), 5.);
+          vec3 sky = vec3(0.5);
+          #if NUM_HEMI_LIGHTS > 0
+          sky = hemisphereLights[0].skyColor;
+          #endif
+          float wallUp = step(0., hit) * (1. - smoothstep(${(YARD.bucketH - WATER_LEVEL - 1).toFixed(1)}, ${(YARD.bucketH - WATER_LEVEL + 0.6).toFixed(1)}, hit));
+          totalEmissiveRadiance += vec3(0.62, 0.57, 0.48) * sky * 0.55 * fres * wallUp * (0.75 + 0.25 * smoothstep(0., 1.5, hit));
+          // a dusty film with specks of pollen and grit riding on it, as on any water left standing
+          vec2 fc = floor(q * 7.);
+          float speck = step(0.93, bwH(fc)) * (1. - smoothstep(0.1, 0.3, length(fract(q * 7.) - 0.5 - (vec2(bwH(fc + 3.), bwH(fc + 7.)) - 0.5) * 0.5)));
+          totalEmissiveRadiance += vec3(0.5, 0.46, 0.36) * sky * 0.05 * speck;
+          diffuseColor.a = min(1., diffuseColor.a + 0.4 * fres + 0.25 * smoothstep(bR - 0.4, bR, br));
         }`,
       );
   };
@@ -8954,6 +9778,26 @@ uniform float time; uniform vec3 bulbsV[${A}];`,
   _.position.set(n, WATER_LEVEL, o);
   _.renderOrder = 3;
   e.add(_);
+  {
+    /* One small elm leaf blown in and floating flat against the side, clear of the larvae. */
+    let lg = new THREE.PlaneGeometry(5.2, 5.2),
+      lu = lg.attributes.uv;
+    for (let V = 0; V < lu.count; V++) lu.setXY(V, 0.5 + lu.getX(V) / 2, 0.5 + lu.getY(V) / 2);
+    lg.rotateX(-Math.PI / 2);
+    let lf = new THREE.Mesh(
+      lg,
+      new THREE.MeshStandardMaterial({
+        map: deadLeafAtlas(),
+        alphaTest: 0.5,
+        roughness: 0.5,
+        color: 9273426,
+      }),
+    );
+    lf.position.set(n + 8.6, WATER_LEVEL + 0.04, o + 2.5);
+    lf.rotation.y = 2.2;
+    lf.renderOrder = 4;
+    e.add(lf);
+  }
   let q = new THREE.Matrix4(),
     L = new THREE.Quaternion(),
     z = new THREE.Quaternion(),
@@ -8963,7 +9807,7 @@ uniform float time; uniform vec3 bulbsV[${A}];`,
     N = new THREE.Vector3(0, 0, 1),
     j = new THREE.Vector3(1, 0, 0);
   function P(V, Z) {
-    w.time.value = V;
+    if (!reduceMotion) w.time.value = V;
     for (let st = 0; st < A; st++) E[st].copy(t[st]).applyMatrix4(Z.matrixWorldInverse);
     for (let st = 0; st < T; st++) {
       let at = v[st],
@@ -9442,6 +10286,144 @@ uniform vec3 rimColor; uniform float rimStrength; uniform float rimPower;`,
   s.customProgramCacheKey = () => "rim";
   return s;
 }
+/* What the animals can sense. `detail` is the device tier (0 low, 1 mid, 2 high) and gates every
+   shader extra below. A pointer over the picture, or a short tap on it (phones have no hover),
+   gives a ray the animals can react to; nothing reacts when reduced motion is on. */
+var creatureSense = {
+  tap: new THREE.Vector2(),
+  tapAt: -1e9,
+  taps: 0,
+  down: null,
+  ray: new THREE.Raycaster(),
+  plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+  hit: new THREE.Vector3(),
+  detail() {
+    let s = engine?.quality;
+    return !s || s.low ? 0 : s.tier === "high" ? 2 : 1;
+  },
+  motion() {
+    return !reduceMotion;
+  },
+  tapFresh() {
+    return performance.now() - this.tapAt < 450;
+  },
+  /* the pointer's ray, else a fresh tap's, else null */
+  look() {
+    if (!world || reduceMotion) return null;
+    if (world._pointerActive && world._pnd) this.ray.setFromCamera(world._pnd, world.camera);
+    else if (this.tapFresh()) this.ray.setFromCamera(this.tap, world.camera);
+    else return null;
+    return this.ray.ray;
+  },
+  /* where that ray meets the level ground at height y (a shared vector: use it at once) */
+  onGround(s) {
+    let t = this.look();
+    if (!t) return null;
+    this.plane.constant = -s;
+    return t.intersectPlane(this.plane, this.hit);
+  },
+  /* how far that ray passes from a point (Infinity when there is none) */
+  near(s) {
+    let t = this.look();
+    return t ? t.distanceToPoint(s) : 1 / 0;
+  },
+};
+addEventListener(
+  "pointerdown",
+  (s) => {
+    creatureSense.down = s.pointerType !== "mouse" && s.target?.id === "scene" ? [s.clientX, s.clientY, performance.now()] : null;
+  },
+  { passive: true },
+);
+addEventListener(
+  "pointerup",
+  (s) => {
+    let t = creatureSense.down;
+    creatureSense.down = null;
+    if (!t || Math.hypot(s.clientX - t[0], s.clientY - t[1]) > 10 || performance.now() - t[2] > 350) return;
+    creatureSense.tap.set((s.clientX / innerWidth) * 2 - 1, 1 - (s.clientY / innerHeight) * 2);
+    creatureSense.tapAt = performance.now();
+    creatureSense.taps++;
+  },
+  { passive: true },
+);
+/* Thin cuticle lets light through: a leg seen against the light glows amber instead of going
+   black. Adds the key light arriving from behind the surface and the sky light from its far
+   side, tinted. Mid and high tiers only (about a dozen operations, on leg pixels only). */
+function addTranslucence(s, { tint: t = 0xffa860, amount: e = 0.6 } = {}) {
+  if (creatureSense.detail() < 1) return s;
+  let n = s.onBeforeCompile,
+    o = s.customProgramCacheKey?.() || "",
+    r = new THREE.Color(t).multiplyScalar(e);
+  s.onBeforeCompile = (a, i) => {
+    n?.call(s, a, i);
+    a.fragmentShader = a.fragmentShader.replace(
+      "#include <lights_fragment_begin>",
+      `#include <lights_fragment_begin>
+{ vec3 thruTint = vec3(${r.r.toFixed(4)}, ${r.g.toFixed(4)}, ${r.b.toFixed(4)}) * BRDF_Lambert(material.diffuseColor);
+  #if NUM_SPOT_LIGHTS > 0
+  { IncidentLight thruL; getSpotLightInfo(spotLights[0], geometryPosition, thruL);
+    float thruK = saturate(dot(-geometryNormal, thruL.direction)) * 0.55 + pow(saturate(dot(geometryViewDir, -thruL.direction)), 4.) * 0.9;
+    reflectedLight.directDiffuse += thruL.color * thruK * thruTint; }
+  #endif
+  #if NUM_HEMI_LIGHTS > 0
+  reflectedLight.indirectDiffuse += getHemisphereLightIrradiance(hemisphereLights[0], -geometryNormal) * thruTint * 0.5;
+  #endif
+}`,
+    );
+  };
+  s.customProgramCacheKey = () => `${o}|thru${t}:${e}`;
+  s.needsUpdate = true;
+  return s;
+}
+/* A soft dark patch on the ground under an animal: the shade its body throws at close range,
+   which the shadow map is too coarse to hold. One flat quad (or one instanced set of them),
+   blended, no texture. Free on every tier. */
+function groundShade(s = 0.45, t = 0) {
+  let e = new THREE.PlaneGeometry(1, 1);
+  e.rotateX(-Math.PI / 2);
+  let n = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+      uniforms: { k: { value: s } },
+      vertexShader: `varying vec2 vS;
+void main() {
+  vS = uv * 2. - 1.;
+  vec4 p = vec4(position, 1.);
+  #ifdef USE_INSTANCING
+  p = instanceMatrix * p;
+  #endif
+  gl_Position = projectionMatrix * modelViewMatrix * p;
+}`,
+      fragmentShader: `uniform float k; varying vec2 vS;
+void main() { float a = 1. - smoothstep(0., 1., length(vS)); gl_FragColor = vec4(0., 0., 0., a * a * k); }`,
+    }),
+    o = t ? new THREE.InstancedMesh(e, n, t) : new THREE.Mesh(e, n);
+  if (t) o.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  o.frustumCulled = false;
+  o.renderOrder = 1;
+  o.userData.noBake = true;
+  return o;
+}
+/* One leg's place in a walking cycle. `s` is the cycle 0..1; the foot is on the ground for the
+   first half, moving back at a steady rate (so it stays where it was planted while the body
+   moves on), then lifts and swings forward. Writes [fore-aft -1..1, lift 0..1] into `t`. */
+function gaitStep(s, t) {
+  s -= Math.floor(s);
+  if (s < 0.5) {
+    t[0] = 1 - 4 * s;
+    t[1] = 0;
+  } else {
+    let e = (s - 0.5) * 2;
+    t[0] = -1 + 2 * e * e * (3 - 2 * e);
+    t[1] = Math.sin(Math.PI * e);
+  }
+  return t;
+}
+var gaitOut = [0, 0];
 function paintVerticesSrgb(s, t) {
   let e = s.attributes.position,
     n = new Float32Array(e.count * 3),
@@ -9516,6 +10498,7 @@ var Setae = class {
     this._s = new THREE.Vector3();
     this._d = new THREE.Vector3();
     this._b = new THREE.Vector3();
+    this._c = new THREE.Quaternion();
   }
   begin() {
     this._seg = 0;
@@ -9526,7 +10509,7 @@ var Setae = class {
     a.multiplyScalar(1 / i);
     let h = this._q.setFromUnitVectors(UP, a),
       l = this._seg * this.perSeg,
-      c = new THREE.Quaternion();
+      c = this._c;
     for (let u = 0; u < this.perSeg; u++) {
       let d = this.hairs[l + u],
         p = (n + (o - n) * d.t) * r * 0.95;
@@ -9623,6 +10606,77 @@ function wingShape(s, t) {
   fixNormals(n);
   return n;
 }
+/* A paper wasp's fore wing, drawn to the real plan: a thick leading edge ending in the dark
+   stigma, the long veins fanning from the base, cross veins closing the cells, and a bare outer
+   margin. Smoky, darkest toward the tip, as on the ringed paper wasp. Wing space is x 0..1 along
+   the wing and y from the trailing edge (-0.42) to the leading edge (0.5). */
+function waspWingMaterial() {
+  let s = cached("waspWing", () => {
+      let t = document.createElement("canvas");
+      t.width = 512;
+      t.height = 256;
+      let e = t.getContext("2d"),
+        n = (h) => h * 512,
+        o = (h) => (0.5 - h) * 256,
+        r = e.createLinearGradient(0, 0, 512, 0);
+      r.addColorStop(0, "rgba(150,96,56,0.5)");
+      r.addColorStop(0.55, "rgba(112,70,50,0.58)");
+      r.addColorStop(1, "rgba(62,44,58,0.72)");
+      e.fillStyle = r;
+      e.fillRect(0, 0, 512, 256);
+      e.strokeStyle = "rgba(44,22,12,0.95)";
+      e.lineCap = e.lineJoin = "round";
+      let a = (h, l) => {
+          e.lineWidth = h;
+          e.beginPath();
+          e.moveTo(n(l[0][0]), o(l[0][1]));
+          for (let c = 1; c < l.length; c++) e.lineTo(n(l[c][0]), o(l[c][1]));
+          e.stroke();
+        },
+        i = [];
+      for (let h = 0; h <= 20; h++) {
+        let l = h / 20,
+          c = 1 - l;
+        i.push([3 * c * l * l * 0.7 + l * l * l + 3 * c * c * l * 0.25, (3 * c * c * l * 0.55 + 3 * c * l * l * 0.6 + l * l * l * 0.12) * 0.93]);
+      }
+      a(6, i.slice(0, 15));
+      a(3.2, [[0, 0.02], [0.2, 0.24], [0.42, 0.36], [0.62, 0.37], [0.78, 0.28], [0.93, 0.12]]);
+      a(2.6, [[0, 0], [0.22, 0.05], [0.45, 0.02], [0.66, -0.08], [0.84, -0.17]]);
+      a(2.2, [[0, -0.02], [0.2, -0.13], [0.42, -0.2], [0.6, -0.24]]);
+      for (let h of [
+        [[0.3, 0.3], [0.31, 0.04]],
+        [[0.47, 0.365], [0.49, 0.01]],
+        [[0.62, 0.37], [0.66, -0.08]],
+        [[0.78, 0.28], [0.8, -0.15]],
+        [[0.36, 0.03], [0.34, -0.18]],
+        [[0.56, -0.03], [0.53, -0.225]],
+      ])
+        a(1.7, h);
+      e.fillStyle = "rgba(34,16,8,0.96)";
+      e.beginPath();
+      e.ellipse(n(0.61), o(0.395), 26, 6, 0.04, 0, Math.PI * 2);
+      e.fill();
+      e.strokeStyle = "rgba(30,16,10,0.22)";
+      a(1.2, [[0.05, -0.05], [0.5, -0.11], [0.95, -0.04]]);
+      let d = new THREE.CanvasTexture(t);
+      d.colorSpace = THREE.SRGBColorSpace;
+      d.anisotropy = textureAnisotropy;
+      return d;
+    }),
+    t = {
+      map: s,
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      roughness: 0.2,
+      metalness: 0.1,
+      opacity: 0.86,
+    };
+  /* the membrane is a thin film: on mid and high tiers its shine shifts colour with the angle */
+  return creatureSense.detail() < 1
+    ? new THREE.MeshStandardMaterial(t)
+    : new THREE.MeshPhysicalMaterial({ ...t, iridescence: 0.85, iridescenceIOR: 1.33, iridescenceThicknessRange: [180, 420] });
+}
 var Wasp = class {
   constructor({ scale: t = 1, shadows: e = true } = {}) {
     this.group = new THREE.Group();
@@ -9650,8 +10704,8 @@ var Wasp = class {
           color: 16777215,
           vertexColors: true,
           roughness: 0.5,
-          clearcoat: 0.16,
-          clearcoatRoughness: 0.4,
+          clearcoat: 0.32,
+          clearcoatRoughness: 0.28,
           hair: 0.35,
           sheenColor: 14195296,
           relief: {
@@ -9852,7 +10906,7 @@ var Wasp = class {
     fixNormals(v, [0, 0, -1]);
     paintVerticesSrgb(v, (P, V) => {
       let Z = (0.88 - P.z) / g;
-      V.copy(e).lerp(n, 0.15 + 0.25 * smoothstep(0.4, 1, Z));
+      V.copy(e).lerp(n, 0.15 + 0.62 * smoothstep(R, R + 0.1, Z));
       if (Z > R - 0.06 && Z < R) V.lerp(o, smoothstep(R - 0.06, R - 0.045, Z) * (1 - smoothstep(R - 0.015, R, Z)) * 0.8);
       let st = (Z - R) / 0.145;
       if (Z > R && st < 5) V.lerp(n, 0.55 * smoothstep(0.86, 0.98, st % 1));
@@ -9878,20 +10932,7 @@ var Wasp = class {
     w.rotation.x = -Math.PI / 2;
     w.position.set(0, 0, -0.9);
     E.add(w);
-    let k = wingTexture({
-        tint: "rgba(150,92,52,0.62)",
-        vein: "rgba(52,26,14,0.95)",
-        seed: 23,
-      }),
-      A = new THREE.MeshStandardMaterial({
-        map: k,
-        transparent: true,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        roughness: 0.22,
-        metalness: 0.1,
-        opacity: 0.85,
-      }),
+    let A = waspWingMaterial(),
       _ = A.clone();
     _.opacity = 0.24;
     let q = wingShape(1.75, 0.42),
@@ -9924,20 +10965,23 @@ var Wasp = class {
           phase: st,
         });
       }
-    let z = insectMaterial({
-      color: 16777215,
-      vertexColors: true,
-      roughness: 0.45,
-      clearcoat: 0.3,
-      clearcoatRoughness: 0.35,
-      hair: 0.25,
-      sheenColor: 14725232,
-      relief: {
-        mode: "hair",
-        scale: 40,
-        strength: 0.3,
-      },
-    });
+    let z = addTranslucence(
+      insectMaterial({
+        color: 16777215,
+        vertexColors: true,
+        roughness: 0.45,
+        clearcoat: 0.3,
+        clearcoatRoughness: 0.35,
+        hair: 0.25,
+        sheenColor: 14725232,
+        relief: {
+          mode: "hair",
+          scale: 40,
+          strength: 0.3,
+        },
+      }),
+      { tint: 0xff9a4a, amount: 0.5 },
+    );
     this.legTubes = new LimbTubes(
       Array(6).fill({
         spans: [2, 4, 5, 3, 3],
@@ -10086,8 +11130,14 @@ var Wasp = class {
         l.set(0, 0, 0);
       }
     }
-    let k = w * (r && r.pause ? 1 : 0);
-    this.gaster.rotation.x = 0.16 * (1 - w) + 0.05 * w + Math.sin(e * 3.1) * 0.05 + noise1d(e * 0.8, 4) * 0.06;
+    let k = w * (r && r.pause ? 1 : 0),
+      fan = w * ((r && r.fan) || 0),
+      fold = w - fan,
+      /* breathing: the gaster's segments telescope in and out, faster while it works its wings */
+      pump = creatureSense.motion() ? 1 + 0.03 * Math.sin(e * (5.5 + 5 * fan)) * (0.4 + 0.6 * w) : 1;
+    this.gaster.scale.z = pump;
+    this.gaster.position.z = -0.98 + 0.88 * (1 - pump);
+    this.gaster.rotation.x = 0.16 * (1 - w) + 0.05 * w + Math.sin(e * 3.1) * 0.05 + noise1d(e * 0.8, 4) * 0.06 - 0.1 * fan;
     this.head.rotation.y = noise1d(e * 0.6, 5) * 0.25;
     this.head.rotation.x = 0.35 + k * (0.35 + 0.2 * Math.max(0, Math.sin(e * 2.3)));
     this.antennae.forEach((z, G) => {
@@ -10101,15 +11151,17 @@ var Wasp = class {
           N = Math.sin(U),
           j = Math.cos(U) * 0.4 + 0.12;
         G.rotation.set(0, 0, 0);
-        G.rotateY(z.sx * ((0.45 + N * 0.8) * (1 - w) + 1.5 * w));
-        G.rotateZ(z.sx * (j * (1 - w) - 0.06 * w));
-        G.scale.set(1, 1, 1 - 0.45 * w);
-        G.visible = O === 0 || w < 0.5;
+        G.rotateY(z.sx * ((0.45 + N * 0.8) * (1 - w) + (0.85 + N * 0.38) * fan + 1.5 * fold));
+        G.rotateZ(z.sx * (j * (1 - w + 0.5 * fan) - 0.06 * fold));
+        G.scale.set(1, 1, 1 - 0.45 * fold);
+        G.visible = O === 0 || fold < 0.5;
       });
     let _ =
         this._kv || (this._kv = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]),
-      L = (r && r.speed) || 0;
-    this._gait = (this._gait || 0) + t * (L > 0 ? 9 : 0);
+      L = (r && r.speed) || 0,
+      /* a stride covers four times the foot's reach, so a planted foot stays put on the comb */
+      stride = Math.min(1, L / 0.3);
+    this._gait = (this._gait || 0) + (L * t * o) / (0.64 * i);
     this.legTubes.begin();
     for (let z of this.legs) {
       let G = z.d,
@@ -10119,9 +11171,9 @@ var Wasp = class {
         j = _[1].set(O * (0.2 + G.out * 0.75), -0.25 - G.down * 0.65 + U, G.z - G.back * 0.45),
         P = _[2].set(O * (0.2 + G.out * 0.7), -0.35 - G.down * 0.95 + U, G.z - G.back * 0.95 - 0.1);
       if (w > 0) {
-        let Z = this._gait + z.group * Math.PI,
-          st = L > 0 ? Math.sin(Z) * 0.16 : 0,
-          at = L > 0 ? Math.max(0, Math.cos(Z)) * 0.1 : 0,
+        let Z = gaitStep(this._gait + z.group * 0.5, gaitOut),
+          st = Z[0] * 0.16 * stride,
+          at = Z[1] * 0.1 * stride,
           [Tt, Ct] = G.walk,
           ht = _[3].set(O * (0.3 + Ct * 0.32), 0.02 + at * 0.5, G.z + Tt * 0.4),
           At = _[5].set(O * (0.32 + Ct * 0.55), -0.58 + at, G.z + Tt + st),
@@ -10175,11 +11227,14 @@ var NEST_R = 5.3,
       this.walking = false;
       this.t = 0.5 + this.r();
       this.speed = 0;
+      this.fan = 0;
+      this.fanning = false;
     }
     place(t, e) {
       this.x = t;
       this.z = e;
       this.walking = false;
+      this.fanning = false;
       this.t = 0.8;
     }
     update(t, e, n, o = []) {
@@ -10202,7 +11257,12 @@ var NEST_R = 5.3,
         this.walking = !this.walking;
         this.t = this.walking ? 0.8 + this.r() * 1.8 : 0.7 + this.r() * 1.6;
         if (this.walking) this.h += (this.r() - 0.5) * 2.2;
+        /* now and then a wasp that has stopped stands and fans the comb with its wings, the way
+           paper wasps cool a nest on a warm evening */
+        this.fanning = !this.walking && creatureSense.motion() && this.r() < 0.3;
+        if (this.fanning) this.t = 2.4 + this.r() * 1.6;
       }
+      this.fan = dampTo(this.fan, this.fanning && !this.walking && this.t > 0.35 ? 1 : 0, 6, t);
       let r = this.walking ? 0.9 : 0;
       if (((this.speed += (r - this.speed) * Math.min(1, t * 6)), (this.h += noise1d(e * 0.7, n) * t * 1.5), Math.hypot(this.x, this.z) > NEST_R * 0.72)) {
         let h = Math.atan2(-this.x, -this.z) - this.h;
@@ -10304,6 +11364,7 @@ var NEST_R = 5.3,
         quat: this._q,
         speed: t.speed,
         pause: !t.walking,
+        fan: t.fan,
       };
     }
     update(t, e, n = 1) {
@@ -10422,6 +11483,13 @@ var SIDES = [1, -1],
       this.bounds = 2.4;
       this.center = new THREE.Vector2(0, 0);
       this.legsWorld = [];
+      this.flinch = 0;
+      this.dash = 0;
+      this.groom = 0;
+      this.groomW = 0;
+      this.groomLeg = 0;
+      this._near = false;
+      this._taps = creatureSense.taps;
       this._build(e);
     }
     _build(t) {
@@ -10610,20 +11678,23 @@ var SIDES = [1, -1],
         G.rotation.x = 0.35;
         this.body.add(G);
       }
-      let w = insectMaterial({
-          color: 16777215,
-          vertexColors: true,
-          roughness: 0.66,
-          clearcoat: 0.16,
-          clearcoatRoughness: 0.45,
-          hair: 0.7,
-          sheenColor: 14205849,
-          relief: {
-            mode: "hair",
-            scale: 60,
-            strength: 0.5,
-          },
-        }),
+      let w = addTranslucence(
+          insectMaterial({
+            color: 16777215,
+            vertexColors: true,
+            roughness: 0.6,
+            clearcoat: 0.22,
+            clearcoatRoughness: 0.4,
+            hair: 0.7,
+            sheenColor: 14205849,
+            relief: {
+              mode: "hair",
+              scale: 60,
+              strength: 0.5,
+            },
+          }),
+          { tint: 0xffa050, amount: 0.75 },
+        ),
         k = {
           spans: [2, 7, 6, 6, 5],
         },
@@ -10681,17 +11752,31 @@ var SIDES = [1, -1],
       this.setae = new Setae(38, 64, {
         length: 0.06,
         thickness: 0.0028,
-        color: 0xa58d70,
         seed: 11,
         tilt: [0.18, 0.45],
+        /* fine hairs light up when the light is behind them */
+        material: addTranslucence(new THREE.MeshStandardMaterial({ color: 0xa58d70, roughness: 0.6 }), { tint: 0xffd9a0, amount: 1.4 }),
       });
       this.setae.mesh.castShadow = false;
+      this.shade = groundShade(0.4);
       this.limbRoot = new THREE.Group();
+      this.limbRoot.add(this.shade);
       this.limbRoot.add(this.setae.mesh);
       this.limbRoot.add(this.limbs.mesh);
       this.body.traverse((z) => {
         if (z.isMesh) z.castShadow = t;
       });
+    }
+    /* Stop walking. Sometimes it uses the stop to clean a front leg, drawing the foot up to its
+       mouthparts and working it there, as spiders do. */
+    _pause(t) {
+      this.state = "pause";
+      this.stateT = t;
+      if (creatureSense.motion() && this.rnd() < 0.4) {
+        this.groom = 2.2 + this.rnd() * 1.2;
+        this.groomLeg = this.rnd() < 0.5 ? 0 : 4;
+        this.stateT = Math.max(t, this.groom + 0.5);
+      }
     }
     addTo(t) {
       t.add(this.group);
@@ -10733,7 +11818,33 @@ var SIDES = [1, -1],
       this.stateT -= t;
       let i = this.heading,
         h = 0,
-        l = n && Math.hypot(n.x - a.x, n.z - a.y) < 3.2 * this.scale;
+        l = n && Math.hypot(n.x - a.x, n.z - a.y) < 3.2 * this.scale,
+        alive = creatureSense.motion();
+      /* A recluse is shy. A pointer arriving close makes it start; a tap beside it makes it start,
+         then bolt a short way off, staying on its own patch of the slab. */
+      if (alive && l && !this._near) this.flinch = 1;
+      this._near = l;
+      if (creatureSense.taps !== this._taps) {
+        this._taps = creatureSense.taps;
+        let E = alive && creatureSense.tapFresh() ? creatureSense.onGround(this.parent.position.y) : null;
+        if (E && Math.hypot(E.x - a.x, E.z - a.y) < 4.5 * this.scale) {
+          let w = Math.atan2(a.x - E.x, a.y - E.z),
+            k = a.x + Math.sin(w) * 2.4 * this.scale - this.center.x,
+            A = a.y + Math.cos(w) * 2.4 * this.scale - this.center.y,
+            _ = Math.min(1, (this.bounds * this.scale) / (Math.hypot(k, A) || 1));
+          this.target.set(this.center.x + k * _, this.center.y + A * _);
+          this.state = "walk";
+          this.stateT = 1.2;
+          this.flinch = 1;
+          this.dash = 0.85;
+          this.groom = 0;
+        }
+      }
+      this.flinch = dampTo(this.flinch, 0, 3.5, t);
+      this.dash = Math.max(0, this.dash - t);
+      this.groom = l || this.flinch > 0.5 ? 0 : Math.max(0, this.groom - t);
+      this.groomW = dampTo(this.groomW, this.groom > 0.3 ? 1 : 0, 6, t);
+      let fast = this.dash > 0 ? 2.3 : 1;
       if (l) {
         i = Math.atan2(n.x - a.x, n.z - a.y);
         this.alert = dampTo(this.alert, 1, 4, t);
@@ -10746,35 +11857,40 @@ var SIDES = [1, -1],
             let E = this.rnd() * Math.PI * 2,
               w = this.rnd() * this.bounds * this.scale;
             this.target.set(this.center.x + Math.cos(E) * w, this.center.y + Math.sin(E) * w);
-          } else {
-            this.state = "pause";
-            this.stateT = 0.9 + this.rnd() * 2.2;
-          }
+          } else this._pause(0.9 + this.rnd() * 2.2);
         if (this.state === "walk") {
           let E = this.target.x - a.x,
             w = this.target.y - a.y;
           if (Math.hypot(E, w) < 0.3 * this.scale) {
-            this.state = "pause";
-            this.stateT = 0.8 + this.rnd() * 1.5;
+            this._pause(0.8 + this.rnd() * 1.5);
+            this.dash = 0;
           }
           i = Math.atan2(E, w);
-          h = 0.75 * this.scale * (0.8 + 0.4 * noise1d(e * 0.7, 2));
+          h = 0.75 * this.scale * (0.8 + 0.4 * noise1d(e * 0.7, 2)) * (this.flinch > 0.6 ? 0 : fast);
         }
       }
       h *= o;
       let c = i - this.heading;
       c = Math.atan2(Math.sin(c), Math.cos(c));
-      let u = 2.2 * o;
+      let u = 2.2 * o * (fast > 1 ? 3 : 1);
       this.heading += clamp(c, -u * t, u * t);
       this.speed = dampTo(this.speed, Math.abs(c) > 0.9 ? h * 0.3 : h, 6, t);
       r.position.x += Math.sin(this.heading) * this.speed * t;
       r.position.z += Math.cos(this.heading) * this.speed * t;
       r.rotation.y = this.heading;
-      let d = Math.sin(e * 1.3) * 0.012;
-      this.body.position.y = this.bodyH + d + this.alert * 0.12;
+      let d = Math.sin(e * 1.3) * 0.012,
+        /* standing still it shifts its weight from side to side over planted feet */
+        sway = alive ? 1 - Math.min(1, this.speed / (0.2 * this.scale)) : 0;
+      this.body.position.set(
+        noise1d(e * 0.33, 21) * 0.05 * sway,
+        this.bodyH + d + this.alert * 0.12 - this.flinch * 0.11,
+        noise1d(e * 0.27, 23) * 0.04 * sway - this.flinch * 0.1,
+      );
       this.body.rotation.x = -this.alert * 0.22 + noise1d(e * 0.5, 9) * 0.02;
       this.body.rotation.z = noise1d(e * 0.8, 5) * 0.02;
       this.abdomen.rotation.x = -0.12 + Math.sin(e * 1.3) * 0.015;
+      /* the heart shows as a faint pulse along the abdomen */
+      this.abdomen.scale.setScalar(alive ? 1 + 0.007 * Math.sin(e * 6.3) : 1);
       r.updateMatrixWorld(true);
       let p = this._parentInv(),
         f = (this.speed * 0.42) / this.scale,
@@ -10796,7 +11912,7 @@ var SIDES = [1, -1],
             ((E.stepping = true), (E.t = 0), E.from.copy(E.foot), E.to.copy(b), m[E.group]++),
           E.stepping)
         ) {
-          E.t += t / (E.dur * (this.speed > 0.01 ? 1 : 1.4));
+          E.t += (t * fast) / (E.dur * (this.speed > 0.01 ? 1 : 1.4));
           let _ = Math.min(1, E.t),
             q = _ * _ * (3 - 2 * _);
           E.foot.lerpVectors(E.from, E.to, q);
@@ -10827,7 +11943,15 @@ var SIDES = [1, -1],
         R = S.foot,
         v = this.scale;
       for (let E of this.legs) {
-        if ((E.hipW.copy(E.hipLocal), this.body.localToWorld(E.hipW).applyMatrix4(p), R.copy(E.foot), E.index === 0 && this.alert > 0.01)) {
+        E.hipW.copy(E.hipLocal);
+        this.body.localToWorld(E.hipW).applyMatrix4(p);
+        R.copy(E.foot);
+        if (this.groomW > 0.01 && E === this.legs[this.groomLeg]) {
+          b.set(0.1 * E.side, -0.22 + 0.06 * Math.sin(e * 6.5), 1.7 + 0.12 * Math.sin(e * 3.2));
+          this.body.localToWorld(b).applyMatrix4(p);
+          R.lerp(b, this.groomW);
+        }
+        if (E.index === 0 && this.alert > 0.01) {
           let _ = this.alert * (0.9 + 0.15 * Math.sin(e * 6 + E.side));
           R.y += _ * v;
           b.copy(E.hipW)
@@ -10892,6 +12016,9 @@ var SIDES = [1, -1],
       }
       this.setae.end();
       this.limbs.end();
+      this.shade.position.set(r.position.x - Math.sin(this.heading) * 0.25 * v, 0.012, r.position.z - Math.cos(this.heading) * 0.25 * v);
+      this.shade.rotation.y = this.heading;
+      this.shade.scale.set(1.7 * v, 1, 2.9 * v);
     }
     get position() {
       return this.group.position;
@@ -10958,7 +12085,7 @@ function recluseTexture() {
       d.arc(o((n() - 0.5) * 0.5), r(0.45 + n() * 0.4), 1 + n() * 2.5, 0, Math.PI * 2);
       d.fill();
     }
-    e.filter = "blur(0.8px)";
+    e.filter = "blur(0.5px)";
     e.drawImage(u, 0, 0);
     e.filter = "none";
   }
@@ -11315,7 +12442,10 @@ var Mosquito = class {
     a.rotateX(-0.25 + noise1d(e * 0.9, this.seed) * 0.12);
     a.rotateZ(noise1d(e * 1.3, this.seed + 5) * 0.15);
     if (o > 0 && r) a.quaternion.slerp(r, o);
-    this.abdomen.rotation.x = 0.32 + Math.sin(e * 2.2 + this.seed) * 0.04;
+    /* settled on the bucket wall, its abdomen pumps and the raised hind legs sweep slowly, the
+       way a resting Aedes holds and waves them */
+    let rest = creatureSense.motion() ? o : 0;
+    this.abdomen.rotation.x = 0.32 + Math.sin(e * 2.2 + this.seed) * 0.04 + Math.sin(e * 7.5) * 0.02 * rest;
     let h = 31 * n + 0.3,
       l = 1 - o;
     for (let u of this.wings)
@@ -11326,7 +12456,7 @@ var Mosquito = class {
         d.rotateZ(u.sx * ((0.2 + Math.cos(f) * 0.5) * l + 0.06 * o));
         d.visible = p === 0 || o < 0.5;
       });
-    let c = this._kv || (this._kv = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
+    let c = this._kv || (this._kv = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
     this.legTubes.begin();
     for (let u of this.legs) {
       let { sx: d, d: p } = u,
@@ -11336,12 +12466,11 @@ var Mosquito = class {
         S = c[2].set(d * 0.28, -0.65 - 0.6 + f * 2, p.z + p.f * 0.5 - 0.75);
       if ((p.f < 0 && ((S.y = -0.2 + f), (S.z = p.z - 1.25), (b.y = -0.5), (b.z = p.z - 0.55)), o > 0)) {
         let g = p.f < 0,
-          T = g ? [d * 0.3, 0.12, p.z - 0.3] : [d * 0.3, -0.05, p.z + p.f * 0.45],
-          R = g ? [d * 0.42, 0.28, p.z - 0.75] : [d * 0.52, -0.3, p.z + p.f * 0.9],
-          v = g ? [d * 0.36, 0.42, p.z - 1.2] : [d * 0.62, -0.42, p.z + p.f * 1.35 + 0.05];
-        m.lerp(new THREE.Vector3(...T), o);
-        b.lerp(new THREE.Vector3(...R), o);
-        S.lerp(new THREE.Vector3(...v), o);
+          T = c[3],
+          sweep = g ? Math.sin(e * 0.9 + d * 1.1) * rest : 0;
+        m.lerp(g ? T.set(d * 0.3, 0.12, p.z - 0.3) : T.set(d * 0.3, -0.05, p.z + p.f * 0.45), o);
+        b.lerp(g ? T.set(d * (0.42 + 0.03 * sweep), 0.28 + 0.04 * sweep, p.z - 0.75) : T.set(d * 0.52, -0.3, p.z + p.f * 0.9), o);
+        S.lerp(g ? T.set(d * (0.36 + 0.1 * sweep), 0.42 + 0.12 * sweep, p.z - 1.2) : T.set(d * 0.62, -0.42, p.z + p.f * 1.35 + 0.05), o);
       }
       let M = u.pts;
       M[0].copy(u.hip);
@@ -11694,6 +12823,7 @@ var Tick = class {
     );
     this.body = new THREE.Mesh(tickGeometry({ legs: false }), material);
     this.body.userData.noOcclude = true;
+    this.body.castShadow = true;
     this.root = new THREE.Group();
     this.root.scale.setScalar(scale);
     this.root.add(this.body);
@@ -11704,23 +12834,72 @@ var Tick = class {
         mesh = new THREE.Mesh(tickLegGeometry(leg, TICK_GROUND - leg.hip.y), material);
       pivot.position.copy(leg.hip);
       mesh.userData.noOcclude = true;
+      mesh.castShadow = true;
       pivot.add(mesh);
       this.root.add(pivot);
       // alternate legs step together, like a walking spider's
-      this.legs.push({ pivot, phase: (leg.index % 2 === 0) === leg.side < 0 ? 0 : Math.PI, side: leg.side });
+      this.legs.push({
+        pivot,
+        phase: (leg.index % 2 === 0) === leg.side < 0 ? 0 : 0.5,
+        side: leg.side,
+        front: leg.front,
+        lift: new THREE.Vector3().crossVectors(leg.out, UP).normalize(),
+      });
     }
     this.root.position.y = -TICK_GROUND * scale;
+    this.shade = groundShade(0.5);
+    this.shade.scale.set(0.5 * scale, 1, 0.62 * scale);
+    this.shade.position.y = 0.004;
+    this.group.add(this.shade);
+    this.travel = 0;
+    this.clock = 0;
+    this.last = null;
+    this.quest = 0;
+    this.host = 0;
+    this.spot = new THREE.Vector3();
   }
+  /* It walks a few steps, then stops and quests: front legs raised and slowly waving, feeling for
+     a host with the sense organs on them. Anything coming close (the pointer, a tap) is a host:
+     it stops and reaches for it. A stride is tied to the distance walked, so feet stay planted. */
   update(time) {
-    let angle = (time * this.speed) / this.radius;
+    let dt = this.last === null ? 0 : Math.min(0.05, Math.max(0, time - this.last)),
+      alive = creatureSense.motion(),
+      walk = 1;
+    /* coming back into the picture it starts on the near side of its round, about to stop and
+       quest, so the film arrives on it mid-frame with its legs up */
+    if (alive && (this.last === null || time - this.last > 1)) {
+      this.travel = 1.85 * this.radius;
+      this.clock = 3.6;
+    }
+    this.last = time;
+    if (alive) {
+      this.clock = (this.clock + dt) % 9.5;
+      this.host = dampTo(this.host, creatureSense.near(this.root.getWorldPosition(this.spot)) < 2.2 * this.scale ? 1 : 0, 3, dt);
+      let resting = smoothstep(5.4, 6, this.clock) * (1 - smoothstep(8.9, 9.5, this.clock));
+      this.quest = Math.max(resting, this.host);
+      walk = (1 - resting) * (1 - smoothstep(0.1, 0.6, this.host));
+    } else this.quest = 0;
+    this.travel += this.speed * walk * dt;
+    let angle = this.travel / this.radius;
     this.group.position.set(this.center.x + Math.cos(angle) * this.radius, this.center.y, this.center.z + Math.sin(angle) * this.radius);
     this.group.rotation.y = -angle;
-    let stride = time * 5.2;
+    let stride = this.travel / (0.23 * this.scale),
+      q = this.quest;
     for (let leg of this.legs) {
-      let phase = stride + leg.phase;
-      leg.pivot.rotation.set(0, leg.side * Math.sin(phase) * 0.24, leg.side * Math.max(0, Math.cos(phase)) * 0.2);
+      let step = gaitStep(stride + leg.phase, gaitOut),
+        swing = -leg.side * step[0] * 0.24,
+        lift = step[1] * 0.2;
+      if (leg.front && q > 0) {
+        let wave = Math.sin(time * (2.3 + 2.2 * this.host) + leg.side * 0.9);
+        swing = swing * (1 - q) + leg.side * q * (0.06 + 0.1 * wave);
+        lift = lift * (1 - q) + q * (1.05 + 0.14 * Math.sin(time * 1.7 + leg.side * 2));
+      }
+      tmpQuatA.setFromAxisAngle(UP, swing);
+      tmpQuatB.setFromAxisAngle(leg.lift, lift);
+      leg.pivot.quaternion.multiplyQuaternions(tmpQuatA, tmpQuatB);
     }
-    this.root.position.y = -TICK_GROUND * this.scale + Math.abs(Math.sin(stride)) * 0.006;
+    this.root.rotation.x = -0.1 * q;
+    this.root.position.y = -TICK_GROUND * this.scale + Math.abs(Math.sin(stride * Math.PI * 2)) * 0.004 + 0.012 * q;
   }
 };
 function antGeometry(s = 1) {
@@ -11838,9 +13017,9 @@ var AntColony = class {
     let l = insectMaterial({
         color: 10527400,
         vertexColors: true,
-        roughness: 0.5,
-        clearcoat: 0.18,
-        clearcoatRoughness: 0.35,
+        roughness: 0.46,
+        clearcoat: 0.36,
+        clearcoatRoughness: 0.24,
         hair: 0.3,
         sheenColor: 9071184,
         relief: {
@@ -11849,13 +13028,16 @@ var AntColony = class {
           strength: 0.5,
         },
       }),
-      c = insectMaterial({
-        color: 2693648,
-        roughness: 0.42,
-        clearcoat: 0.25,
-        hair: 0.3,
-        sheenColor: 9071184,
-      });
+      c = addTranslucence(
+        insectMaterial({
+          color: 2693648,
+          roughness: 0.42,
+          clearcoat: 0.25,
+          hair: 0.3,
+          sheenColor: 9071184,
+        }),
+        { tint: 0xff7a3a, amount: 0.35 },
+      );
     this.bodies = new THREE.InstancedMesh(antGeometry(h), l, t);
     this.legs = new THREE.InstancedMesh(taperedCylinder(0.009, 0.0065, 5, 1), c, t * 24);
     for (let d of [this.bodies, this.legs]) {
@@ -11863,8 +13045,9 @@ var AntColony = class {
       d.frustumCulled = false;
       d.castShadow = o;
     }
+    this.shades = groundShade(0.36, t);
     this.group = new THREE.Group();
-    this.group.add(this.bodies, this.legs);
+    this.group.add(this.bodies, this.legs, this.shades);
     this.ants = [];
     let u = e.curve.getLength();
     this.trailLen = u;
@@ -11889,6 +13072,11 @@ var AntColony = class {
           dist: 0,
           fwd: new THREE.Vector3(0, 0, 1),
           up: new THREE.Vector3(0, 1, 0),
+          meet: 0,
+          cool: this.rnd() * 5,
+          mate: -1,
+          turn: 0,
+          crumb: -1,
         }),
         !p && d < a + nc && nr > 0 && ((this.ants[d].range = nr * (0.45 + this.rnd() * 0.55)), (this.ants[d].s = this.rnd() * this.ants[d].range)),
         p)
@@ -11898,6 +13086,23 @@ var AntColony = class {
         f.area = i;
       }
     }
+    /* Some of the ants heading back to the nest carry a crumb in their jaws. */
+    let carriers = this.ants.filter((d) => !d.scout && !d.range && d.dir < 0 && this.rnd() < 0.28).slice(0, 48),
+      crumb = new THREE.IcosahedronGeometry(0.032, 0),
+      cp = crumb.attributes.position;
+    for (let d = 0; d < cp.count; d++) {
+      let p = 0.75 + 0.5 * hash3(Math.round(cp.getX(d) * 1e3), Math.round(cp.getY(d) * 1e3), Math.round(cp.getZ(d) * 1e3));
+      cp.setXYZ(d, cp.getX(d) * p, cp.getY(d) * p * 0.8, cp.getZ(d) * p);
+    }
+    crumb.computeVertexNormals();
+    this.crumbs = new THREE.InstancedMesh(crumb, new THREE.MeshStandardMaterial({ color: 0xd8c79c, roughness: 0.9, flatShading: true }), Math.max(1, carriers.length));
+    this.crumbs.count = carriers.length;
+    this.crumbs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.crumbs.frustumCulled = false;
+    this.group.add(this.crumbs);
+    carriers.forEach((d, p) => (d.crumb = p));
+    /* who is where along the trail this frame, by direction, so ants going opposite ways can meet */
+    this.slots = [new Int16Array(512), new Int16Array(512)];
     this._m = new THREE.Matrix4();
     this._mb = new THREE.Matrix4();
     this._q = new THREE.Quaternion();
@@ -11916,12 +13121,20 @@ var AntColony = class {
     t = Math.min(t, 1 / 20) * o;
     let { curve: r, normalAt: a } = this.trail,
       i = this.scale,
-      h = 0;
+      h = 0,
+      alive = creatureSense.motion(),
+      slots = this.slots;
+    slots[0].fill(-1);
+    slots[1].fill(-1);
     for (let l = 0; l < this.ants.length; l++) {
       let c = this.ants[l];
       if (c.pause > 0) c.pause -= t;
       else if (this.rnd() < t * 0.08) c.pause = 0.3 + this.rnd() * 0.9;
-      let u = c.pause > 0 ? 0 : c.speed * (0.85 + 0.3 * noise1d(e * 0.6 + c.seed, 3));
+      if (c.meet > 0) c.meet -= t;
+      c.cool -= t;
+      c.turn = dampTo(c.turn, c.meet > 0.12 ? 1 : 0, 9, t);
+      if (n && c.pos.distanceToSquared(n) < (3 * i) ** 2) c.meet = 0;
+      let u = c.pause > 0 || c.meet > 0 ? 0 : c.speed * (0.85 + 0.3 * noise1d(e * 0.6 + c.seed, 3));
       if ((n && c.pos.distanceToSquared(n) < (3 * i) ** 2 && ((u *= 1.8), (c.pause = 0)), (c.dist += u * t), c.scout)) {
         c.heading += noise1d(e * 0.8 + c.seed, 7) * t * 2.4;
         let m = c.area,
@@ -11953,23 +13166,51 @@ var AntColony = class {
         c.fwd.copy(this._t).addScaledVector(this._n, -this._t.dot(this._n)).normalize();
         c.fwd.addScaledVector(this._side, noise1d(e * 1.5 + c.seed, 13) * 0.25).normalize();
         c.up.copy(this._n);
+        /* Two ants meeting head-on stop for a moment, turn to each other and touch antennae:
+           how a trail passes on where the food is. */
+        if (alive) {
+          let m = Math.min(511, (c.s * 512) | 0),
+            b = c.dir > 0 ? 0 : 1;
+          if (c.meet <= 0 && c.cool <= 0)
+            for (let S = -1; S <= 1; S++) {
+              let M = slots[1 - b][(m + S + 512) & 511],
+                g = M < 0 ? null : this.ants[M];
+              if (g && g.meet <= 0 && g.cool <= 0 && g.pos.distanceToSquared(c.pos) < (1.5 * i) ** 2) {
+                c.meet = g.meet = 0.5 + this.rnd() * 0.7;
+                c.cool = g.cool = c.meet + 4 + this.rnd() * 7;
+                c.mate = M;
+                g.mate = l;
+                break;
+              }
+            }
+          slots[b][m] = l;
+          if (c.turn > 0.01 && c.mate >= 0) {
+            this._k.subVectors(this.ants[c.mate].pos, c.pos);
+            this._k.addScaledVector(c.up, -this._k.dot(c.up));
+            if (this._k.lengthSq() > 1e-6 && this._k.normalize().dot(c.fwd) > -0.2) c.fwd.lerp(this._k, 0.85 * c.turn).normalize();
+          }
+        }
       }
       this._side.crossVectors(c.up, c.fwd).normalize();
       let d = this._n.crossVectors(c.fwd, this._side).normalize();
       this._basis.makeBasis(this._side, d, c.fwd);
-      let p = Math.abs(Math.sin(c.dist * 14)) * 0.006 * i;
+      /* one stride covers four times the foot's reach (0.07), so planted feet don't slide */
+      let f = c.dist / (0.28 * i),
+        p = Math.abs(Math.sin(f * Math.PI * 2)) * 0.004 * i;
+      this._p.copy(c.pos).addScaledVector(d, 0.012 * i);
+      this.shades.setMatrixAt(l, this._m.copy(this._basis).setPosition(this._p).scale(this._t.set(0.38 * i, 1, 0.66 * i)));
       this._p.copy(c.pos).addScaledVector(d, 0.085 * i + p);
       this._basis.setPosition(this._p);
       this._mb.copy(this._basis).scale(this._t.set(i, i, i));
       this.bodies.setMatrixAt(l, this._mb);
-      let f = (c.dist * 9) / i;
+      if (c.crumb >= 0) this.crumbs.setMatrixAt(c.crumb, this._m.copy(this._mb).setPosition(this._k.set(0, -0.004, 0.292).applyMatrix4(this._mb)));
       for (let m = 0; m < 6; m++) {
         let b = m < 3 ? 1 : -1,
           S = m % 3,
           M = (S + (b > 0 ? 0 : 1)) % 2,
-          g = f + M * Math.PI,
-          T = Math.sin(g) * 0.06,
-          R = Math.max(0, Math.cos(g)) * 0.03,
+          g = gaitStep(f + M * 0.5, gaitOut),
+          T = g[0] * 0.07,
+          R = g[1] * 0.03,
           v = [0.075, 0.05, 0.025][S],
           E = [0.13, 0, -0.15][S],
           w = this._t.set(0.03 * b, -0.012, v),
@@ -11985,11 +13226,13 @@ var AntColony = class {
         this._setSeg(h++, A, _, 0.6);
       }
       for (let m of [-1, 1]) {
+        /* antennae: always feeling about; reaching forward and flickering fast while two ants meet */
         let b = noise1d(e * 3 + c.seed + m, 17) * 0.05,
+          tap = c.turn * Math.sin(e * 26 + m * 1.3 + c.seed) * 0.028,
           S = this._t.set(0.018 * m, 0.02, 0.215),
           M = this._k.set(0.075 * m, 0.075, 0.2),
-          g = this._a.set(0.1 * m + b * 0.5, 0.07, 0.29 + b * 0.5),
-          T = this._f.set(0.115 * m + b, 0.035, 0.37 + b);
+          g = this._a.set(0.1 * m * (1 - 0.3 * c.turn) + b * 0.5, 0.07, 0.29 + b * 0.5 + 0.02 * c.turn),
+          T = this._f.set(0.115 * m * (1 - 0.55 * c.turn) + b + tap, 0.035 + 0.02 * c.turn + tap * 0.5, 0.37 + b + 0.05 * c.turn);
         S.applyMatrix4(this._mb);
         M.applyMatrix4(this._mb);
         g.applyMatrix4(this._mb);
@@ -12001,6 +13244,8 @@ var AntColony = class {
     }
     this.bodies.instanceMatrix.needsUpdate = true;
     this.legs.instanceMatrix.needsUpdate = true;
+    this.shades.instanceMatrix.needsUpdate = true;
+    this.crumbs.instanceMatrix.needsUpdate = true;
   }
   _setSeg(t, e, n, o = 1) {
     let r = this._d.subVectors(n, e),
@@ -12511,6 +13756,8 @@ var World = class {
     this.bulbBase = this.grounds.bulbMat.color.clone();
     this.nbBase = this.grounds.nbWin.color.clone();
     this.fireflies = [this.motes[3], this.motes[4]];
+    this.air = new DuskAir(this, e);
+    this.life = buildYardLife(this);
     this.ready = true;
     await i("Done");
   }
@@ -12607,12 +13854,7 @@ var World = class {
     i.updateMatrix();
     this._r.setFromMatrixColumn(i.matrix, 0);
     this._u.setFromMatrixColumn(i.matrix, 1);
-    let f = h.r * 0.035;
-    if ((i.position.addScaledVector(this._r, this.pointer.x * f).addScaledVector(this._u, this.pointer.y * f * 0.6), r)) {
-      let U = h.r * 0.005;
-      i.position.addScaledVector(this._r, (Math.sin(e * 0.23) + Math.sin(e * 0.61 + 2) * 0.3) * U).addScaledVector(this._u, Math.sin(e * 0.19 + 1) * U * 0.6);
-    }
-    i.lookAt(d);
+    cameraFeel.aim(i, d, h.r, t, o, r, this._r, this._u, a.quality.mobile, p.amt);
     let m = Math.min(40, Math.max(0.18, h.r * 0.035)),
       b = Math.min(0.3, this.shift.x * (l.shift ?? 1)) * (1 - p.amt) + p.sx * p.amt,
       S = this.shift.y * (1 - p.amt) + p.sy * p.amt,
@@ -12641,10 +13883,10 @@ var World = class {
     let g = h.r;
     if (c > 0 && this.spider) g += (i.position.distanceTo(this.spider.group.getWorldPosition(this._v2)) - g) * c;
     if (p.amt > 0.001) g += (i.position.distanceTo(p.p) - g) * p.amt;
-    a.dof.focus = g;
+    a.dof.focus = Math.max(g * 0.3, g - cameraFeel.pull * h.r * l.aperture);
     a.ao.radius = Math.min(60, Math.max(0.6, h.r * 0.06));
     this._moving = dampTo(this._moving ?? 0, this.moving ? 1 : 0, this.moving ? 6 : 1.6, t);
-    a.dof.range = Math.max(0.05, h.r * l.aperture * (1 + 1.4 * this._moving));
+    a.dof.range = Math.max(0.05, h.r * l.aperture * (1 + 1.4 * this._moving) * cameraFeel.rangeMul);
     a.dof.maxBlur = a.quality.mobile ? 4 : 6.5;
     this._f.setFromMatrixColumn(i.matrixWorld, 2);
     this._r.setFromMatrixColumn(i.matrixWorld, 0);
@@ -12769,8 +14011,10 @@ var World = class {
     }
     for (let U of this.grounds.grass) U.uniforms.time.value = A;
     this.sky.material.uniforms.time.value = A;
+    this.air.update(t * r, v);
     for (let U of this.motes) U.update(A, a.pixelRatio);
     this.delta.update(n, A);
+    this.life.update(A, t, v, r);
     let G = l.trace,
       O = {
         foundation: [0, 0.45],
@@ -12970,6 +14214,9 @@ var wrap01 = (s) => s - Math.floor(s),
       this.moveFor = null;
       this.peek = 0.35;
       this._gate = false;
+      this.tVel = 0;
+      this._tPrev = 0;
+      this.lean = 0;
     }
     stopU(t) {
       let e = this.stops.length;
@@ -13041,6 +14288,12 @@ var wrap01 = (s) => s - Math.floor(s),
         l = Math.max(0.25, i),
         c = n - r;
       h = Math.sign(h) !== Math.sign(c) ? 0 : (Math.sign(c) * Math.min(Math.abs(h * l), Math.abs(c))) / l;
+      /* Carry: the speed the picture has right now (a finger just let go, or a move turned back
+         on itself) is kept and fades out while the new move eases in, so a fast flick is already
+         travelling and a reversal brakes instead of hitting a wall. From rest it is zero. */
+      let x = a ? this.tVel * FEEL.kickTau * (1 - Math.exp(-l / FEEL.kickTau)) : 0,
+        y = FEEL.kickMax * Math.abs(c);
+      x = Math.max(-y, Math.min(y, x));
       this.tween = {
         from: r,
         target0: r,
@@ -13050,6 +14303,8 @@ var wrap01 = (s) => s - Math.floor(s),
         v0: h * l,
         hermite: true,
         map: a?.map,
+        carry: x,
+        gain: c ? 1 - x / c : 1,
       };
     }
     _tweenSpeed() {
@@ -13078,8 +14333,8 @@ var wrap01 = (s) => s - Math.floor(s),
       return !!this.tween || Math.abs(this.velocity) > 1e-4;
     }
     reset(t) {
-      this.target = this.current = this.chase = t;
-      this.velocity = this.chaseVel = 0;
+      this.target = this.current = this.chase = this._tPrev = t;
+      this.velocity = this.chaseVel = this.tVel = 0;
       this.tween = null;
       this.inertia = 0;
       if (this.stops.length) this.at = this.nearestStop(t);
@@ -13156,8 +14411,8 @@ var wrap01 = (s) => s - Math.floor(s),
     cutTo(t) {
       this.tween = null;
       this.inertia = 0;
-      this.target = this.current = this.chase = t;
-      this.velocity = this.chaseVel = 0;
+      this.target = this.current = this.chase = this._tPrev = t;
+      this.velocity = this.chaseVel = this.tVel = 0;
       this.onCut?.();
     }
     touchStart() {
@@ -13292,6 +14547,7 @@ var wrap01 = (s) => s - Math.floor(s),
               m = d * (f.length - 1),
               b = Math.min(f.length - 2, Math.floor(m));
             p = f[b] + (f[b + 1] - f[b]) * (m - b);
+            if (l.carry && c < 1) p = l.from + (p - l.from) * l.gain + (l.carry * (1 - Math.exp((-c * l.dur) / FEEL.kickTau))) / (1 - Math.exp(-l.dur / FEEL.kickTau));
           }
           this.target = p + l.v0 * u;
         } else {
@@ -13300,6 +14556,8 @@ var wrap01 = (s) => s - Math.floor(s),
         }
         if (l.t >= 1) this.tween = null;
       }
+      if (t > 0) this.tVel += ((this.target - this._tPrev) / t - this.tVel) * (1 - Math.exp(-t / 0.05));
+      this._tPrev = this.target;
       if (
         (this.inertia &&
           ((this.target += this.inertia * t), (this.inertia *= Math.exp(-t / 0.33)), Math.abs(this.inertia) < 1e-5 && (this.inertia = 0), this._clampLead()),
@@ -13320,6 +14578,7 @@ var wrap01 = (s) => s - Math.floor(s),
         Math.abs(this.current) > 1e3)
       ) {
         let l = Math.floor(this.current);
+        this._tPrev -= l;
         if (((this.current -= l), (this.target -= l), (this.chase -= l), this.tween)) {
           let c = this.tween;
           c.from -= l;
@@ -13333,7 +14592,8 @@ var wrap01 = (s) => s - Math.floor(s),
     }
     attach(t, { isBlocked: e = () => false } = {}) {
       let o = (c) => {
-        if (e(c)) return;
+        // a pinch on a trackpad (or Ctrl + wheel) is the browser's zoom, not film travel
+        if (e(c) || c.ctrlKey) return;
         c.preventDefault();
         let u = c.deltaY;
         if (c.deltaMode === 1) u *= 16;
@@ -13347,10 +14607,12 @@ var wrap01 = (s) => s - Math.floor(s),
       let r = 0,
         a = 0,
         i = 0,
-        h = false;
+        h = false,
+        x = 0;
       t.addEventListener("pointerdown", (c) => {
         if (!(c.pointerType === "mouse" || e(c))) {
           h = true;
+          x = c.clientX;
           r = c.clientY;
           a = performance.now();
           i = 0;
@@ -13367,6 +14629,7 @@ var wrap01 = (s) => s - Math.floor(s),
           i = 0.75 * i + 0.25 * (d / p) * 1e3;
           r = c.clientY;
           a = u;
+          this.lean = Math.max(-1, Math.min(1, (c.clientX - x) / (window.innerWidth * FEEL.touchSpan)));
           this.touchMove(d);
         },
         {
@@ -13376,6 +14639,7 @@ var wrap01 = (s) => s - Math.floor(s),
       let l = () => {
         if (h) {
           h = false;
+          this.lean = 0;
           this.touchEnd(performance.now() - a > 80 ? 0 : i);
         }
       };
@@ -13392,9 +14656,10 @@ var wrap01 = (s) => s - Math.floor(s),
         } else if (d === "ArrowUp" || d === "PageUp" || (d === " " && c.shiftKey)) {
           c.preventDefault();
           this.step(-1);
-        } else if (d === "Home") {
+        } else if (d === "Home" || d === "End") {
           c.preventDefault();
-          this.goToPhase(this.stops.length ? this.stops[0] : (this.stations[0] ?? 0));
+          let p = this.stops.length ? this.stops : this.stations;
+          this.goToPhase(p[d === "End" ? p.length - 1 : 0] ?? 0);
         }
       });
     }
@@ -13498,23 +14763,21 @@ function setupFieldGuide({ open: s }) {
     h.dataset.bug = i;
     h.tabIndex = -1;
     h.setAttribute("aria-hidden", "true");
-    h.innerHTML = `<span class="glint-lead" aria-hidden="true"></span><span class="glint-ring" aria-hidden="true"></span><span class="glint-tag" aria-hidden="true"><span class="glint-q">What’s this?</span><span class="glint-name">${FIELD_GUIDE[i][0]}</span></span><span class="sr">Identify: ${FIELD_GUIDE[i][0]}</span>`;
+    h.innerHTML = `<span class="glint-lead" aria-hidden="true"></span><span class="glint-ring" aria-hidden="true"><i></i></span><span class="glint-tag" aria-hidden="true"><span class="glint-q">What’s this?</span><span class="glint-name">${FIELD_GUIDE[i][0]}</span></span><span class="sr">Identify: ${FIELD_GUIDE[i][0]}</span>`;
     h.addEventListener("pointerenter", (l) => {
-      if (l.pointerType === "mouse") {
-        mark(i);
-        showPeek("bug", i, h.querySelector(".glint-tag"), h);
-      }
+      if (l.pointerType === "mouse") showPeek("bug", i, h.querySelector(".glint-tag"), h, mark(i));
     });
     h.addEventListener("pointerleave", (l) => {
       if (l.pointerType === "mouse") hidePeekSoon(h);
     });
     h.addEventListener("focus", () => {
-      if (document.documentElement.classList.contains("kbd")) {
-        mark(i);
-        showPeek("bug", i, h.querySelector(".glint-tag"), h);
-      }
+      if (document.documentElement.classList.contains("kbd")) showPeek("bug", i, h.querySelector(".glint-tag"), h, mark(i));
     });
     h.addEventListener("blur", () => hidePeekSoon(h));
+    /* the one-time confirmation ring is cleared once it has played */
+    h.addEventListener("animationend", (l) => {
+      if (l.animationName === "glintPing") h.classList.remove("ping");
+    });
     h.addEventListener("click", (l) => {
       /* a mouse only ever hovers; a tap (or Enter on the keyboard) opens the field guide */
       if (l.detail > 0 && lastPointer === "mouse") return;
@@ -13537,6 +14800,13 @@ function setupFieldGuide({ open: s }) {
     n.add(i);
     saveFound(n);
     r();
+    if (h) {
+      /* a first find: one ring opens out from the creature and the count rolls to its new number */
+      o[i].classList.add("ping");
+      e.classList.remove("tick");
+      void e.offsetWidth;
+      e.classList.add("tick");
+    }
     return h && n.size === FIELD_IDS.length;
   }
   function a(i) {
@@ -13571,7 +14841,13 @@ function setupFieldGuide({ open: s }) {
             l._y = c.y;
             l._tx = null;
             l._seen = true;
+            l._still = 0;
           }
+          /* the reticle closes in once the creature has held still for a moment, and opens again when it moves */
+          l._still = Math.abs(c.x - l._cx) + Math.abs(c.y - l._cy) < 0.6 ? l._still + 1 : 0;
+          l._cx = c.x;
+          l._cy = c.y;
+          if (l._still > 10 !== !!l._lock) l.classList.toggle("lock", (l._lock = l._still > 10));
           l._x += (c.x - l._x) * 0.25;
           l._y += (c.y - l._y) * 0.25;
           /* where the tag goes: beside the creature on the side facing the middle of the clear
@@ -13614,7 +14890,7 @@ var peekEl = null,
   peekAnchor = null,
   peekHideTimer = 0,
   peekKey = "";
-function fillPeek(kind, id) {
+function fillPeek(kind, id, finale) {
   let e = peekEl,
     body = e.querySelector(".peek-body");
   body.textContent = "";
@@ -13636,6 +14912,10 @@ function fillPeek(kind, id) {
     add("p", null, where);
     add("h3", "peek-sub", id === "mosquito" || id === "larvae" ? "What helps" : "What we do");
     add("p", null, what);
+    if (finale) {
+      add("p", "peek-finale-h", "You found them all.");
+      add("p", "peek-finale", "We find them for a living.");
+    }
   } else {
     let [title, why, how] = HOTSPOT_INFO[id];
     e.querySelector(".peek-label").textContent = "Where we treat";
@@ -13649,13 +14929,13 @@ function fillPeek(kind, id) {
     }
   }
 }
-function showPeek(kind, id, anchor, owner) {
+function showPeek(kind, id, anchor, owner, finale = false) {
   peekEl ||= selectOne("#peek");
   if (!peekEl) return;
   clearTimeout(peekHideTimer);
   let key = kind + ":" + id;
   if (key !== peekKey) {
-    fillPeek(kind, id);
+    fillPeek(kind, id, finale);
     peekKey = key;
   }
   peekOwner = owner;
@@ -14046,6 +15326,7 @@ function setupMotionToggle(s) {
     e = (n) => {
       t.setAttribute("aria-pressed", String(n));
       t.textContent = n ? "Motion reduced" : "Reduce motion";
+      document.documentElement.classList.toggle("calm", n);
       s?.(n);
     };
   e(readReducedMotion());
@@ -14067,8 +15348,13 @@ var TAU = Math.PI * 2,
   hudEl = selectOne("#hud"),
   hudButtons = selectAll("#hud button"),
   hudPos = selectOne("#hudPos"),
+  hudArc = selectOne("#hudArc"),
   hudTicks = selectOne("#hudTicks"),
   hudCurrent = selectOne("#hudCurrent"),
+  hudProgress = selectAll("#hud .pr"),
+  reelFill = selectOne("#reelFill"),
+  slateEl = selectOne("#slate"),
+  hotspotsEl = selectOne("#hotspots"),
   cardWin = cardWindows(),
   storyCards = selectAll(".beat").map((s) => {
     let t = STOPS.findIndex((e) => e[1] === s.dataset.stop);
@@ -14076,9 +15362,8 @@ var TAU = Math.PI * 2,
       el: s,
       w: cardWin[t],
       station: STOPS[t][0],
-      o: -1,
+      o: 0,
       on: false,
-      inert: s.hasAttribute("inert"),
     };
   }),
   reduceMotion = readReducedMotion(),
@@ -14094,20 +15379,7 @@ var TAU = Math.PI * 2,
   hasScrolled = false,
   fieldGuide = null,
   bugScratch = {},
-  brightBg = false,
-  hintLocked = false,
-  startTime = performance.now();
-for (let s of ["wheel", "touchstart", "keydown", "pointerdown"])
-  addEventListener(
-    s,
-    () => {
-      startTime = performance.now();
-      if (hasScrolled) scrollHint.classList.add("gone");
-    },
-    {
-      passive: true,
-    },
-  );
+  brightBg = false;
 var startScroll = 0;
 document.documentElement.classList.add("js");
 setupUi({
@@ -14116,7 +15388,6 @@ setupUi({
     if (journey) journey.mode = s ? "stations" : "smooth";
   },
   onDrawer: (s) => {
-    hintLocked = s;
     if (journey) journey.locked = s;
     if (s) scrollHint.classList.add("gone");
   },
@@ -14130,33 +15401,81 @@ function hasWebgl() {
     return false;
   }
 }
+/* Story cards. Each card makes one entrance as the camera comes to rest: the label, then the
+   headline a line at a time, then the text, then the button (the order and the timing are in
+   demo.css; here a card is only switched in or out). Leaving is one quick fade. After a cut (a
+   jump across the film, or opening at a stop) the card is simply there. Nothing is written to
+   the page while the camera travels. */
+var cardsLive = false,
+  cardFilm = -1;
 function updateCards(s) {
+  let cut = cardFilm < 0 || Math.abs(loopDelta(cardFilm, s)) > 0.03;
+  cardFilm = s;
   for (let t of storyCards) {
     let [e, n, o, r] = t.w,
-      a = loopWindow(s, e, n, o, r);
-    if (Math.abs(a - t.o) > 0.002 || (a === 0) != (t.o === 0)) {
-      t.o = a;
-      let l = t.kids || (t.kids = Array.from(t.el.children)),
-        c = l.length,
-        u = 0.22;
-      t.el.style.opacity = a > 0 ? "1" : "0";
-      l.forEach((d, p) => {
-        let f = Math.min(1, Math.max(0, a * (1 + (c - 1) * u) - p * u));
-        d.style.opacity = f.toFixed(3);
-        d.style.transform = reduceMotion ? "none" : `translate3d(0, ${((1 - f) * 12).toFixed(1)}px, 0)`;
-      });
-    }
-    let i = a > 0.01;
+      a = cardsLive ? loopWindow(s, e, n, o, r) : 0,
+      i = a > (t.on ? 0.4 : 0.6);
+    t.o = a;
     if (i !== t.on) {
       t.on = i;
+      t.el.classList.toggle("snap", cut);
       t.el.classList.toggle("on", i);
-    }
-    let h = a < 0.5;
-    if (h !== t.inert) {
-      t.inert = h;
-      t.el.toggleAttribute("inert", h);
+      t.el.toggleAttribute("inert", !i);
+      if (i) slateEl.classList.remove("on");
     }
   }
+}
+/* Headlines are set as one block per line, so the lines can come in one after another. The
+   browser still chooses the breaks: the words are measured where it put them, then each line is
+   written back as its own block carrying its slice of the silver, so the headline looks exactly
+   as it did. Runs again whenever the width or the fonts change. */
+function layoutHeadlines() {
+  let heads = [];
+  for (let t of storyCards) {
+    let h = t.el.querySelector(".h2, .tagline-hero");
+    if (!h) continue;
+    h._text ??= h.textContent;
+    h.classList.remove("split");
+    h.textContent = "";
+    let words = h._text.split(" ").map((w, i, all) => {
+      let span = document.createElement("span");
+      span.textContent = i < all.length - 1 ? w + " " : w;
+      return h.appendChild(span);
+    });
+    heads.push([t, h, words]);
+  }
+  let found = heads.map(([, h, words]) => {
+    let lines = [],
+      top = null;
+    for (let w of words) {
+      if (w.offsetTop !== top) {
+        top = w.offsetTop;
+        lines.push("");
+      }
+      lines[lines.length - 1] += w.textContent;
+    }
+    return [lines, parseFloat(getComputedStyle(h).lineHeight) || 0, h.offsetHeight];
+  });
+  heads.forEach(([t, h], k) => {
+    let [lines, lineH, boxH] = found[k];
+    h.textContent = "";
+    h.style.setProperty("--lh", `${lineH}px`);
+    h.style.setProperty("--bh", `${boxH}px`);
+    lines.forEach((text, i) => {
+      let span = document.createElement("span");
+      span.className = "ln";
+      span.style.setProperty("--i", i);
+      span.textContent = text;
+      h.appendChild(span);
+    });
+    h.classList.add("split");
+    let step = 0;
+    for (let c of t.el.children) {
+      if (c.classList.contains("sr")) continue;
+      if (c === h) for (let line of h.children) line.style.setProperty("--d", `${step++ * 70}ms`);
+      else c.style.setProperty("--d", `${step++ * 70}ms`);
+    }
+  });
 }
 var lastChapter = -1;
 function chapterAt(s) {
@@ -14171,30 +15490,62 @@ function chapterAt(s) {
   });
   return t;
 }
+/* The dial: a long tick where each scene begins, a short one at every stop, and a fine arc that
+   runs from the start of the scene you are in to where you are now. */
+var hudStarts = [],
+  hudSpans = [],
+  hudSceneTicks = [],
+  hudAt = -1,
+  slateTimer = 0;
 function drawHudTicks() {
-  let s = "http://www.w3.org/2000/svg";
-  CHAPTERS.forEach((t, e) => {
-    let n = pacing.toScroll(t.start) * TAU,
-      o = document.createElementNS(s, "line");
-    o.setAttribute("x1", (Math.sin(n) * 18).toFixed(2));
-    o.setAttribute("y1", (-Math.cos(n) * 18).toFixed(2));
-    o.setAttribute("x2", (Math.sin(n) * 26).toFixed(2));
-    o.setAttribute("y2", (-Math.cos(n) * 26).toFixed(2));
-    o.setAttribute("class", "tick");
-    o.dataset.i = e;
-    hudTicks.appendChild(o);
-  });
+  let s = "http://www.w3.org/2000/svg",
+    line = (pos, r0, r1, cls) => {
+      let n = pos * TAU,
+        o = document.createElementNS(s, "line");
+      o.setAttribute("x1", (Math.sin(n) * r0).toFixed(2));
+      o.setAttribute("y1", (-Math.cos(n) * r0).toFixed(2));
+      o.setAttribute("x2", (Math.sin(n) * r1).toFixed(2));
+      o.setAttribute("y2", (-Math.cos(n) * r1).toFixed(2));
+      o.setAttribute("class", cls);
+      return hudTicks.appendChild(o);
+    };
+  for (let t of journey.stops) line(t, 20, 24, "tick stop");
+  hudStarts = CHAPTERS.map((t) => wrap01(pacing.toScroll(t.start)));
+  hudSpans = hudStarts.map((t, e) => wrap01(hudStarts[(e + 1) % hudStarts.length] - t) || 1);
+  hudSceneTicks = hudStarts.map((t) => line(t, 17, 27, "tick"));
 }
 function updateHud(s, t) {
-  let e = wrap01(t) * TAU;
-  hudPos.setAttribute("cx", (Math.sin(e) * 22).toFixed(2));
-  hudPos.setAttribute("cy", (-Math.cos(e) * 22).toFixed(2));
-  let n = chapterAt(s);
+  let e = wrap01(t);
+  if (e === hudAt) return;
+  hudAt = e;
+  hudPos.setAttribute("cx", (Math.sin(e * TAU) * 22).toFixed(2));
+  hudPos.setAttribute("cy", (-Math.cos(e * TAU) * 22).toFixed(2));
+  let n = chapterAt(s),
+    done = wrap01(e - hudStarts[n]);
+  hudArc.setAttribute("stroke-dasharray", `${done.toFixed(4)} 1`);
+  hudProgress[n].style.transform = `scaleX(${Math.min(1, done / hudSpans[n]).toFixed(3)})`;
+  /* the hairline across the top of the screen: how far through the film, counted from the opening */
+  reelFill.style.transform = `scaleX(${wrap01(e - journey.stops[0]).toFixed(4)})`;
   if (n !== lastChapter) {
+    let first = lastChapter < 0,
+      number = String(n + 1).padStart(2, "0");
     lastChapter = n;
+    hudArc.setAttribute("transform", `rotate(${(hudStarts[n] * 360 - 90).toFixed(2)})`);
     hudButtons.forEach((o, r) => o.setAttribute("aria-current", String(r === n)));
-    selectAll("#hudTicks .tick").forEach((o, r) => o.classList.toggle("on", r === n));
-    hudCurrent.textContent = `${String(n + 1).padStart(2, "0")} ${CHAPTERS[n].label}`;
+    hudSceneTicks.forEach((o, r) => o.classList.toggle("on", r === n));
+    hudCurrent.textContent = `${number} ${CHAPTERS[n].label}`;
+    if (first || reduceMotion) return;
+    /* phones: the scene name in the header rolls over, and while the camera is still travelling
+       with no story card up, the new scene is named where the cards sit */
+    hudCurrent.classList.remove("roll");
+    void hudCurrent.offsetWidth;
+    hudCurrent.classList.add("roll");
+    if (storyCards.some((o) => o.on)) return;
+    slateEl.firstElementChild.textContent = number;
+    slateEl.lastElementChild.textContent = CHAPTERS[n].label;
+    slateEl.classList.add("on");
+    clearTimeout(slateTimer);
+    slateTimer = setTimeout(() => slateEl.classList.remove("on"), 2400);
   }
 }
 var hotspotScreen = [],
@@ -14313,6 +15664,7 @@ function setActiveHotspot(s) {
   if (s === activeHotspot) return;
   activeHotspot = s;
   hotspotEls.forEach((t) => t.classList.toggle("active", t.dataset.id === s));
+  hotspotsEl.classList.toggle("has-active", !!s);
   if (world) world.hoverGroup = s ? world.house.hotspots.find((t) => t.id === s)?.group : null;
 }
 var touchOnly = !!window.matchMedia?.("(hover: none) and (pointer: coarse)").matches;
@@ -14361,6 +15713,9 @@ function onFrame(s, t) {
   journey.update(s);
   let n = journey.current;
   filmPos = wrap01(pacing.toFilm(n));
+  cameraFeel.live = !!engine.raf;
+  cameraFeel.moving = !!journey.tween || Math.abs(journey.velocity) > FEEL.still;
+  cameraFeel.touch = journey.lean;
   world.update(s, t, filmPos, pointer, reduceMotion ? 0 : 1);
   updateCards(filmPos);
   updateHud(filmPos, n);
@@ -14405,7 +15760,6 @@ function onFrame(s, t) {
     let q = hudQuiet || under;
     if (q !== hudEl.classList.contains("quiet")) hudEl.classList.toggle("quiet", q);
   }
-  if (hasScrolled && !hintLocked && Math.abs(n - e) < 1e-6 && performance.now() - startTime > 14e3) scrollHint.classList.remove("gone");
 }
 /* The clear middle of the screen for the bug tags: below the header, clear of the story text
    (the left column on a computer, the bottom of a phone), the scene list and the scroll cue. */
@@ -14439,20 +15793,21 @@ function clearArea() {
 }
 function cardRects(s) {
   let t = [],
-    e = 0,
     n = (r) => {
       if (r && r.width > 0 && r.height > 0)
         t.push({
           left: r.left,
           right: r.right,
-          top: r.top - e,
-          bottom: r.bottom - e,
+          top: r.top,
+          bottom: r.bottom,
         });
     },
     o = document.createRange();
+  /* measured where the pieces come to rest, not where a waiting card holds them */
+  s.el.classList.add("measure");
   for (let r of s.el.children) {
     if (getComputedStyle(r).display === "none") continue;
-    if (((e = parseFloat(r.style.transform?.split(",")[1]) || 0), r.querySelector("a, button, li"))) {
+    if (r.querySelector("a, button, li")) {
       for (let i of r.children) n(i.getBoundingClientRect());
       continue;
     }
@@ -14471,6 +15826,7 @@ function cardRects(s) {
       height: 1,
     });
   }
+  s.el.classList.remove("measure");
   return t;
 }
 function onResize() {
@@ -14479,6 +15835,7 @@ function onResize() {
   fieldGuide?.refreshSizes();
   if (peekEl) peekEl._box = null;
   let s = window.matchMedia("(max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px)").matches;
+  layoutHeadlines();
   for (let a of storyCards) a.rects = cardRects(a);
   for (let a of hotspotEls) {
     a._off = 0;
@@ -14630,13 +15987,20 @@ function warmStep() {
   }
   s.setRenderTarget(null);
 }
+/* The hand-off from loading to the film: the backdrop clears onto the opening shot while the logo
+   glides up into the header, and the first story card makes its entrance as the picture arrives. */
 function logoHandoff() {
   let s = loaderEl.querySelector(".logo-loader"),
     t = document.querySelector(".site-header .brand img"),
     e = s?.getBoundingClientRect(),
     n = t?.getBoundingClientRect();
+  let live = () => {
+    cardsLive = true;
+    updateCards(cardFilm);
+  };
   if (reduceMotion || !e?.width || !n?.width) {
     loaderEl.classList.add("done");
+    live();
     return;
   }
   let o = n.left + n.width / 2 - (e.left + e.width / 2),
@@ -14644,6 +16008,7 @@ function logoHandoff() {
   document.documentElement.classList.add("handoff");
   loaderEl.classList.add("leaving");
   s.style.transform = `translate(${o}px, ${r}px) scale(${n.width / e.width})`;
+  setTimeout(live, 480);
   setTimeout(() => {
     document.documentElement.classList.remove("handoff");
     loaderEl.classList.add("done");

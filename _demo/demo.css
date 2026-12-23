@@ -38,8 +38,8 @@ button { font: inherit; color: inherit; }
 .kbd .skip:focus-visible { transform: none; visibility: visible; transition: transform .2s; }
 
 /* ---------- stage ---------- */
-#scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; z-index: 0; background: var(--d-ground); transition: opacity .22s ease; }
-#scene.cut { opacity: 0; transition-duration: .12s; }
+#scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; z-index: 0; background: var(--d-ground); transition: opacity .22s ease, transform 1.8s cubic-bezier(.16,1,.3,1); }
+#scene.cut { opacity: 0; transition-duration: .12s, 1.8s; }
 /* scene jumps across the loop dip to black and cut, rather than flying the camera through every stop */
 body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; transition: opacity .4s ease !important; }
 .scrim::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .8s ease;
@@ -77,10 +77,6 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .loader-row { display: flex; align-items: center; gap: 10px; min-height: 1em; }
 .loader-text { font: 400 .76rem/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
 .loader-pct { font: 500 .76rem/1 var(--mono); color: var(--ink); min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
-.loader-dots { display: inline-flex; gap: 4px; }
-.loader-dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--red-hi); animation: ldDot 1.2s ease-in-out infinite; will-change: opacity, transform; }
-.loader-dots i:nth-child(2) { animation-delay: .2s; } .loader-dots i:nth-child(3) { animation-delay: .4s; }
-@keyframes ldDot { 0%, 70%, 100% { opacity: .25; transform: scale(.8); } 35% { opacity: 1; transform: scale(1.25); } }
 .loader-note { font: 400 .86rem/1.5 var(--f); color: var(--ink-3); max-width: 30ch; text-align: center; }
 .loader.done { opacity: 0; visibility: hidden; pointer-events: none; }
 /* hand-off: the backdrop clears onto the opening shot as the logo glides up into the header */
@@ -150,7 +146,7 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
   background: rgba(30,30,33,.55); border: 1px solid var(--line-2); box-shadow: var(--sheen); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
   pointer-events: none; transition: opacity .6s; }
 .scroll-hint::after { content: ""; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); animation: cue 1.8s var(--ease) infinite; }
-.scroll-hint.gone { opacity: 0; }
+.scroll-hint.gone { opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s linear .6s; }
 @keyframes cue { 0%, 100% { translate: 0 -2px; opacity: .55; } 50% { translate: 0 3px; opacity: 1; } }
 
 /* ---------- scene list: the site's glass nav pill, stood on end ---------- */
@@ -183,7 +179,6 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .hs-dot { width: 16px; height: 16px; border-radius: 50%; position: relative; flex-shrink: 0; background: var(--chip-silver); box-shadow: 0 2px 10px rgba(0,0,0,.55), inset 0 -1px 0 rgba(0,0,0,.15); }
 .hs-dot::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--chip-red); transition: transform .3s var(--ease); }
 .hs-dot::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 1.5px solid rgba(210,58,43,.6); animation: ring 2.6s infinite; }
-@keyframes ring { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
 .hs-label { position: relative; border-radius: 999px; white-space: nowrap; background: rgba(32,32,34,.72); border: 1px solid var(--line-2); box-shadow: var(--sheen), 0 8px 20px -10px rgba(0,0,0,.8); -webkit-backdrop-filter: blur(12px) saturate(1.3); backdrop-filter: blur(12px) saturate(1.3); transition: border-color .2s, background-color .2s; }
 /* a hairline leader from the marker to its label, like a callout on an architect's drawing */
 .hs-label::before { content: ""; position: absolute; top: 50%; right: 100%; width: 10px; height: 1px; background: rgba(255,255,255,.45); transition: background-color .2s; }
@@ -200,18 +195,12 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .glints { position: fixed; inset: 0; z-index: 29; pointer-events: none; }
 .glint { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s linear .5s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .glint.on { opacity: 1; visibility: visible; transition: opacity .6s .25s; }
-.glint-ring { position: absolute; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.9); box-shadow: 0 0 12px rgba(255,255,255,.35), inset 0 0 8px rgba(255,255,255,.18); animation: glint 2.8s ease-in-out infinite; }
-.glint-ring::before, .glint-ring::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 1.5px; margin: -.75px 0 0 -6px; border-radius: 1px; background: linear-gradient(90deg, transparent, #fff, transparent); }
-.glint-ring::before { transform: translate(14px, -14px) rotate(-45deg); } .glint-ring::after { transform: translate(14px, -14px) rotate(45deg); }
-.glint.found .glint-ring { border-color: rgba(255,255,255,.4); box-shadow: none; animation-duration: 4.5s; }
+.glint-ring { position: absolute; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.9); box-shadow: 0 0 12px rgba(255,255,255,.35), inset 0 0 8px rgba(255,255,255,.18); }
 .glint:hover .glint-ring, .glint:focus-visible .glint-ring { border-color: var(--red-hi); box-shadow: 0 0 16px rgba(210,58,43,.6); }
-@keyframes glint { 0%, 100% { transform: scale(.82); opacity: .55; } 50% { transform: scale(1.05); opacity: 1; } }
 .field-count { display: inline-flex; align-items: center; border-radius: 999px; cursor: pointer; color: var(--ink-2); font: 400 .86rem/1 var(--f); background: rgba(32,32,34,.66); border: 1px solid var(--line); box-shadow: var(--sheen); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); }
 .field-count b { color: #fff; font-weight: 500; font-variant-numeric: tabular-nums; }
 .field-count .s { display: none; }
 .field-count:hover, .field-count:focus-visible { color: #fff; border-color: rgba(255,255,255,.28); }
-.field-count.done b { color: #fff; } .field-count.done .fc-glint { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.85); box-shadow: 0 0 8px rgba(255,255,255,.35); }
-.fc-glint { width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(255,236,200,.8); box-shadow: 0 0 6px rgba(255,190,120,.5); }
 .hud.quiet .field-count .l { display: none; }
 .hud.quiet .field-count .s { display: inline; }
 /* while a creature's page is open the scene stays clear beside the drawer, so you see what you're reading about */
@@ -260,17 +249,11 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .panel-lede { margin: 0; color: var(--ink-2); }
 .bug-body { display: grid; }
 .bug-body p { margin: 0; color: #d4d4d8; }
-.bug-finale { background: var(--tile); border: 1px solid var(--line); box-shadow: var(--sheen); }
 .bug-finale p { margin: 0; color: var(--ink-2); }
 .bug-finale .bug-finale-h { width: fit-content; color: transparent; background: var(--silver); -webkit-background-clip: text; background-clip: text; font: 500 1.6rem/1.1 var(--f); letter-spacing: -.035em; }
-/* the eight creatures as chips: found ones lit, the one you are reading marked red */
 .bug-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; counter-reset: bug; }
-.bug-list li { counter-increment: bug; display: inline-flex; align-items: center; border-radius: 999px; font: 400 .84rem/1.2 var(--f); color: #6e6e74;
-  background: rgba(255,255,255,.03); border: 1px dashed rgba(255,255,255,.12); }
-.bug-list li::before { content: counter(bug, decimal-leading-zero); font: 400 .7rem/1 var(--mono); color: #5c5c62; }
-.bug-list li.got { color: #e4e4e7; border: 1px solid var(--line-2); background: rgba(255,255,255,.05); box-shadow: inset 0 1px 0 rgba(255,255,255,.07); }
-.bug-list li.got::before { color: var(--ink-3); }
-.bug-list li.here { color: #fff; border-color: rgba(210,58,43,.55); background: rgba(145,24,13,.22); }
+.bug-list li { counter-increment: bug; align-items: center; font: 400 .84rem/1.2 var(--f); }
+.bug-list li::before { content: counter(bug, decimal-leading-zero); font: 400 .7rem/1 var(--mono); }
 .bug-list li.here::after { content: ""; border-radius: 50%; background: var(--red-hi); }
 .drawer-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); }
 .drawer-foot p { margin: 0; color: #8e8e93; }
@@ -281,7 +264,7 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .motion-toggle::after { content: ""; width: 40px; height: 24px; border-radius: 999px; flex: none; transition: background-color .2s var(--ease), background-position .2s var(--ease);
   background: radial-gradient(circle 10px at 12px 50%, #fff 96%, transparent 100%) no-repeat, #3a3a3c; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
 .motion-toggle[aria-pressed="true"] { color: #fff; }
-.motion-toggle[aria-pressed="true"]::after { background: radial-gradient(circle 10px at 28px 50%, #fff 96%, transparent 100%) no-repeat, #34c759; }
+.motion-toggle[aria-pressed="true"]::after { background: radial-gradient(circle 10px at 28px 50%, #141414 96%, transparent 100%) no-repeat, var(--chip-silver); }
 
 /* ---------- no WebGL: the story and the drawer become an ordinary page ---------- */
 .no-webgl body { overflow: auto; touch-action: auto; }
@@ -322,7 +305,7 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 }
 .hud-current { display: none; margin: 0; border-radius: 999px; font: 400 .84rem/1 var(--f); color: #fff; text-align: right; white-space: nowrap; background: rgba(32,32,34,.66); border: 1px solid var(--line); box-shadow: var(--sheen); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 @media (prefers-reduced-motion: reduce) {
-  .hs-dot::before, .scroll-hint::after, .loader-glow, .loader-dots i { animation: none; }
+  .hs-dot::before, .scroll-hint::after, .loader-glow, .loader-sweep { animation: none; }
   .drawer { transition-duration: .01s; }
 }
 
@@ -428,10 +411,8 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 .panel-sub { margin: 8px 0 -8px; font-size: 12px; line-height: 16px; }
 .bug-body { gap: 16px; }
 .bug-body p { font-size: 17px; line-height: 28px; }
-.bug-finale { margin-top: 8px; padding: 24px; border-radius: 16px; }
 .bug-finale .bug-finale-h { font-size: 24px; line-height: 28px; margin-bottom: 4px; }
-.bug-list { margin: 8px 0 0; gap: 8px; }
-.bug-list li { box-sizing: border-box; height: 32px; padding: 0 12px; gap: 8px; font-size: 14px; line-height: 20px; }
+.bug-list li { box-sizing: border-box; font-size: 14px; line-height: 20px; }
 .bug-list li::before { font-size: 12px; line-height: 16px; }
 .bug-list li.here::after { width: 8px; height: 8px; }
 .panel .cta-row { margin-top: 8px; }
@@ -621,8 +602,6 @@ body .scroll-hint::after { display: none; }
 /* Dec 2026: the ring sits around the creature, not on it (bigger, thinner, softer glow), and the
    line to the tag starts at the ring's edge; tags are placed further off in demo.js */
 body .glint-ring { left: -28px; top: -28px; width: 56px; height: 56px; border-width: 1px; border-color: rgba(255,255,255,.75); box-shadow: 0 0 8px rgba(255,255,255,.2); }
-body .glint-ring::before { transform: translate(24px, -24px) rotate(-45deg); }
-body .glint-ring::after { transform: translate(24px, -24px) rotate(45deg); }
 body .glint-lead { transform: rotate(var(--ang)) translateX(28px); }
 
 /* phones: header controls on one even line: everything 32 tall and centered on the header's middle,
@@ -654,3 +633,164 @@ body .glint-lead { transform: rotate(var(--ang)) translateX(28px); }
 @media (max-width: 760px) {
   body .hint { white-space: nowrap; font-size: 14px; line-height: 20px; }
 }
+
+/* ===================================================================
+   Dec 22 2026: title pass. The layer over the film set like the titles of a nature film:
+   one entrance per story card, a hairline loader, the bug tag as an instrument reticle,
+   the field guide as a specimen plate (ruled rows, no boxes), a calmer house.
+   Everything that moves is a transform or an opacity; `.calm` on <html> (the Reduce motion
+   switch, or the device setting) turns the movement off.
+   =================================================================== */
+
+/* ---------- story cards: label, headline a line at a time, text, button; out in one quick fade ---------- */
+.js .beat { opacity: 0; transition: opacity .28s linear, visibility 0s linear .28s; }
+.js .beat.on { opacity: 1; transition: opacity .4s linear, visibility 0s; }
+.js .beat > *, .js .beat .ln { opacity: 0; transform: translate3d(0, 12px, 0); transition: opacity .2s linear, transform 0s linear .28s; }
+.js .beat.on > *, .js .beat.on .ln { opacity: 1; transform: none;
+  transition: opacity .56s cubic-bezier(.3,0,.2,1) var(--d, 0ms), transform .9s cubic-bezier(.16,1,.3,1) var(--d, 0ms); }
+.js .beat > .split, .js .beat.on > .split { opacity: 1; transform: none; transition: none; background: none; }
+/* each line carries its own slice of the headline's silver, so the split headline looks as it did whole */
+.beat .ln { display: block; white-space: nowrap; padding-bottom: 4px; margin-bottom: -4px; color: transparent;
+  background: var(--silver) 0 calc(var(--i) * var(--lh) * -1) / 100% var(--bh) no-repeat; -webkit-background-clip: text; background-clip: text; }
+.js .beat.snap, .js .beat.snap > *, .js .beat.snap .ln { transition: none; }
+.js .beat.measure > *, .js .beat.measure .ln { transform: none; transition: none; }
+.no-webgl .beat .ln { opacity: 1 !important; transform: none !important; }
+
+/* the Latin name, the common name and the size as one ruled line instead of three chips */
+.specimen { gap: 0; }
+.specimen span { height: auto; padding: 0 12px; border: 0; border-left: 1px solid var(--line-2); border-radius: 0; background: none; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 13px; line-height: 20px; color: var(--ink-1); text-shadow: 0 1px 2px rgba(0,0,0,.7), 0 0 14px rgba(0,0,0,.55); }
+.specimen span:first-child { padding-left: 0; border-left: 0; color: var(--ink); }
+/* the hint at the house: a plain line with the red spot it talks about */
+.hint { height: auto; padding: 0; border: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--ink-1);
+  text-shadow: 0 1px 2px rgba(0,0,0,.7), 0 0 14px rgba(0,0,0,.55); }
+
+/* ---------- loading: the logo over one hairline that fills, then the picture settles in ---------- */
+.loader { gap: 24px; }
+.loader-track { width: min(240px, 56vw); height: 1px; padding: 0; margin-top: 8px; border-radius: 0; background: var(--line-2); box-shadow: none; }
+.loader-bar { border-radius: 0; }
+.loader-sweep { inset: 0 auto 0 0; width: 24%; border-radius: 0; background: linear-gradient(90deg, rgba(255,255,255,0), #fff, rgba(255,255,255,0)); }
+@keyframes ldSweep { from { transform: translateX(-110%); } to { transform: translateX(420%); } }
+.loader-row { width: min(240px, 56vw); justify-content: space-between; gap: 16px; margin-top: -8px; }
+.loader-text, .loader-pct { font-size: 12px; line-height: 16px; }
+.loader-pct { color: var(--ink-2); }
+.loader-note { font-size: 14px; line-height: 20px; text-wrap: balance; }
+.loader-glow { animation-duration: 4.8s; }
+body:has(> .loader:not(.leaving):not(.done)) #scene { transform: scale(1.04); }
+
+/* ---------- a hairline across the very top that fills as the film plays, from the opening round to the opening ---------- */
+.reel { position: fixed; z-index: 41; left: 0; right: 0; top: env(safe-area-inset-top, 0px); height: 2px; background: var(--line); pointer-events: none; }
+.reel i { display: block; height: 100%; background: var(--silver-soft); transform-origin: 0 50%; transform: scaleX(0); will-change: transform; }
+.no-webgl .reel, .no-webgl .slate { display: none; }
+
+/* ---------- phones: the scene named where the cards sit, while the camera travels to it ---------- */
+.slate { display: none; }
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px) {
+  .slate { position: fixed; z-index: 11; left: max(24px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); margin: 0;
+    display: flex; align-items: center; gap: 12px; pointer-events: none; color: var(--ink); font: 500 20px/24px var(--f); letter-spacing: -.02em;
+    text-shadow: 0 1px 2px rgba(0,0,0,.7), 0 0 14px rgba(0,0,0,.55);
+    opacity: 0; transform: translate3d(0, 8px, 0); transition: opacity .2s linear, transform 0s linear .2s; }
+  .slate.on { opacity: 1; transform: none; transition: opacity .5s cubic-bezier(.3,0,.2,1), transform .8s cubic-bezier(.16,1,.3,1); }
+  .slate-n { font: 400 12px/16px var(--mono); letter-spacing: .02em; color: var(--ink-2); }
+  .slate i { width: 32px; height: 1px; background: var(--line-2); }
+  .bug-open .slate, .spot-open .slate, body.dip .slate { opacity: 0; }
+  /* the scene name in the header rolls over when the scene changes */
+  .hud-current.roll { animation: hudRoll .4s cubic-bezier(.16,1,.3,1); }
+}
+@keyframes hudRoll { from { transform: translate3d(0, 8px, 0); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- the bug tag as a reticle: a fine ring with four ticks that closes in when the creature holds still ---------- */
+body .glint-ring { left: -28px; top: -28px; width: 56px; height: 56px; border: 1px solid rgba(255,255,255,.6); box-shadow: none;
+  opacity: .85; transform: scale(1.07); transition: transform .5s cubic-bezier(.16,1,.3,1), opacity .3s linear, border-color .16s var(--ease); }
+.glint:not(.on) .glint-ring { transform: scale(1.5) rotate(-45deg); }
+.glint.lock .glint-ring { opacity: 1; transform: none; }
+.glint-ring::before, .glint-ring::after { content: ""; position: absolute; }
+.glint-ring::before { left: -4px; right: -4px; top: 50%; height: 1px; margin-top: -.5px; background: linear-gradient(90deg, #fff 8px, rgba(255,255,255,0) 8px, rgba(255,255,255,0) calc(100% - 8px), #fff calc(100% - 8px)); }
+.glint-ring::after { top: -4px; bottom: -4px; left: 50%; width: 1px; margin-left: -.5px; background: linear-gradient(180deg, #fff 8px, rgba(255,255,255,0) 8px, rgba(255,255,255,0) calc(100% - 8px), #fff calc(100% - 8px)); }
+.glint.found .glint-ring { border-color: rgba(255,255,255,.3); }
+body .glint:hover .glint-ring, body .glint:focus-visible .glint-ring { border-color: var(--red-hi); box-shadow: none; }
+/* found for the first time: one ring opens out and is gone */
+.glint-ring i { position: absolute; inset: -1px; border-radius: 50%; border: 1px solid #fff; opacity: 0; pointer-events: none; }
+.glint.ping .glint-ring i, .field-count.tick .fc-glint::after { animation: glintPing .8s cubic-bezier(.16,1,.3,1); }
+@keyframes glintPing { from { transform: none; opacity: .9; } to { transform: scale(1.8); opacity: 0; } }
+/* the line draws out from the ring, then the tag arrives */
+body .glint-lead { background: none; transform: rotate(var(--ang)) translateX(30px); }
+.glint-lead::before { content: ""; position: absolute; inset: 0; background: rgba(255,255,255,.5); transform-origin: 0 50%; transform: scaleX(0); transition: transform .2s linear; }
+.glint.on .glint-lead::before { transform: none; transition: transform .5s cubic-bezier(.3,0,.2,1) .35s; }
+.glint-tag { background: rgba(20,20,21,.74); opacity: 0; transition: opacity .2s linear, background-color .16s var(--ease), border-color .16s var(--ease); }
+.glint.on .glint-tag { opacity: 1; transition: opacity .4s linear .6s, background-color .16s var(--ease), border-color .16s var(--ease); }
+body .glint:hover .glint-tag, body .glint:focus-visible .glint-tag { background: rgba(32,32,34,.92); transform: translate(-50%, -50%); }
+
+/* ---------- the count: a ring that fills when all eight are found; the number rolls when it changes ---------- */
+.fc-glint { position: relative; flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--ink-2); }
+.fc-glint::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 1px solid #fff; opacity: 0; }
+.field-count.done .fc-glint { border-color: transparent; background: var(--chip-silver); }
+.field-count b { display: inline-block; }
+.field-count.tick b { animation: hudRoll .4s cubic-bezier(.16,1,.3,1); }
+
+/* ---------- the dial and the scene list: stop ticks, an arc for the scene so far, a hairline under the scene you are in ---------- */
+.hud-dial .ring { stroke: rgba(255,255,255,.14); stroke-width: 1; }
+.hud-dial .arc { fill: none; stroke: #fff; stroke-width: 1.5; }
+.hud-dial .tick { stroke: rgba(255,255,255,.5); stroke-width: 1.5; stroke-linecap: butt; }
+.hud-dial .tick.stop { stroke: rgba(255,255,255,.3); stroke-width: 1; }
+.hud button { position: relative; }
+.hud button[aria-current="true"] { background: none; }
+.hud .pr, .hud button::before { position: absolute; left: 12px; right: 16px; bottom: 4px; height: 1px; }
+.hud button::before { content: ""; background: var(--line); opacity: 0; transition: opacity .16s var(--ease); }
+.hud .pr { background: var(--ink-2); transform-origin: 0 50%; transform: scaleX(0); opacity: 0; transition: opacity .16s var(--ease); }
+.hud button[aria-current="true"]::before, .hud button[aria-current="true"] .pr { opacity: 1; }
+
+/* ---------- the house: spots that breathe out of step, and one clear state when a spot is chosen ---------- */
+.hs-dot::before { border-width: 1px; border-color: rgba(210,58,43,.8); animation: ring 3.6s cubic-bezier(.2,.6,.3,1) infinite; }
+@keyframes ring { 0% { transform: scale(.7); opacity: 0; } 12% { opacity: .9; } 100% { transform: scale(1.8); opacity: 0; } }
+.hs:nth-child(2) .hs-dot::before { animation-delay: -.7s; }
+.hs:nth-child(3) .hs-dot::before { animation-delay: -1.4s; }
+.hs:nth-child(4) .hs-dot::before { animation-delay: -2.1s; }
+.hs:nth-child(5) .hs-dot::before { animation-delay: -2.8s; }
+.hs:hover .hs-dot::before, .hs.active .hs-dot::before, .hs:focus-visible .hs-dot::before { animation: none; border-color: #fff; }
+.hotspots.has-active .hs.on:not(.active) { opacity: .45; }
+
+/* ---------- the field guide as a specimen plate: name, Latin name, then ruled rows ---------- */
+.peek { gap: 0; padding: 24px; }
+.peek-h { margin-top: 8px !important; }
+.peek-sci { margin-top: 0 !important; color: var(--ink-2); }
+.peek-body { gap: 0; margin-top: 16px; }
+.peek-sub, .panel-sub { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); font: 400 13px/20px var(--f); letter-spacing: 0; text-transform: none; color: var(--ink-3); }
+.peek-body p { margin: 0 0 12px; color: var(--ink-1); }
+.peek-body .peek-finale-h { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); width: fit-content; min-width: 100%; color: var(--ink); font-size: 20px; line-height: 28px; font-weight: 500; letter-spacing: -.02em; }
+.peek-body .peek-finale { color: var(--ink-2); }
+.peek-cta { margin-top: 4px; }
+.bug-sci { color: var(--ink-2); }
+.bug-body { gap: 0; margin-top: 8px; }
+.bug-body p, .spot-page .bug-body p { margin: 4px 0 16px; color: var(--ink-1); }
+/* no short last lines in the plate's rows */
+.peek-body p, .bug-body p, .bug-finale p, .panel-lede { text-wrap: balance; }
+.bug-finale { padding: 16px 0; border-top: 1px solid var(--line); }
+.bug-finale p { margin: 0; }
+/* the eight creatures as a ruled index: found ones named, the one you are reading marked red */
+.bug-list { margin: 0; gap: 0 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); }
+.bug-list li { display: flex; height: 32px; gap: 12px; border-top: 1px solid var(--line); color: var(--ink-3); }
+.bug-list li::before { color: var(--ink-3); }
+.bug-list li.got { color: var(--ink-1); }
+.bug-list li.here { color: var(--ink); }
+.bug-list li.here::after { margin-left: auto; }
+.panel .cta-row { margin: 0 0 24px; }
+.drawer:not(.on) { transition-duration: .3s; }
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px) {
+  .bug-body p, .spot-page .bug-body p { font-size: 16px; line-height: 24px; }
+}
+@media (pointer: coarse) { .motion-toggle { min-height: 44px; } }
+
+/* ---------- movement off ---------- */
+.calm .beat > *, .calm .beat .ln, .calm .slate { transform: none !important; transition: opacity .2s linear !important; }
+.calm .glint-ring { transform: none; transition: none; }
+.calm .glint .glint-lead::before, .calm .glint.on .glint-lead::before { transition: none; }
+.calm #scene { transform: none !important; }
+.calm .hs-dot::before, .calm .sh-track i, .calm .sh-track::before, .calm .sh-track::after, .calm .loader-glow, .calm .loader-sweep,
+.calm .glint.ping .glint-ring i, .calm .field-count.tick b, .calm .field-count.tick .fc-glint::after, .calm .hud-current.roll { animation: none; }
+.calm .drawer { transition-duration: .01s; }
+@media (prefers-reduced-motion: reduce) { body:has(> .loader) #scene { transform: none; } }
+
+/* tablets (701 to 899 wide): the site shows its floating Email/Text pill there, which landed on the opening
+   card's own two buttons; the card keeps its buttons and the pill stays a phone thing */
+@media (min-width: 701px) { body .demo-pill { display: none; } }

@@ -27,7 +27,7 @@
 
 <style>/*__DEMO_CSS__*/
 </style>
-<noscript><style>body{overflow:auto!important;touch-action:auto!important}#bug,#spot,#peek,.glints,.field-count{display:none!important}#scene,.hud,.scroll-hint,.hotspots,.loader,.drawer-backdrop,.tabs,.drawer-close{display:none!important}.story{position:relative!important;padding:110px 16px 40px;display:grid;gap:64px}.beat{position:static!important;opacity:1!important;visibility:visible!important;width:auto!important}.drawer{position:relative!important;transform:none!important;width:auto!important}.drawer[hidden],.panel[hidden]{display:block!important}</style></noscript>
+<noscript><style>body{overflow:auto!important;touch-action:auto!important}#bug,#spot,#peek,.glints,.field-count{display:none!important}#scene,.hud,.scroll-hint,.hotspots,.loader,.reel,.slate,.drawer-backdrop,.tabs,.drawer-close{display:none!important}.story{position:relative!important;padding:110px 16px 40px;display:grid;gap:64px}.beat{position:static!important;opacity:1!important;visibility:visible!important;width:auto!important}.drawer{position:relative!important;transform:none!important;width:auto!important}.drawer[hidden],.panel[hidden]{display:block!important}</style></noscript>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <!-- Start every download the moment the page arrives, instead of one after another once the
      script is running: the 3D engine and all the modules it pulls in, then the lighting and
@@ -79,19 +79,21 @@
   <span class="loader-glow"></span>
   <p class="loader-mark"><img class="logo-loader" src="/img/logo.svg" alt="All Season Pest Control" width="2288" height="980"></p>
   <span class="loader-track"><span class="loader-bar" id="loaderBar"></span><span class="loader-sweep"></span></span>
-  <span class="loader-row"><span class="loader-text" id="loaderText">Preparing the scene</span><span class="loader-dots"><i></i><i></i><i></i></span><span class="loader-pct" id="loaderPct">0%</span></span>
+  <span class="loader-row"><span class="loader-text" id="loaderText">Preparing the scene</span><span class="loader-pct" id="loaderPct">0%</span></span>
   <span class="loader-note">Building the 3D yard. It takes a few seconds the first time.</span>
 </div>
+<div class="reel" aria-hidden="true"><i id="reelFill"></i></div>
+<p class="slate" id="slate" aria-hidden="true"><span class="slate-n"></span><i></i><span class="slate-l"></span></p>
 
 <nav class="hud" id="hud" aria-label="Demo scenes">
-  <svg class="hud-dial" id="hudDial" viewBox="-30 -30 60 60" aria-hidden="true"><circle class="ring" r="22"></circle><g id="hudTicks"></g><circle class="pos" id="hudPos" r="3.2" cx="0" cy="-22"></circle></svg>
+  <svg class="hud-dial" id="hudDial" viewBox="-30 -30 60 60" aria-hidden="true"><circle class="ring" r="22"></circle><circle class="arc" id="hudArc" r="22" pathLength="1"></circle><g id="hudTicks"></g><circle class="pos" id="hudPos" r="3" cx="0" cy="-22"></circle></svg>
   <p class="hud-current" id="hudCurrent" aria-hidden="true"></p>
   <ol>
-    <li><button type="button" data-scene="0"><span class="n">01</span><span class="l">Recluse</span></button></li>
-    <li><button type="button" data-scene="1"><span class="n">02</span><span class="l">Paper wasp</span></button></li>
-    <li><button type="button" data-scene="2"><span class="n">03</span><span class="l">Backyard</span></button></li>
-    <li><button type="button" data-scene="3"><span class="n">04</span><span class="l">Foundation</span></button></li>
-    <li><button type="button" data-scene="4"><span class="n">05</span><span class="l">The home</span></button></li>
+    <li><button type="button" data-scene="0"><span class="n">01</span><span class="l">Recluse</span><i class="pr" aria-hidden="true"></i></button></li>
+    <li><button type="button" data-scene="1"><span class="n">02</span><span class="l">Paper wasp</span><i class="pr" aria-hidden="true"></i></button></li>
+    <li><button type="button" data-scene="2"><span class="n">03</span><span class="l">Backyard</span><i class="pr" aria-hidden="true"></i></button></li>
+    <li><button type="button" data-scene="3"><span class="n">04</span><span class="l">Foundation</span><i class="pr" aria-hidden="true"></i></button></li>
+    <li><button type="button" data-scene="4"><span class="n">05</span><span class="l">The home</span><i class="pr" aria-hidden="true"></i></button></li>
   </ol>
   <button class="field-count" id="fieldCount" type="button" title="Tap the tag on a creature to identify it" aria-label="Pests found: 0 of 8. Tap the tag on a creature to identify it." hidden><span class="fc-glint" aria-hidden="true"></span><span class="l">Pests found</span><span class="s" aria-hidden="true">Found</span> <span class="mono" aria-hidden="true"><b>0</b>/8</span></button>
 </nav>
