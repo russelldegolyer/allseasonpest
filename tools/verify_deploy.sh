@@ -45,7 +45,10 @@ site() {
       c=$(code "$B$p"); [ "$c" = 404 ] && pass "private $p 404" || crit "private $p returned $c (should be 404)"
     done
     c=$(code "$B/no-such-page-$$"); [ "$c" = 404 ] && pass "unknown path 404" || fail "unknown path returned $c (soft 404?)"
-    for u in http://allseasonpestllc.com https://allseasonpestllc.com http://www.allseasonpestllc.com; do
+    # the HSTS preload list wants http to go to https on the same name first, then on to www
+    loc=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' http://allseasonpestllc.com)
+    grep -qE '^30[178] https://allseasonpestllc\.com/?' <<<"$loc" && pass "http://allseasonpestllc.com redirects to https" || fail "http://allseasonpestllc.com gave $loc"
+    for u in https://allseasonpestllc.com http://www.allseasonpestllc.com; do
       loc=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' "$u")
       grep -qE '^30[178] https://www\.allseasonpestllc\.com/?' <<<"$loc" && pass "$u redirects to https://www" || fail "$u gave $loc"
     done
