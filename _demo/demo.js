@@ -1064,7 +1064,39 @@ in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`,
     renderer: String(m || ""),
   };
 }
-function chooseQuality({ tier: s = null, gpu: t = null } = {}) {
+/* Graphics that only pretend: the processor draws every pixel, a second or more per frame. */
+var SOFTWARE_GPU = /swiftshader|llvmpipe|softpipe|basic render|software/i,
+  /* Graphics built into the processor (most laptops). They pass a short speed test but share the
+     computer's own memory, so the big pictures the high setting works with are what stalls them. */
+  SHARED_GPU = /intel(?!.*\barc\b)|radeon(\(tm\))?( vega \d+)? graphics/i;
+/* If the demo went down with the page last time (the "running" mark was never taken away), it comes
+   back a step lighter for a week. Only a mark in this browser, nothing is sent. */
+var crashGuard = {
+  run: "asp-demo-running",
+  care: "asp-demo-light",
+  get(t) {
+    try {
+      return +localStorage.getItem(t) || 0;
+    } catch {
+      return 0;
+    }
+  },
+  set(t, e) {
+    try {
+      e ? localStorage.setItem(t, String(Date.now())) : localStorage.removeItem(t);
+    } catch {}
+  },
+  start() {
+    let t = this.get(this.run);
+    if (t && Date.now() - t < 864e5) this.set(this.care, true);
+    let e = () => this.set(this.run, !document.hidden);
+    e();
+    document.addEventListener("visibilitychange", e);
+    window.addEventListener("pagehide", () => this.set(this.run, false));
+    return Date.now() - this.get(this.care) < 6048e5;
+  },
+};
+function chooseQuality({ tier: s = null, gpu: t = null, careful: g = false } = {}) {
   let e = window.innerWidth,
     n = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)) || e < 760,
     o = navigator.deviceMemory || (n ? 6 : 8),
@@ -1073,11 +1105,15 @@ function chooseQuality({ tier: s = null, gpu: t = null } = {}) {
     let i = t ? t.ms : 1 / 0,
       h = t && /Apple/i.test(t.renderer);
     r = i <= (h ? 12 : 8) ? "high" : i <= (h ? 24 : 18) ? "mid" : "low";
-    if (o <= 3 && r === "high") r = "mid";
+    if (r === "high" && (o <= 3 || (!n && SHARED_GPU.test(t?.renderer || "")))) r = "mid";
+    if (g) r = r === "high" ? "mid" : "low";
   }
+  /* maxPixels: how many pixels a frame may have, whatever the screen. Without a limit a 4K or
+     Retina display asks for four to seven times the work, and memory, of an ordinary one. */
   let a = {
     desktop: {
       high: {
+        maxPixels: 4.2e6,
         maxDpr: 2,
         samples: 4,
         bloom: true,
@@ -1089,6 +1125,7 @@ function chooseQuality({ tier: s = null, gpu: t = null } = {}) {
         shadowSize: 2048,
       },
       mid: {
+        maxPixels: 2.8e6,
         maxDpr: 1.5,
         samples: 4,
         bloom: true,
@@ -1100,6 +1137,7 @@ function chooseQuality({ tier: s = null, gpu: t = null } = {}) {
         shadowSize: 2048,
       },
       low: {
+        maxPixels: 1.7e6,
         maxDpr: 1.25,
         samples: 2,
         bloom: true,
@@ -1113,6 +1151,7 @@ function chooseQuality({ tier: s = null, gpu: t = null } = {}) {
     },
     mobile: {
       high: {
+        maxPixels: 3.2e6,
         maxDpr: 2,
         samples: 4,
         bloom: true,
@@ -1124,6 +1163,7 @@ function chooseQuality({ tier: s = null, gpu: t = null } = {}) {
         shadowSize: 2048,
       },
       mid: {
+        maxPixels: 2.2e6,
         maxDpr: 1.5,
         samples: 2,
         bloom: true,
@@ -1135,6 +1175,7 @@ function chooseQuality({ tier: s = null, gpu: t = null } = {}) {
         shadowSize: 2048,
       },
       low: {
+        maxPixels: 1.2e6,
         maxDpr: 1,
         samples: 0,
         bloom: false,
@@ -1147,6 +1188,9 @@ function chooseQuality({ tier: s = null, gpu: t = null } = {}) {
       },
     },
   }[n ? "mobile" : "desktop"][r];
+  /* a dense screen hides its own steps: half the edge samples there look the same and need half the memory */
+  if (!n && Math.min(window.devicePixelRatio || 1, a.maxDpr) >= 1.5) a.samples = 2;
+  if (g) a.maxPixels *= 0.6;
   return {
     mobile: n,
     tier: r,
@@ -1199,10 +1243,19 @@ var Engine = class {
       if (document.hidden) this.stop();
       else if (this.started && !this.lost) this.start();
     });
+    /* Left alone for a minute, or behind another window, the film runs at half speed; after five
+       minutes it holds still. Any touch, key or movement of the mouse brings it straight back. */
+    this._lastInput = performance.now();
+    let i = () => {
+      this._lastInput = performance.now();
+      if (this._napping && !document.hidden) this.start();
+    };
+    for (let o of ["pointermove", "pointerdown", "touchstart", "wheel", "keydown", "focus"]) window.addEventListener(o, i, { passive: true });
     this.degradeLevel = 0;
     this.degradeHooks = [];
     setTextureAnisotropy(Math.min(8, n.capabilities.getMaxAnisotropy()));
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, e.maxDpr);
+    this.maxPixels = e.maxPixels;
+    this.pixelRatio = this.topRatio;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(32, 1, 0.3, 6e4);
     this.dof = {
@@ -1258,6 +1311,13 @@ var Engine = class {
     this.resize();
     window.addEventListener("resize", () => this.resize());
   }
+  /* the sharpest and the softest the picture may be on this screen */
+  get topRatio() {
+    return Math.min(window.devicePixelRatio || 1, this.quality.maxDpr, Math.sqrt(this.maxPixels / (window.innerWidth * window.innerHeight)));
+  }
+  get lowRatio() {
+    return Math.min(this.topRatio, this.quality.minDpr, Math.sqrt(9e5 / (window.innerWidth * window.innerHeight)));
+  }
   resize() {
     if (this.raf) {
       this._resizePending = true;
@@ -1269,6 +1329,8 @@ var Engine = class {
     this._resizePending = false;
     this.width = window.innerWidth;
     this.height = window.innerHeight;
+    /* a new window size has a new limit; a picture that was at its sharpest stays so */
+    if (this._full !== false || this.pixelRatio > this.topRatio) this.pixelRatio = this.topRatio;
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(this.width, this.height, false);
     this.composer.setPixelRatio(this.pixelRatio);
@@ -1304,11 +1366,46 @@ var Engine = class {
     this.frameHooks.push(t);
   }
   setPixelRatio(t) {
-    t = clamp(t, this.quality.minDpr, this.quality.maxDpr);
-    if (!(Math.abs(t - this.pixelRatio) < 0.05)) {
-      this.pixelRatio = t;
-      this.resize();
-    }
+    t = clamp(t, this.lowRatio, this.topRatio);
+    if (Math.abs(t - this.pixelRatio) < 0.04) return;
+    this.pixelRatio = t;
+    this._full = t > this.topRatio - 0.02;
+    this.resize();
+  }
+  /* wait until the graphics card has really finished, not only been told */
+  finish() {
+    this.renderer.setRenderTarget(null);
+    let t = this.renderer.getContext();
+    t.readPixels(0, 0, 1, 1, t.RGBA, t.UNSIGNED_BYTE, (this._px ||= new Uint8Array(4)));
+  }
+  /* Before the film is shown: draw the opening for real, small first, and settle on a size this
+     computer can keep up with. A slow one never sees a full-size frame. */
+  calibrate(budget = 10) {
+    let t = (o) => {
+        this.setPixelRatio(o);
+        this.composer.render(1 / 60);
+        this.finish();
+        let r = 1 / 0;
+        for (let a = 0; a < 2; a++) {
+          let i = performance.now();
+          this.composer.render(1 / 60);
+          this.finish();
+          r = Math.min(r, performance.now() - i);
+        }
+        return r;
+      },
+      e = this.topRatio,
+      n = t(e * 0.5) * 3.4;
+    if (n < 60) n = t(e);
+    if (n < budget * 0.5 && !this.quality.mobile) {
+      this.maxPixels *= 1.6;
+      this.setPixelRatio(this.topRatio);
+    } else if (n > budget) {
+      this.setPixelRatio(e * Math.sqrt(budget / n));
+      /* still too much at the smallest size: the blur and contact shading go, as they would a moment later */
+      if (n * (this.pixelRatio / e) ** 2 > budget * 2.2) this.degrade();
+    } else this.setPixelRatio(e);
+    return n;
   }
   stop() {
     if (this.raf) cancelAnimationFrame(this.raf);
@@ -1323,12 +1420,33 @@ var Engine = class {
   start() {
     if (this.raf || this.lost) return;
     this.started = true;
+    this._napping = false;
     let t = performance.now(),
+      l = t,
+      c = 0,
+      h = [],
       e = (n) => {
         this.raf = requestAnimationFrame(e);
-        let o = Math.min((n - t) / 1e3, 0.1);
+        /* Screens that refresh 120 times a second or more get every second (third, fourth) turn:
+           the film is made for 60, and drawing more only heats the computer. */
+        h.push(n - l);
+        l = n;
+        if (h.length > 40) {
+          this._skip = Math.max(1, Math.floor(16.9 / h.sort((u, d) => u - d)[20]));
+          h.length = 0;
+        }
+        let i = n - this._lastInput;
+        if (i > 3e5) {
+          this.stop();
+          this._napping = true;
+          return;
+        }
+        this._idle = i > 6e4 || !document.hasFocus();
+        if (++c % ((this._skip || 1) * (this._idle ? 2 : 1))) return;
+        let o = n - t;
         t = n;
-        this.frame(o);
+        this._late = o;
+        this.frame(Math.min(o / 1e3, 0.1));
       };
     this.raf = requestAnimationFrame(e);
   }
@@ -1376,21 +1494,39 @@ var Engine = class {
     return true;
   }
   adapt(t) {
-    if (!this.adaptive || this.time < (this.adaptiveDelay || 0)) return;
     let e = this._ft;
-    if (this.adaptHold) {
+    if (!this.raf || this._idle) {
       e.length = 0;
+      return;
+    }
+    e.push(t);
+    /* Far too slow: don't wait for a full count, or for the scenes ahead to be ready. Cut the
+       picture to what this pace says it can carry, now. */
+    if (e.length >= 10) {
+      let i = [...e.slice(-10)].sort((h, l) => h - l)[5];
+      if (i > 1 / 22 && this.time - this._lastAdapt > 0.6) {
+        e.length = 0;
+        this._lastAdapt = this.time;
+        this._noUpUntil = this.time + 20;
+        this._cut = null;
+        if (this.pixelRatio > this.lowRatio + 0.04) this.setPixelRatio(this.pixelRatio * Math.max(0.5, Math.sqrt(0.018 / i)));
+        else if (this.degradeLevel < 3) this.degrade();
+        return;
+      }
+    }
+    if (this.time < (this.adaptiveDelay || 0)) return;
+    if (this.adaptHold) {
+      e.length = Math.min(e.length, 10);
       this._holdUntil = this.time + 1;
       return;
     }
     if (this.time < (this._holdUntil || 0)) return;
-    e.push(t);
     let n = this.quality.mobile;
     if (e.length < (n ? 50 : 90)) return;
     let o = [...e].sort((i, h) => i - h),
       r = o[Math.floor(o.length * 0.9)];
     if (((e.length = 0), this.time - this._lastAdapt < (n ? 1.2 : 2.5))) return;
-    let a = Math.min(window.devicePixelRatio || 1, this.quality.maxDpr);
+    let a = this.topRatio;
     if (n) {
       /* Phones. Three rules:
          1. A cut (lower resolution, or an effect off) is kept only if it made frames faster. If it
@@ -1412,7 +1548,7 @@ var Engine = class {
       }
       if (c) this._paceN = 0;
       let h = r > 1 / 45 && !(this.time < (this._paceUntil ?? 0) && r < this._pace * 1.25);
-      if (h && this.pixelRatio > this.quality.minDpr + 0.05) {
+      if (h && this.pixelRatio > this.lowRatio + 0.05) {
         this._cut = {
           before: r,
           res: this.pixelRatio,
@@ -1441,17 +1577,17 @@ var Engine = class {
       }
       return;
     }
-    if (r > 1 / 45 && this.pixelRatio > this.quality.minDpr + 0.05) {
-      this.setPixelRatio(this.pixelRatio * (n && r > 1 / 36 ? 0.75 : 0.85));
+    if (r > 1 / 45 && this.pixelRatio > this.lowRatio + 0.05) {
+      this.setPixelRatio(this.pixelRatio * 0.85);
       this._lastAdapt = this.time;
       this._noUpUntil = this.time + 30;
-      this._ups = (this._ups ?? 2) - 1;
+      this._ups = (this._ups ?? 4) - 1;
     } else if (r > 1 / 30 && this.degradeLevel < 3) {
       this.degrade();
       this._lastAdapt = this.time;
       this._noUpUntil = this.time + 30;
-    } else if (r < 1 / 57 && this.pixelRatio < a && this.time > (this._noUpUntil ?? 0) && (this._ups ?? 2) > 0) {
-      this.setPixelRatio(Math.min(a, this.pixelRatio * 1.1));
+    } else if (r < 1 / 57 && this.pixelRatio < a && this.time > (this._noUpUntil ?? 0) && (this._ups ?? 4) > 0) {
+      this.setPixelRatio(Math.min(a, this.pixelRatio * 1.12));
       this._lastAdapt = this.time;
     }
   }
@@ -17335,7 +17471,6 @@ var selectOne = (s, t = document) => t.querySelector(s),
   isDrawerOpen = () => drawerOpen;
 function setupUi({ onMotionChange: s, onDrawer: t } = {}) {
   onDrawer = t || onDrawer;
-  setupLogo();
   setupPanelLinks();
   setupPeek();
   setupSheetDrag();
@@ -17350,7 +17485,6 @@ function showFallback() {
   selectAll(".beat").forEach((t) => t.removeAttribute("inert"));
   selectOne("#loader").classList.add("done");
 }
-function setupLogo() {}
 function openDrawer() {
   let s = selectOne("#drawer"),
     t = selectOne("#drawerBackdrop");
@@ -18143,31 +18277,40 @@ var TEXTURE_SLOTS = ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap"
    first real draw of a scene still has to upload its meshes and build its pipelines, which is the
    stutter on a first pass that is gone on the second. So while the picture is still (and during
    loading, for the first few), each stop and the stretch between is drawn once, unseen, from its
-   own camera, nearest ahead first. */
+   own camera, nearest ahead first. It is drawn the size of a stamp: the uploads and the pipelines
+   are the same, the pixels cost nothing. */
 var aheadQueue = null,
   aheadCamera = null,
+  aheadTarget = null,
   aheadLast = 0,
   aheadCount = 0;
+/* put a camera where the film will be at `s`, with a wider view than it will have */
+function aimAhead(t, s) {
+  let e = world.path.sample(wrap01(s), {
+    pos: [0, 0, 0],
+    look: [0, 0, 0],
+    params: {},
+  });
+  t.copy(engine.camera);
+  t.position.fromArray(e.pos);
+  t.up.set(0, 1, 0);
+  t.lookAt(e.look[0], e.look[1], e.look[2]);
+  t.fov = Math.min(75, e.fov * 1.7);
+  t.clearViewOffset();
+  t.updateProjectionMatrix();
+  t.updateMatrixWorld();
+}
 function drawAhead(s) {
-  let t = engine.renderer,
-    e = world.path.sample(wrap01(s), {
-      pos: [0, 0, 0],
-      look: [0, 0, 0],
-      params: {},
-    });
-  if (!aheadCamera) aheadCamera = engine.camera.clone();
-  aheadCamera.copy(engine.camera);
-  aheadCamera.position.fromArray(e.pos);
-  aheadCamera.up.set(0, 1, 0);
-  aheadCamera.lookAt(e.look[0], e.look[1], e.look[2]);
-  aheadCamera.fov = Math.min(75, e.fov * 1.7);
-  aheadCamera.clearViewOffset();
-  aheadCamera.updateProjectionMatrix();
-  aheadCamera.updateMatrixWorld();
+  let t = engine.renderer;
+  aimAhead((aheadCamera ||= engine.camera.clone()), s);
   let n = t.shadowMap.autoUpdate;
   t.shadowMap.autoUpdate = false;
   try {
-    t.setRenderTarget(engine.mainTarget || null);
+    if (!aheadTarget) {
+      let { texture: o, samples: r } = engine.mainTarget;
+      aheadTarget = new THREE.WebGLRenderTarget(192, 120, { type: o.type, samples: r, depthTexture: new THREE.DepthTexture(192, 120) });
+    }
+    t.setRenderTarget(aheadTarget);
     t.render(engine.scene, aheadCamera);
   } catch {}
   t.shadowMap.autoUpdate = n;
@@ -18183,7 +18326,15 @@ function drawNextAhead() {
     }
   }
   let s = performance.now();
-  if (!aheadQueue.length || s - aheadLast < 140 || document.body.classList.contains("dip")) return;
+  if (!aheadQueue.length) {
+    if (aheadTarget) {
+      aheadTarget.depthTexture.dispose();
+      aheadTarget.dispose();
+      aheadTarget = null;
+    }
+    return;
+  }
+  if (s - aheadLast < 140 || document.body.classList.contains("dip")) return;
   aheadLast = s;
   let t = 0,
     e = 9,
@@ -18197,43 +18348,56 @@ function drawNextAhead() {
   }
   drawAhead(aheadQueue.splice(t, 1)[0]);
 }
-function warmStep() {
-  let s = engine.renderer,
-    t = performance.now();
-  if (t - lastWarm < 70 || document.body.classList.contains("dip")) return;
-  lastWarm = t;
-  let e = s.extensions.has("KHR_parallel_shader_compile"),
-    n = engine.mainTarget;
-  s.setRenderTarget(n || null);
-  try {
-    if (e) {
-      s.compile(engine.scene, engine.camera);
-      for (let o of warmList)
-        for (let r of [].concat(o.material))
-          for (let a of TEXTURE_SLOTS) {
-            if (r[a]?.isTexture) s.initTexture(r[a]);
-          }
-      warmList = null;
-    } else {
-      for (; warmList.length; ) {
-        let o = warmList.shift(),
-          r = [].concat(o.material),
-          a = r.some((i) => !s.properties.get(i).currentProgram);
-        for (let i of r)
-          for (let h of TEXTURE_SLOTS) {
-            if (i[h]?.isTexture) s.initTexture(i[h]);
-          }
-        if (a) {
-          s.compile(o, engine.camera, engine.scene);
-          break;
-        }
-      }
-      if (!warmList.length) warmList = null;
-    }
-  } catch {
-    warmList = null;
+/* All the shaders go to the graphics driver at once, those of the opening scenes first, so it can
+   work on several side by side. (Used before it is ready, a shader stops the whole page until it is;
+   one by one, that was most of the loading time on Windows.) Returns how many the opening needs. */
+function compileShaders(s) {
+  let t = engine.renderer,
+    e = engine.camera.clone(),
+    n = new THREE.Frustum(),
+    o = new THREE.Matrix4(),
+    r = listDrawables(),
+    a = new Set(),
+    i = new Set(),
+    h = 0;
+  for (let l of s) {
+    aimAhead(e, l);
+    n.setFromProjectionMatrix(o.multiplyMatrices(e.projectionMatrix, e.matrixWorldInverse));
+    for (let c of r) if (!c.frustumCulled || !c.geometry.attributes.position || n.intersectsObject(c)) a.add(c);
   }
-  s.setRenderTarget(null);
+  t.setRenderTarget(engine.mainTarget);
+  for (let l of [true, false]) {
+    for (let c of r) {
+      if (a.has(c) !== l) continue;
+      let u = [].concat(c.material).map((d) => d.uuid).join() + !!c.isInstancedMesh + !!c.instanceColor + !!c.isSkinnedMesh + !!c.isPoints + c.receiveShadow;
+      if (i.has(u)) continue;
+      i.add(u);
+      t.compile(c, engine.camera, engine.scene);
+    }
+    if (l) h = t.info.programs.length;
+  }
+  t.setRenderTarget(null);
+  return h;
+}
+function shadersReady(s = 1 / 0) {
+  let t = engine.renderer.info.programs,
+    e = 0;
+  s = Math.min(s, t.length);
+  for (let n = 0; n < s; n++) if (t[n].isReady()) e++;
+  return e / s;
+}
+/* the pictures on the surfaces go up a few at a time, so no frame has to wait for them all */
+function warmStep() {
+  let s = performance.now();
+  if (s - lastWarm < 70 || document.body.classList.contains("dip")) return;
+  lastWarm = s;
+  for (let t = 0; t < 3 && warmList.length; t++) engine.renderer.initTexture(warmList.pop());
+  if (!warmList.length && shadersReady() === 1) warmList = null;
+}
+function listTextures() {
+  let s = new Set();
+  for (let t of listDrawables()) for (let e of [].concat(t.material)) for (let n of TEXTURE_SLOTS) if (e[n]?.isTexture && e[n].image) s.add(e[n]);
+  return [...s];
 }
 /* The hand-off from loading to the film: the backdrop clears onto the opening shot while the logo
    glides up into the header, and the first story card makes its entrance as the picture arrives. */
@@ -18270,10 +18434,17 @@ async function main() {
   let s = new URLSearchParams(location.search).get("tier");
   loaderText.textContent = "Tuning for this device";
   await new Promise((l) => requestAnimationFrame(l));
-  let t = chooseQuality({
-    tier: ["high", "mid", "low"].includes(s) ? s : null,
-    gpu: s ? null : measureGpu(),
-  });
+  let g = s ? null : measureGpu(),
+    t = chooseQuality({
+      tier: ["high", "mid", "low"].includes(s) ? s : null,
+      gpu: g,
+      careful: !s && crashGuard.start(),
+    });
+  /* no graphics card at work: the page itself, instead of a slide show that takes the computer with it */
+  if (g && SOFTWARE_GPU.test(g.renderer)) {
+    showFallback();
+    return;
+  }
   try {
     engine = new Engine(sceneEl, {
       quality: t,
@@ -18410,31 +18581,44 @@ async function main() {
   hudButtons.forEach((l, c) => l.addEventListener("click", () => journey.goToPhase(wrap01(pacing.toScroll(CHAPTERS[c].land)))));
   r(0.78, "Lighting");
   await new Promise((l) => requestAnimationFrame(l));
-  let h = wrap01(pacing.toFilm(startScroll));
-  for (let l = 0; l < 2; l++) {
-    world.update(1 / 60, l / 60, h, pointer, 1);
-    if (l === 0) engine.shafts.strength = Math.max(engine.shafts.strength, 0.5);
-    engine.composer.render(1 / 60);
-    r(0.8 + 0.03 * (l + 1), "Lighting");
-    await new Promise((c) => requestAnimationFrame(c));
-  }
-  {
+  let h = wrap01(pacing.toFilm(startScroll)),
+    turn = () => new Promise((l) => requestAnimationFrame(l)),
     // the scenes either side of where the visitor starts (the opening, unless a link chose a stop)
-    let here = STOPS[startStop][0],
-      l = [0.016, 0.032, 0.046, 0.06, 0.073, 0.112, -0.157, -0.114].map((c) => wrap01(here + c));
-    for (let c = 0; c < l.length; c++) {
-      drawAhead(l[c]);
-      r(0.86 + (0.14 * (c + 1)) / l.length, "Getting the first scenes ready");
-      await new Promise((u) => requestAnimationFrame(u));
+    near = [0, 0.016, 0.032, 0.046, 0.06, 0.073, 0.112, -0.157, -0.114].map((l) => wrap01(STOPS[startStop][0] + l));
+  world.update(1 / 60, 0, h, pointer, 1);
+  {
+    let l = compileShaders(near),
+      c = performance.now();
+    for (let u = 0; u < 1 && performance.now() - c < 3e4; ) {
+      u = shadersReady(l);
+      r(0.78 + 0.14 * u, "Lighting");
+      await new Promise((d) => setTimeout(d, 40));
     }
   }
-  warmList = listDrawables();
+  /* everything is drawn small until the first real picture has been timed */
+  engine.setPixelRatio(engine.lowRatio);
+  for (let l = 0; l < 2; l++) {
+    if (l) world.update(1 / 60, l / 60, h, pointer, 1);
+    else engine.shafts.strength = Math.max(engine.shafts.strength, 0.5);
+    engine.composer.render(1 / 60);
+    r(0.93, "Getting the first scenes ready");
+    await turn();
+  }
+  for (let l = 1; l < near.length; l++) {
+    drawAhead(near[l]);
+    r(0.93 + (0.06 * l) / near.length);
+    await turn();
+  }
+  warmList = listTextures();
   engine.dof.enabled = false;
   engine.composer.render(1 / 60);
   engine.dof.enabled = true;
+  if (s) engine.setPixelRatio(engine.topRatio);
+  else engine.calibrate();
   updateCards(h);
   updateHud(h, startScroll);
   engine.onLost(() => {
+    crashGuard.set(crashGuard.care, true);
     fallbackShown = true;
     document.documentElement.classList.remove("film");
     showFallback();

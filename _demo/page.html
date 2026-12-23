@@ -28,21 +28,9 @@
 <style>/*__DEMO_CSS__*/
 </style>
 <noscript><style>body{overflow:auto!important;touch-action:auto!important}#bug,#spot,#peek,.glints,.field-count{display:none!important}#scene,.hud,.scroll-hint,.hotspots,.loader,.reel,.slate,.drawer-backdrop,.tabs,.drawer-close{display:none!important}.story{position:relative!important;padding:110px 16px 40px;display:grid;gap:64px}.beat{position:static!important;opacity:1!important;visibility:visible!important;width:auto!important}.drawer{position:relative!important;transform:none!important;width:auto!important}.drawer[hidden],.panel[hidden]{display:block!important}</style></noscript>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<!-- Start every download the moment the page arrives, instead of one after another once the
-     script is running: the 3D engine and all the modules it pulls in, then the lighting and
-     surface images at low priority so they never hold up the engine. -->
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/Pass.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/MaskPass.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/CopyShader.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/FXAAShader.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js">
+<!-- Start every download the moment the page arrives: the script (the 3D engine is inside it), then
+     the lighting and surface images at low priority so they never hold up the script. -->
+<link rel="modulepreload" href="/js/demo.js?v=__DEMO_V__">
 <link rel="preload" href="/demo/textures/bake.json" as="fetch" crossorigin>
 <link rel="preload" href="/demo/textures/bake_a.webp" as="image" type="image/webp" crossorigin>
 <link rel="preload" href="/demo/textures/bake_b.webp" as="image" type="image/webp" crossorigin>
@@ -51,7 +39,7 @@
    skip them: very little memory, data saver on, or the page asked for the low setting. */
 (() => {
   const q = new URLSearchParams(location.search), net = navigator.connection;
-  if (q.get("tier") === "low" || q.get("photos") === "0" || (navigator.deviceMemory && navigator.deviceMemory <= 2) || (net && net.saveData)) return;
+  if (q.get("tier") === "low" || (navigator.deviceMemory && navigator.deviceMemory <= 2) || (net && net.saveData)) return;
   const add = (file, as) => {
     const link = document.createElement("link");
     link.rel = "preload";
@@ -257,8 +245,7 @@
   </footer>
 </aside>
 
-<script type="module">/*__DEMO_JS__*/
-</script>
+<script type="module" src="/js/demo.js?v=__DEMO_V__"></script>
 <script src="/js/site.js?v=__JS_V__" defer></script>
 
 

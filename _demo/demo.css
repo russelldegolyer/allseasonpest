@@ -199,7 +199,7 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
   .drawer.bug-mode .drawer-foot { display: none; }
   .drawer.bug-mode:not(.on) { transform: translateY(102%); }
 }
-.no-webgl .glints, .no-webgl .field-count, .no-webgl #bug { display: none !important; }
+.no-webgl .glints, .no-webgl .field-count { display: none !important; }
 
 /* ---------- the field guide: a card sheet in the site's style ---------- */
 /* On a computer it floats in from the right as a rounded card; on a phone held upright it rises
@@ -250,16 +250,13 @@ body.dip #scene, body.dip .story, body.dip .hotspots { opacity: 0 !important; tr
 
 /* ---------- no WebGL: the story and the drawer become an ordinary page ---------- */
 .no-webgl body { overflow: auto; touch-action: auto; }
-.no-webgl #scene, .no-webgl .hud, .no-webgl .scroll-hint, .no-webgl .hotspots, .no-webgl .drawer-backdrop, .no-webgl .drawer-close, .no-webgl .loader { display: none !important; }
+.no-webgl #scene, .no-webgl .hud, .no-webgl .scroll-hint, .no-webgl .hotspots, .no-webgl .drawer-backdrop, .no-webgl .drawer-head, .no-webgl .drawer-body, .no-webgl .motion-toggle, .no-webgl .hint, .no-webgl .loader { display: none !important; }
 .no-webgl .scrim { position: fixed; background: radial-gradient(120% 90% at 80% 10%, #2a0a0d 0%, var(--d-ground) 60%); }
 .no-webgl .story { position: relative; inset: auto; pointer-events: auto; padding: calc(var(--nav-h) + 40px) var(--gutter-r) 40px var(--gutter-l); display: grid; gap: 72px; max-width: 1100px; margin: 0 auto; }
 .no-webgl .beat > * { opacity: 1 !important; transform: none !important; }
 .no-webgl .beat { position: static; opacity: 1 !important; visibility: visible; pointer-events: auto; transform: none !important; width: auto; }
 .no-webgl .site-header { position: absolute; }
 .no-webgl .drawer { position: relative; inset: auto; transform: none; width: auto; max-width: 1100px; margin: 0 auto 60px; }
-.no-webgl .drawer-body { overflow: visible; }
-.no-webgl .panel[hidden] { display: grid !important; }
-.no-webgl .panel + .panel { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--line); }
 
 /* ---------- responsive ---------- */
 /* phones held upright (and narrow windows that aren't short): the picture above, the text below */

@@ -1,31 +1,34 @@
 #!/usr/bin/env python3
-"""Build demo/index.html (the 3D demo served at /demo) from its parts in this folder.
+"""Build demo/index.html and js/demo.js (the 3D demo served at /demo) from the parts in this folder.
 
   page.html   the page: head, logo, header, story cards, drawer panels
   demo.css    the page's styles
   demo.js     the 3D scene, camera film, scroll controller and UI script
 
 Run from the repo root:  python3 _demo/build.py
-Needs Node (it runs `npx esbuild` to pack demo.js back down). Commit the rebuilt demo/index.html.
+Needs Node: three.js and esbuild are installed once into _demo/node_modules (not committed), and
+demo.js is packed together with the parts of three.js it uses into js/demo.js. The page loads that file
+with its content hash in the address, so browsers keep it for a year. Commit both built files.
 
 demo.js was recovered from a published bundle. Everything declared at its top level has a
 descriptive name (STOPS, CAMERA_KEYS, buildHouse, Mosquito, World, ...); variables inside functions
 are still the bundler's one- and two-letter names. Search it by name, by the text you can see on the
 page (card copy is in page.html), or by film position, e.g. `p: 0.632` for "Pests follow edges in".
-The build shortens names again (--minify-identifiers), so the served page stays small.
+The build shortens names again, so the served file stays small.
 """
-import pathlib, subprocess, sys
+import hashlib, pathlib, subprocess, sys
 
 here = pathlib.Path(__file__).resolve().parent
 out = here.parent / "demo" / "index.html"
-ESBUILD = "esbuild@0.24.0"
+out_js = here.parent / "js" / "demo.js"
+PACKAGES = {"three": "0.170.0", "esbuild": "0.24.0"}
 
-js = subprocess.run(
-    ["npx", "--yes", ESBUILD, str(here / "demo.js"), "--minify-whitespace", "--minify-syntax", "--minify-identifiers",
-     "--format=esm", "--charset=utf8", "--log-level=warning"],
-    check=True, capture_output=True, text=True, encoding="utf-8").stdout.rstrip("\n")
-if "</script" in js.lower():
-    sys.exit("demo.js would close its own <script> tag; escape that string")
+if any(not (here / "node_modules" / name).is_dir() for name in PACKAGES):
+    subprocess.run(["npm", "install", "--prefix", str(here), "--no-save", "--no-package-lock", "--silent",
+                    *(f"{name}@{v}" for name, v in PACKAGES.items())], check=True)
+subprocess.run([str(here / "node_modules" / ".bin" / "esbuild"), str(here / "demo.js"), "--bundle", "--minify",
+                "--format=esm", "--charset=utf8", "--legal-comments=eof", "--log-level=warning", f"--outfile={out_js}"], check=True)
+demo_v = hashlib.sha256(out_js.read_bytes()).hexdigest()[:10]
 page = (here / "page.html").read_text(encoding="utf-8")
 
 # The header is the main site's own header (same markup, styled by /css/site.css and driven by
@@ -47,9 +50,8 @@ for key, val in {"__ICON_SMS__": site_ns["I"]["sms"], "__ICON_MAIL__": site_ns["
                  "__SMS__": site_ns["SMS"].replace("&", "&amp;"), "__MAILTO__": site_ns["MAILTO"].replace("&", "&amp;")}.items():
     page = page.replace(key, val)
 css = (here / "demo.css").read_text(encoding="utf-8")
-for mark in ("/*__DEMO_CSS__*/", "/*__DEMO_JS__*/"):
-    if page.count(mark) != 1:
-        sys.exit(f"page.html must contain {mark} exactly once")
-html = page.replace("/*__DEMO_CSS__*/", css).replace("/*__DEMO_JS__*/", js)
+if page.count("/*__DEMO_CSS__*/") != 1 or "__DEMO_V__" not in page:
+    sys.exit("page.html must contain /*__DEMO_CSS__*/ once, and __DEMO_V__")
+html = page.replace("/*__DEMO_CSS__*/", css).replace("__DEMO_V__", demo_v)
 out.write_text(html, encoding="utf-8")
-print(f"built {out.relative_to(here.parent)} ({len(html) // 1024} KB)")
+print(f"built {out.relative_to(here.parent)} ({len(html) // 1024} KB), js/demo.js ({out_js.stat().st_size // 1024} KB)")
