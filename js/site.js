@@ -124,6 +124,24 @@
   window.addEventListener("scroll", scrolled, { passive: true });
   scrolled();
 
+  // Service names that stick under the header: mark the one that is stuck, so only it gets its dark strip
+  var heads = Array.prototype.slice.call(document.querySelectorAll(".svc-head"));
+  if (heads.length) {
+    var marking = false;
+    function stuck() {
+      marking = false;
+      var on = heads.map(function (h) {
+        var c = getComputedStyle(h);
+        return c.position === "sticky" && h.getBoundingClientRect().top <= parseFloat(c.top) + 1;
+      });
+      heads.forEach(function (h, i) { h.classList.toggle("is-stuck", on[i]); });
+    }
+    function mark() { if (!marking) { marking = true; requestAnimationFrame(stuck); } }
+    window.addEventListener("scroll", mark, { passive: true });
+    window.addEventListener("resize", mark);
+    stuck();
+  }
+
   // Header: the towns we serve, one at a time
   var locW = document.querySelector(".locs-w");
   if (locW && !locW.hasAttribute("data-still")) {

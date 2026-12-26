@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261223a"
-JS_V = "39"
+CSS_V = "20261225a"
+JS_V = "40"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -102,7 +102,7 @@ def head(title, desc, path, preload_hero=False):
   <link rel="stylesheet" href="/css/site.min.css?v={CSS_V}">
   <script>document.documentElement.classList.add("js")</script>{ld}
 </head>
-<body>
+<body class="satin">
 """
 
 

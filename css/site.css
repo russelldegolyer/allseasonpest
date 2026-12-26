@@ -3942,3 +3942,66 @@ body:has(.prod-hero) { padding-bottom: 0; }
   background-origin: border-box; background-repeat: no-repeat;
 }
 :root:root body .contact-block:hover { border-color: var(--line-2); }
+
+/* ===== Phase 8: satin graphite (Dec 25 2026) =====
+   The same metal as the bugRoots app: a fine grain, wide soft bands of light running up to the right, and one
+   light from above that catches the top edge of every raised piece. Only surfaces change here; sizes, spacing
+   and text stay as the phases above left them. The pages carry `body.satin`; the 3D demo doesn't, its look is locked.
+   Raised: --metal (cards), --plate (buttons). Pressed in: --well (fields, slide tracks). White: --key. */
+:root {
+  --gr: url(/img/satin-dark.webp) 0 0 / 96px border-box;
+  --gr-light: url(/img/satin-light.webp) 0 0 / 96px border-box;
+  --rim: linear-gradient(90deg, rgba(255, 255, 255, 0) 3%, rgba(255, 255, 255, .5) 30%, rgba(255, 255, 255, 0) 74%) 0 0 / 100% 1px no-repeat border-box;
+  --bands: linear-gradient(160deg, rgba(255, 255, 255, 0) -120px, rgba(255, 255, 255, 0.0198) -72.5px, rgba(255, 255, 255, 0.0675) -25px, rgba(255, 255, 255, 0.1152) 22.5px, rgba(255, 255, 255, 0.135) 70px, rgba(255, 255, 255, 0.1152) 117.5px, rgba(255, 255, 255, 0.0675) 165px, rgba(255, 255, 255, 0.0198) 212.5px, rgba(255, 255, 255, 0) 260px, rgba(255, 255, 255, 0) 300px, rgba(255, 255, 255, 0.011) 347.5px, rgba(255, 255, 255, 0.0375) 395px, rgba(255, 255, 255, 0.064) 442.5px, rgba(255, 255, 255, 0.075) 490px, rgba(255, 255, 255, 0.064) 537.5px, rgba(255, 255, 255, 0.0375) 585px, rgba(255, 255, 255, 0.011) 632.5px, rgba(255, 255, 255, 0) 680px) 0 0 / 100% 800px no-repeat border-box;
+  --metal: var(--rim), var(--gr), var(--bands), #18181a;
+  --plate: linear-gradient(90deg, rgba(255, 255, 255, 0) 8%, rgba(255, 255, 255, .4) 42%, rgba(255, 255, 255, 0) 90%) 0 0 / 100% 1px no-repeat border-box, var(--gr), linear-gradient(180deg, #38383c, #262629) border-box;
+  --plate-hi: linear-gradient(90deg, rgba(255, 255, 255, 0) 8%, rgba(255, 255, 255, .55) 42%, rgba(255, 255, 255, 0) 90%) 0 0 / 100% 1px no-repeat border-box, var(--gr), linear-gradient(180deg, #45454a, #303034) border-box;
+  --well: linear-gradient(90deg, rgba(255, 255, 255, 0) 10%, rgba(255, 255, 255, .2) 50%, rgba(255, 255, 255, 0) 90%) 0 100% / 100% 1px no-repeat border-box, linear-gradient(180deg, rgba(0, 0, 0, .5), rgba(0, 0, 0, 0)) 0 0 / 100% 12px no-repeat border-box, #0f0f10;
+  --key: var(--gr-light), linear-gradient(135deg, #ffffff 0%, #c9cdd2 100%) border-box;
+  --lift: 0 32px 64px -40px rgba(0, 0, 0, .9)
+}
+@media (min-resolution: 2.5dppx) { :root { --gr: url(/img/satin-dark.webp) 0 0 / 64px border-box; --gr-light: url(/img/satin-light.webp) 0 0 / 64px border-box; } }
+/* the page: the light stays put, like light in a room, and the page moves under it */
+:root:root:root body.satin { background: none; --ink-3: #a3a3a9; } /* the small labels a step lighter, so they still read on the brightest band */
+body.satin::before {
+  content: ""; position: fixed; z-index: -1; left: 0; right: 0; top: 0; height: 100vh; height: 100lvh; pointer-events: none;
+  background: var(--gr), linear-gradient(160deg, rgba(255, 255, 255, 0) 4%, rgba(255, 255, 255, 0.0088) 9.2%, rgba(255, 255, 255, 0.03) 14.5%, rgba(255, 255, 255, 0.0512) 19.8%, rgba(255, 255, 255, 0.06) 25%, rgba(255, 255, 255, 0.0512) 30.2%, rgba(255, 255, 255, 0.03) 35.5%, rgba(255, 255, 255, 0.0088) 40.8%, rgba(255, 255, 255, 0) 46%, rgba(255, 255, 255, 0) 54%, rgba(255, 255, 255, 0.0154) 60.2%, rgba(255, 255, 255, 0.0525) 66.5%, rgba(255, 255, 255, 0.0896) 72.8%, rgba(255, 255, 255, 0.105) 79%, rgba(255, 255, 255, 0.0896) 85.2%, rgba(255, 255, 255, 0.0525) 91.5%, rgba(255, 255, 255, 0.0154) 97.8%, rgba(255, 255, 255, 0) 104%), #141415;
+}
+/* the grain is the page's now, so the old per-section layers go */
+:root:root:root body.satin :is(.hero, .type-hero, .closing-card, .stats)::after { display: none; }
+/* phones: the top photo melts into the page itself, not into a flat gray */
+@media (max-width: 899px) {
+  :root:root:root body.satin .hero-media { -webkit-mask-image: linear-gradient(180deg, #000 58%, rgba(0, 0, 0, .5) 80%, transparent 98%); mask-image: linear-gradient(180deg, #000 58%, rgba(0, 0, 0, .5) 80%, transparent 98%); }
+}
+/* cards */
+:root:root:root body.satin :is(.slide.review, .person, .stats, .req-card, .contact-block, .yr) { background: var(--metal); border-color: var(--line-2); box-shadow: var(--lift); }
+:root:root:root body.satin .contact-block.contact-text {
+  background: linear-gradient(90deg, rgba(224, 78, 62, 0) 0, rgba(224, 78, 62, .85) 24%, rgba(224, 78, 62, 0) 72%) 0 100% / 100% 1px no-repeat border-box,
+    radial-gradient(ellipse 70% 110% at 12% 100%, rgba(196, 55, 43, .34), rgba(196, 55, 43, .09) 55%, rgba(196, 55, 43, 0) 100%) border-box, var(--metal);
+}
+:root:root:root body.satin .closing-card.plain {
+  background: linear-gradient(90deg, rgba(224, 78, 62, 0) 0, rgba(224, 78, 62, .85) 22%, rgba(224, 78, 62, 0) 70%) 0 100% / 100% 1px no-repeat border-box,
+    radial-gradient(ellipse 62% 95% at 12% 100%, rgba(196, 55, 43, .32), rgba(196, 55, 43, .09) 55%, rgba(196, 55, 43, 0) 100%) border-box, var(--metal);
+  border-color: var(--line-2); box-shadow: var(--lift);
+}
+:root:root:root body.satin .closing-card::before { display: none; }
+:root:root:root body.satin .req-steps li { background: var(--plate); border-color: var(--line); }
+/* buttons */
+:root:root:root body.satin :is(.btn:not(.btn-primary), .car-btn, .more, .faq-plus, .back-link) { background: var(--plate); }
+:root:root:root body.satin :is(.btn:not(.btn-primary), .car-btn, .more, .back-link):hover:not([disabled]) { background: var(--plate-hi); }
+:root:root:root body.satin :is(.btn-primary, .mobile-bar .mb-text) { background: var(--key); }
+/* pressed in: form fields and slide tracks */
+:root:root:root body.satin :is(input, textarea).req-in, :root:root:root body.satin .svc-link .swipe-go { background: var(--well); }
+:root:root:root body.satin select.req-in { background-color: #0f0f10; }
+/* photo captions: the metal, seen through */
+:root:root:root body.satin .shot figcaption { background: var(--gr), rgba(29, 29, 31, .62); }
+/* the footer sits one step down */
+:root:root:root body.satin .site-footer { background: linear-gradient(90deg, rgba(255, 255, 255, 0) 3%, rgba(255, 255, 255, .3) 30%, rgba(255, 255, 255, 0) 74%) 0 0 / 100% 1px no-repeat, rgba(8, 8, 9, .42); border-top-color: transparent; }
+/* phones: the open menu is the same metal, still see-through at the edges of the light */
+@media (max-width: 899px) {
+  :root:root:root body.satin .header-inner > .nav { background: var(--rim), var(--gr), var(--bands), rgba(24, 24, 26, .96); }
+}
+/* service names stick under the header on phones and tablets. The dark strip that hides the text passing behind them
+   would show as a flat band on the metal, so it only appears while a name is actually stuck (`is-stuck`, js/site.js) */
+:root:root:root.js body.satin .svc-head:not(.is-stuck)::before { opacity: 0; }
+:root:root:root.js body.satin .svc-head::before { transition: opacity .2s linear; }
