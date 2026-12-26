@@ -7,8 +7,10 @@
    left many of these). Never touches: declarations inside the same rule (fallback pairs),
    values that later ones may not support everywhere (svh/dvh/cq units, env(), color-mix…),
    !important that a later non-important one can't override, @keyframes / @font-face.
+
+_demo/build.py uses strip() (step 1 only) for the demo's own styles.
 """
-import re, sys, pathlib
+import os, re, sys, pathlib
 
 RISKY = re.compile(r'svh|dvh|lvh|cq[whib]|env\(|color-mix|-webkit-|-moz-|@supports', re.I)
 
@@ -99,11 +101,11 @@ def emit(nodes):
             o.append(n[1] + '{' + ';'.join(n[2]) + '}')
     return ''.join(o)
 
-src = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'css/site.css')
-out = src.with_name(src.stem + '.min.css')
-s = strip(src.read_text())
-nodes, _ = parse(s)
-import os
-if not os.environ.get("NODEDUPE"): dedupe(nodes)
-out.write_text(emit(nodes) + '\n')
-print(out.name, src.stat().st_size, '->', out.stat().st_size)
+if __name__ == "__main__":
+    src = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'css/site.css')
+    out = src.with_name(src.stem + '.min.css')
+    s = strip(src.read_text())
+    nodes, _ = parse(s)
+    if not os.environ.get("NODEDUPE"): dedupe(nodes)
+    out.write_text(emit(nodes) + '\n')
+    print(out.name, src.stat().st_size, '->', out.stat().st_size)

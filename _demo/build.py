@@ -16,7 +16,7 @@ are still the bundler's one- and two-letter names. Search it by name, by the tex
 page (card copy is in page.html), or by film position, e.g. `p: 0.632` for "Pests follow edges in".
 The build shortens names again, so the served file stays small.
 """
-import hashlib, pathlib, subprocess, sys
+import hashlib, pathlib, re, subprocess, sys
 
 here = pathlib.Path(__file__).resolve().parent
 out = here.parent / "demo" / "index.html"
@@ -34,7 +34,6 @@ page = (here / "page.html").read_text(encoding="utf-8")
 # The header is the main site's own header (same markup, styled by /css/site.css and driven by
 # /js/site.js), so the demo always matches the site. Its source is _build/pages.py; the cache
 # versions of the site's stylesheet and script come from there too.
-import re
 site_src = (here.parent / "_build" / "pages.py").read_text(encoding="utf-8")
 site_ns = {"__file__": str(here.parent / "_build" / "data.py"), "__name__": "data"}
 exec(compile((here.parent / "_build" / "data.py").read_text(encoding="utf-8"), "data.py", "exec"), site_ns)
@@ -49,9 +48,13 @@ page = page.replace("<!--__SITE_HEADER__-->", header_html).replace("__CSS_V__", 
 for key, val in {"__ICON_SMS__": site_ns["I"]["sms"], "__ICON_MAIL__": site_ns["I"]["mail"], "__ICON_NEXT__": site_ns["I"]["next"],
                  "__SMS__": site_ns["SMS"].replace("&", "&amp;"), "__MAILTO__": site_ns["MAILTO"].replace("&", "&amp;")}.items():
     page = page.replace(key, val)
-css = (here / "demo.css").read_text(encoding="utf-8")
+sys.path.insert(0, str(here.parent / "tools"))
+sys.dont_write_bytecode = True
+from minify_css import strip
+css = strip((here / "demo.css").read_text(encoding="utf-8"))
 if page.count("/*__DEMO_CSS__*/") != 1 or "__DEMO_V__" not in page:
     sys.exit("page.html must contain /*__DEMO_CSS__*/ once, and __DEMO_V__")
+page = re.sub(r"<!--.*?-->\n?", "", page, flags=re.S)  # notes for us, not for visitors
 html = page.replace("/*__DEMO_CSS__*/", css).replace("__DEMO_V__", demo_v)
 out.write_text(html, encoding="utf-8")
 print(f"built {out.relative_to(here.parent)} ({len(html) // 1024} KB), js/demo.js ({out_js.stat().st_size // 1024} KB)")
