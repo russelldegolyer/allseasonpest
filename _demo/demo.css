@@ -800,3 +800,16 @@ body .glint:hover .glint-tag, body .glint:focus-visible .glint-tag { background:
 @media (min-width: 761px) and (orientation: landscape) and (max-height: 540px) {
   body .beat .h2 { font-size: 32px; line-height: 36px; }
 }
+
+/* ---------- the interface brought up to the site (Dec 31 2026; the scene itself is untouched) ----------
+   The page carries `satin-ui`, so the site's buttons, phone menu and Email/Text pill look as they do on the
+   site, with the same even edges (Phase 9 in site.css). Here: the field guide sheet, the hover card and the
+   paused note in the site's satin metal (no light pooling at the bottom right any more), their buttons in the
+   site's raised metal, and the section labels ("Why it matters") in the site's label style, set so each block
+   keeps its height. */
+:root:root:root body.satin-ui :is(.drawer, .peek, .lost-note) { background: var(--metal); border-color: var(--line-2); }
+:root:root:root body.satin-ui .drawer { box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .95); }
+:root:root:root body.satin-ui .peek { box-shadow: 0 32px 64px -24px rgba(0, 0, 0, .95); }
+:root:root:root body.satin-ui :is(.drawer-home, .drawer-close) { background: var(--plate); border-color: var(--line-2); box-shadow: none; }
+:root:root:root body.satin-ui :is(.drawer-home, .drawer-close):hover { border-color: rgba(255, 255, 255, .32); }
+:root:root:root body.satin-ui :is(.peek-sub, .panel-sub) { padding-top: 16px; font: 400 12px/16px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }

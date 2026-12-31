@@ -3842,9 +3842,9 @@ body:has(.prod-hero) { padding-bottom: 0; }
 }
 
 /* ===== Phase 8: satin graphite (Dec 25 2026) =====
-   The same metal as the bugRoots app: a fine grain and one light from the top left. It catches the top edge of
-   every raised piece and fades out across it; nothing lights up again toward the bottom right (Russell, Dec 31 2026). Only surfaces change here; sizes, spacing
-   and text stay as the phases above left them. The pages carry `body.satin`; the 3D demo doesn't, its look is locked.
+   The same metal as the bugRoots app: a fine grain and one light from the top left that fades out across each
+   surface; nothing lights up again toward the bottom right (Russell, Dec 31 2026). Edges: Phase 9. Only surfaces change here; sizes, spacing
+   and text stay as the phases above left them. The pages carry `body.satin`; the 3D demo's interface carries `body.satin-ui` (surfaces only: no page light, its body::before is the notch strip).
    Raised: --metal (cards), --plate (buttons). Pressed in: --well (fields, slide tracks). White: --key. */
 :root {
   --gr: url(/img/satin-dark.webp) 0 0 / 96px border-box;
@@ -3860,7 +3860,8 @@ body:has(.prod-hero) { padding-bottom: 0; }
 }
 @media (min-resolution: 2.5dppx) { :root { --gr: url(/img/satin-dark.webp) 0 0 / 64px border-box; --gr-light: url(/img/satin-light.webp) 0 0 / 64px border-box; } }
 /* the page: the light stays put, like light in a room, and the page moves under it */
-:root:root:root body.satin { background: none; --ink-3: #a3a3a9; } /* the small labels a step lighter, so they still read where the light is brightest */
+:root:root:root body.satin { background: none; }
+:root:root:root body:is(.satin, .satin-ui) { --ink-3: #a3a3a9; } /* the small labels a step lighter, so they still read where the light is brightest */
 body.satin::before {
   content: ""; position: fixed; z-index: -1; left: 0; right: 0; top: 0; height: 100vh; height: 100lvh; pointer-events: none;
   background: var(--gr), linear-gradient(157deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.0676) 5%, rgba(255, 255, 255, 0.0594) 10.5%, rgba(255, 255, 255, 0.0506) 16.7%, rgba(255, 255, 255, 0.0413) 23.6%, rgba(255, 255, 255, 0.0315) 31%, rgba(255, 255, 255, 0.0216) 39.1%, rgba(255, 255, 255, 0.0113) 48.4%, rgba(255, 255, 255, 0) 62%), #141414;
@@ -3882,9 +3883,9 @@ body.satin::before {
 }
 :root:root:root body.satin .req-steps li { background: var(--plate); border-color: var(--line); }
 /* buttons */
-:root:root:root body.satin :is(.btn:not(.btn-primary), .car-btn, .more, .back-link) { background: var(--plate); }
-:root:root:root body.satin :is(.btn:not(.btn-primary), .car-btn, .more, .back-link):hover:not([disabled]) { background: var(--plate-hi); }
-:root:root:root body.satin :is(.btn-primary, .mobile-bar .mb-text) { background: var(--key); }
+:root:root:root body:is(.satin, .satin-ui) :is(.btn:not(.btn-primary), .car-btn, .more, .back-link) { background: var(--plate); }
+:root:root:root body:is(.satin, .satin-ui) :is(.btn:not(.btn-primary), .more, .back-link):hover:not([disabled]) { background: var(--plate-hi); }
+:root:root:root body:is(.satin, .satin-ui) :is(.btn-primary, .mobile-bar .mb-text) { background: var(--key); }
 /* pressed in: form fields and slide tracks */
 :root:root:root body.satin :is(input, textarea).req-in, :root:root:root body.satin .svc-link .swipe-go { background: var(--well); }
 :root:root:root body.satin select.req-in { background-color: #0f0f10; }
@@ -3894,19 +3895,74 @@ body.satin::before {
 :root:root:root body.satin .site-footer { background: linear-gradient(90deg, rgba(255, 255, 255, 0) 3%, rgba(255, 255, 255, .3) 30%, rgba(255, 255, 255, 0) 74%) 0 0 / 100% 1px no-repeat, rgba(8, 8, 9, .42); border-top-color: transparent; }
 /* phones: the open menu is the same metal, still see-through at the edges of the light */
 @media (max-width: 899px) {
-  :root:root:root body.satin .header-inner > .nav { background: var(--rim), var(--gr), var(--light), rgba(23, 23, 25, .97); border-color: var(--line-2); }
-  :root:root:root body.satin .header-inner > .nav::before { display: none; }   /* the border and --rim are the edge; a second line inside doubled it */
+  :root:root:root body:is(.satin, .satin-ui) .header-inner > .nav { background: var(--gr), var(--light), rgba(23, 23, 25, .97); border-color: var(--line-2); }
+  :root:root:root body:is(.satin, .satin-ui) .header-inner > .nav::before { display: none; }   /* the border is the edge; a second line inside doubled it */
 }
 /* service names stick under the header on phones and tablets. The dark strip that hides the text passing behind them
    would show as a flat band on the metal, so it only appears while a name is actually stuck (`is-stuck`, js/site.js) */
 :root:root:root.js body.satin .svc-head:not(.is-stuck)::before { opacity: 0; }
 :root:root:root.js body.satin .svc-head::before { transition: opacity .2s linear; }
-/* Dec 31 2026 polish: crisp single hairlines, nothing doubled or half a pixel.
-   FAQ buttons: no light line across the top; the plus is two whole-pixel bars centered on the pixel grid. */
-:root:root:root body.satin .faq-plus { background: var(--gr), linear-gradient(180deg, #38383c, #262629) border-box; box-shadow: none; border-color: rgba(255, 255, 255, .16); }
+/* ===== Phase 9: even line work (Dec 31 2026) =====
+   Russell: an outline is the same brightness all the way around its shape. So every edge is one flat color,
+   --line-2 on raised pieces (cards, buttons, pills, the header bar, the menu, round arrows) and --line on pressed-in
+   pieces and frames (fields, slide tracks, photos, tick boxes) and dividers. Nothing brightens an edge from on top or
+   underneath: no light streaks on a top or bottom edge, no 1px inset highlights, no rings that fade from the top, and
+   lit or shaded fills stop inside the edge (clipped to the padding box) so only a flat color sits under it.
+   The light inside each surface stays. Sizes and spacing don't change. `satin-ui` is the 3D demo's interface. */
+:root {
+  --rim: none;
+  --streak: none;
+  --sheen: 0 0 #0000;
+  --light: linear-gradient(157deg, rgba(255, 255, 255, 0.13) 0px, rgba(255, 255, 255, 0.1171) 43.2px, rgba(255, 255, 255, 0.103) 91.8px, rgba(255, 255, 255, 0.0877) 145.8px, rgba(255, 255, 255, 0.0715) 205.2px, rgba(255, 255, 255, 0.0547) 270px, rgba(255, 255, 255, 0.0375) 340.2px, rgba(255, 255, 255, 0.0196) 421.2px, rgba(255, 255, 255, 0) 540px) 0 0 / 100% 800px no-repeat border-box padding-box;
+  --metal: var(--gr), var(--light), #171719;
+  --plate: var(--gr), linear-gradient(180deg, #38383c, #262629) border-box padding-box, #2f2f33;
+  --plate-hi: var(--gr), linear-gradient(180deg, #45454a, #303034) border-box padding-box, #3a3a3e;
+  --well: linear-gradient(180deg, rgba(0, 0, 0, .5), rgba(0, 0, 0, 0)) 0 0 / 100% 12px no-repeat padding-box, #0f0f10;
+  --edge-solid: #3e3e40;   /* --line-2 as it looks over the site's dark surfaces, solid: for edges that float over photos */
+}
+/* one edge color per piece, the same at the top of the page and after scrolling */
+:root:root:root body:is(.satin, .satin-ui) :is(.yr, .slide.review, .stats, .req-card, .contact-block, .closing-card, .btn:not(.btn-primary), .car-btn, .go, .more, .back-link, .faq-plus, .chip, .req-steps li, .menu-toggle, .header-inner, .nav, .avatar) { border-color: var(--line-2); }
+:root:root:root body:is(.satin, .satin-ui) :is(.shot, .still, .shot figcaption, .swipe-go:not(.swipe-red)) { border-color: var(--line); }
+/* hover: the whole edge brightens, evenly */
+:root:root:root body:is(.satin, .satin-ui) :is(.btn:not(.btn-primary), .more, .chip, .back-link):hover { border-color: rgba(255, 255, 255, .32); }
+/* drop shadows stay; the 1px highlights inside the top or bottom edge go */
+:root:root:root body:is(.satin, .satin-ui) .btn:not(.btn-primary) { box-shadow: 0 14px 34px -16px rgba(0, 0, 0, .9); }
+:root:root:root body:is(.satin, .satin-ui) .btn::after { content: none; }   /* the light line along each button's bottom edge */
+:root:root:root body:is(.satin, .satin-ui) .btn:not(.btn-primary) svg { box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
+:root:root:root body:is(.satin, .satin-ui) .car-btn { box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .9); }
+:root:root:root body:is(.satin, .satin-ui) :is(.chip, .more, .shot figcaption, .site-header .nav) { box-shadow: none; }
+:root:root:root body:is(.satin, .satin-ui) .login-top { box-shadow: 0 10px 24px -14px rgba(145, 24, 13, .9); background-clip: padding-box; }
+:root:root:root body:is(.satin, .satin-ui) .avatar { box-shadow: 0 0 0 1px var(--line-2), 0 10px 24px -10px rgba(0, 0, 0, .9); }
+:root:root:root body:is(.satin, .satin-ui) :is(.shot, .still)::after { box-shadow: none; }
+:root:root:root body:is(.satin, .satin-ui) .slide-knob { box-shadow: 0 4px 12px -3px rgba(0, 0, 0, .7); }
+/* fills that shade from top to bottom stop inside the edge */
+:root:root:root body:is(.satin, .satin-ui) .faq-plus { background: var(--plate); }
+:root:root:root body:is(.satin, .satin-ui) .swipe-red { background-clip: padding-box; }
+/* the header bar and the computer menu pill float over photos: a see-through edge would pick up the bricks, so it's solid */
+:root:root:root body:is(.satin, .satin-ui) .header-inner { border-color: var(--edge-solid); }
+@media (min-width: 900px) { :root:root:root body:is(.satin, .satin-ui) .site-header .nav { border-color: var(--edge-solid); } }
+:root:root:root body:is(.satin, .satin-ui) .menu-toggle, :root:root:root body:is(.satin, .satin-ui) .menu-toggle:hover { background: var(--gr), linear-gradient(180deg, #313135, #242427) border-box padding-box, #2b2b2e; }
+/* slide tracks: pressed in, like the form fields; the finished state keeps its soft glow */
+:root:root:root body:is(.satin, .satin-ui) .swipe-go { box-shadow: none; }
+:root:root:root body:is(.satin, .satin-ui) .swipe-go:not(.swipe-red) { background: var(--well); }
+:root:root:root body:is(.satin, .satin-ui) .swipe-go.opened { box-shadow: 0 0 14px -6px rgba(255, 255, 255, .22); }
+/* rings drawn over the content: one flat color (the team cards' ring is opaque so the color glow under it can't tint it) */
+@media (max-width: 899px) { :root:root:root body:is(.satin, .satin-ui) .mobile-bar { box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .8); } :root:root:root body:is(.satin, .satin-ui) .mobile-bar::before { background: var(--line-2); } }
+:root:root:root body:is(.satin, .satin-ui) .person::before { background: var(--edge-solid); }
+/* the red cards: the brand light glows inside; the edge stays the same gray all the way around */
+:root:root:root body.satin .contact-block.contact-text { background: radial-gradient(ellipse 70% 110% at 12% 100%, rgba(196, 55, 43, .34), rgba(196, 55, 43, .09) 55%, rgba(196, 55, 43, 0) 100%) border-box padding-box, var(--metal); }
+:root:root:root body.satin .closing-card.plain { background: radial-gradient(ellipse 62% 95% at 12% 100%, rgba(196, 55, 43, .32), rgba(196, 55, 43, .09) 55%, rgba(196, 55, 43, 0) 100%) border-box padding-box, var(--metal); }
+/* the footer's top edge: one even hairline */
+:root:root:root body.satin .site-footer { background: rgba(8, 8, 9, .42); border-top-color: var(--line); }
+/* round arrows: white on hover with a dark arrow (the review arrows had gone dark gray with a black arrow,
+   the service-row arrows white with a light gray one) */
+:root:root:root body:is(.satin, .satin-ui) .car-btn:hover:not([disabled]) { background: var(--silver-soft); color: #111113; border-color: #fff; }
+/* the service-row arrows are round only from 560 up (a plain arrow on phones) */
+@media (min-width: 560px) {
+  :root:root:root body:is(.satin, .satin-ui) .go { background: var(--plate); box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .9); }
+  :root:root:root body:is(.satin, .satin-ui) .svc-rows a:hover .go { background: var(--silver-soft); color: #111113; border-color: #fff; }
+}
+/* FAQ plus: two whole-pixel bars centered on the pixel grid */
 :root:root:root body .faq-plus::before, :root:root:root body .faq-plus::after { height: 2px; margin: -1px 0 0 -6px; border-radius: 1px; background: #f4f4f5; }
-/* header bar: one clean edge, slightly brighter along the top, instead of a soft highlight stacked under the border */
-:root:root:root body .header-inner { background: linear-gradient(180deg, rgba(42, 42, 46, .52) 0%, rgba(24, 24, 26, .58) 100%); border-color: rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .24); }
-/* menu button: flat metal with one crisp edge */
-:root:root:root body .menu-toggle, :root:root:root body .menu-toggle:hover { background: var(--gr), linear-gradient(180deg, #313135, #242427) border-box; border-color: rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .22); }
+/* menu button: three solid 2px bars */
 :root:root:root body .menu-toggle .burger > span { height: 2px; border-radius: 0; }
