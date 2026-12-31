@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261231a"
+CSS_V = "20261231b"
 JS_V = "40"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -471,7 +471,7 @@ about = f"""    <section class="page-hero plain about-hero" aria-labelledby="pag
     <section class="section" aria-labelledby="work-title">
       <div class="wrap how">
         <h2 class="h2" id="work-title">How we work</h2>
-        <p class="statement" data-lit><span class="lit">We come to your home, treat it the right way, and keep pest pressure low with a plan that makes sense for the house and the time of year. No recycled corporate scripts and no surprise billing.</span></p>
+        <p class="statement" data-lit><span class="lit">We come to your home, treat it the right way, and keep pest pressure low with a plan that makes sense for the house and the time of year. No recycled corporate scripts and no&nbsp;surprise&nbsp;billing.</span></p>
         <ul class="checklist">
           <li><strong>Outside first</strong><span>Stopping pests at the foundation and eaves before they get in, instead of a rushed spray-and-go visit.</span></li>
           <li><strong>Recurring service that builds</strong><span>Protection that holds up over time, not just the day of the visit.</span></li>
