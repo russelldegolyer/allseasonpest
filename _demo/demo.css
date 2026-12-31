@@ -3,7 +3,7 @@
    drawer that opens over the film without moving it. No document scroll. */
 :root {
   /* The demo uses the main site's tokens from the site's stylesheet (--f, --mono, --ink, --ink-2,
-     --ink-3, --line, --line-2, --red, --red-hi, --tile, --card, --sheen, --drop, --r-*, --ease)
+     --ink-3, --line, --line-2, --red, --red-hi, --tile, --card, --sheen, --r-*, --ease)
      and adds only what the film needs. */
   --d-ground: #111112;
   --d-text: var(--ink);
