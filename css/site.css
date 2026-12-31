@@ -3882,7 +3882,7 @@ body.satin::before {
 }
 :root:root:root body.satin .req-steps li { background: var(--plate); border-color: var(--line); }
 /* buttons */
-:root:root:root body.satin :is(.btn:not(.btn-primary), .car-btn, .more, .faq-plus, .back-link) { background: var(--plate); }
+:root:root:root body.satin :is(.btn:not(.btn-primary), .car-btn, .more, .back-link) { background: var(--plate); }
 :root:root:root body.satin :is(.btn:not(.btn-primary), .car-btn, .more, .back-link):hover:not([disabled]) { background: var(--plate-hi); }
 :root:root:root body.satin :is(.btn-primary, .mobile-bar .mb-text) { background: var(--key); }
 /* pressed in: form fields and slide tracks */
@@ -3901,3 +3901,12 @@ body.satin::before {
    would show as a flat band on the metal, so it only appears while a name is actually stuck (`is-stuck`, js/site.js) */
 :root:root:root.js body.satin .svc-head:not(.is-stuck)::before { opacity: 0; }
 :root:root:root.js body.satin .svc-head::before { transition: opacity .2s linear; }
+/* Dec 31 2026 polish: crisp single hairlines, nothing doubled or half a pixel.
+   FAQ buttons: no light line across the top; the plus is two whole-pixel bars centered on the pixel grid. */
+:root:root:root body.satin .faq-plus { background: var(--gr), linear-gradient(180deg, #38383c, #262629) border-box; box-shadow: none; border-color: rgba(255, 255, 255, .16); }
+:root:root:root body .faq-plus::before, :root:root:root body .faq-plus::after { height: 2px; margin: -1px 0 0 -6px; border-radius: 1px; background: #f4f4f5; }
+/* header bar: one clean edge, slightly brighter along the top, instead of a soft highlight stacked under the border */
+:root:root:root body .header-inner { background: linear-gradient(180deg, rgba(42, 42, 46, .52) 0%, rgba(24, 24, 26, .58) 100%); border-color: rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .24); }
+/* menu button: flat metal with one crisp edge */
+:root:root:root body .menu-toggle, :root:root:root body .menu-toggle:hover { background: var(--gr), linear-gradient(180deg, #313135, #242427) border-box; border-color: rgba(255, 255, 255, .14); border-top-color: rgba(255, 255, 255, .22); }
+:root:root:root body .menu-toggle .burger > span { height: 2px; border-radius: 0; }
