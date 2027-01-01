@@ -105,7 +105,7 @@ MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 SEASONS = [
     ("winter", "Winter", [11, 0, 1], "Spiders take over the garage.",
      "Garages stay dark, quiet and undisturbed all winter, which is perfect for spiders. Left alone, they multiply unchecked until spring, and that’s where bigger spring infestations start. Mice and German roaches move indoors too.",
-     "Spiders, mice, rats, German roaches",
+     "Spiders, mice, gnats, German roaches",
      "Treating garages, corners and entry points now so spiders don’t get a whole winter to multiply, plus rodent stations and inside roach treatment where needed."),
     ("spring", "Spring", [2, 3, 4], "Ants and wasps wake up.",
      "Ant trails start showing up along foundations and in kitchens. Wasps start building new nests, and ticks get active in the yard.",

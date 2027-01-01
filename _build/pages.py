@@ -2,7 +2,7 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261231f"
+CSS_V = "20261231g"
 JS_V = "41"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
@@ -300,19 +300,19 @@ season_tabs = "\n".join(
     f'<span class="yr-name">{n}</span><span class="vh">, {MONTHS[ms[0]]} to {MONTHS[ms[-1]]}</span></button>'
     for k, n, ms, *_ in SEASONS)
 
-PEST_URL = {"spiders": "/spider-control", "mice": "/rodent-control", "rats": "/rodent-control",
+PEST_URL = {"spiders": "/spider-control", "mice": "/rodent-control", "gnats": "/services#general-pest",
             "german roaches": "/german-roach-control", "ants": "/ant-control", "wasps": "/wasp-control", "ticks": "/tick-and-flea-control",
             "ticks & fleas": "/tick-and-flea-control", "crickets": "/services#general-pest", "millipedes": "/services#general-pest"}
 # "Most active" is a 2x2 grid of tiles, each with a studio picture of the pest (img/pests, made by tools/pest_tiles.py)
-PEST_IMG = {"spiders": "spider", "mice": "mouse", "rats": "rat", "german roaches": "roach", "ants": "ant", "wasps": "wasp",
+PEST_IMG = {"spiders": "spider", "mice": "mouse", "gnats": "gnat", "german roaches": "roach", "ants": "ant", "wasps": "wasp",
             "ticks": "tick", "ticks & fleas": "tick-flea", "crickets": "cricket", "millipedes": "millipede"}
 PEST_SIZES = "(min-width: 1280px) 208px, (min-width: 900px) 176px, (min-width: 560px) calc(50vw - 72px), calc(50vw - 36px)"
 
 
 def pest_pic(name):
-    src = lambda ext: ", ".join(f"/img/pests/{name}-{w}.{ext} {w}w" for w in (360, 640))
+    src = lambda ext: ", ".join(f"/img/pests/{name}-{w}.{ext} {w}w" for w in (400, 720))
     return (f'<picture><source type="image/avif" srcset="{src("avif")}" sizes="{PEST_SIZES}">'
-            f'<img src="/img/pests/{name}-360.webp" srcset="{src("webp")}" sizes="{PEST_SIZES}" alt="" width="360" height="240" '
+            f'<img src="/img/pests/{name}-400.webp" srcset="{src("webp")}" sizes="{PEST_SIZES}" alt="" width="400" height="200" '
             f'loading="lazy" decoding="async"></picture>')
 
 

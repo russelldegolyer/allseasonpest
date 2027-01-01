@@ -1,8 +1,8 @@
 """Pest pictures for the season card's "Most active" tiles.
 
 Sources: _build/pests/<name>.webp (1536x1024 studio shots on a dark background, made with Figma's image
-generator, Dec 31 2026). Each one is cropped to a 3:2 frame with the same margins around the pest, then saved
-as img/pests/<name>-360 and -640 in AVIF and WebP.
+generator, Dec 31 2026). Each one is cropped to a 2:1 frame with the same margins around the pest, then saved
+as img/pests/<name>-400 and -720 in AVIF and WebP.
 
 usage: python3 tools/pest_tiles.py [name ...]
 """
@@ -14,12 +14,12 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "_build", "pests")
 OUT = os.path.join(ROOT, "img", "pests")
-A = 3 / 2
-WIDTHS = (360, 640)
+A = 2 / 1
+WIDTHS = (400, 720)
 # per-picture tweaks: frame on the body and let the long antennae run off the edge (kernel size that removes
 # them), and lift a dark pest off the dark background (gain on everything brighter than the background)
 CORE = {"cricket": 13, "roach": 11}
-ZOOM = {"tick": 0.86}  # tighter than the box: the tick's leg tips may touch the edges
+ZOOM = {"tick": 0.8, "spider": 0.9, "gnat": 0.88, "mouse": 0.94}  # tighter than the box: the tick's leg tips may touch the edges
 GAIN = {"cricket": 1.35}
 
 
@@ -38,7 +38,7 @@ def subject(rgb, core=0):
 
 
 def frame(rgb, core=0, gain=1.0, zoom=1.0):
-    """3:2 crop with the pest filling it: 5% margin at the sides, 8% above and below, whichever limits."""
+    """2:1 crop with the pest filling it: 5% margin at the sides, 8% above and below, whichever limits."""
     bg, (x0, y0, x1, y1) = subject(rgb, core)
     if gain != 1.0:
         a = rgb.astype(np.float32)
