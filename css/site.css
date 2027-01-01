@@ -3523,6 +3523,14 @@ textarea.req-in { min-height: 96px; resize: vertical; }
 .req-steps b { color: var(--ink); font-weight: 500; font-size: 14px; line-height: 20px; }
 @media (max-width: 559px) { .req-steps li { padding: 8px 12px; } }
 .req-end { display: grid; gap: 24px; }
+/* Services page on computers (Dec 31 2026, Russell): each service's slide button starts where the Services
+   tab starts in the header bar and runs to the bar's right end (the bar is 476 from Services to its end below
+   1140 wide, 496 from there up) */
+@media (min-width: 900px) {
+  .svc-link { justify-content: flex-end; }
+  :root:root body .svc-link .swipe-go { width: 476px; max-width: none; }
+}
+@media (min-width: 1140px) { :root:root body .svc-link .swipe-go { width: 496px; } }
 /* Contact (Dec 31 2026, Russell: too much empty space on computers). The Text and Email cards sit in the hero:
    under the slider on phones, beside the title on computers, stacked. Below, three columns. */
 .contact-hero .contact-grid { margin-top: clamp(28px, 3vw, 40px); }
