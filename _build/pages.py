@@ -689,6 +689,7 @@ request_page = f"""    <section class="page-hero plain" aria-labelledby="page-ti
                 <label class="req-f">Mobile phone<input class="req-in" name="phone" type="tel" inputmode="tel" autocomplete="tel" required></label>
                 <label class="req-f">Email <small>optional</small><input class="req-in" name="email" type="email" inputmode="email" autocomplete="email"></label>
               </div>
+              <label class="req-f">Best time to reach you<select class="req-in" name="best_time"><option>Anytime</option><option>Morning</option><option>Afternoon</option><option>Evening</option></select></label>
             </fieldset>
             <fieldset>
               <legend class="label">Service address</legend>
@@ -697,15 +698,16 @@ request_page = f"""    <section class="page-hero plain" aria-labelledby="page-ti
                 <label class="req-f">City<input class="req-in" name="city" autocomplete="address-level2" placeholder="Jonesboro"></label>
                 <label class="req-f">ZIP<input class="req-in" name="zip" inputmode="numeric" maxlength="5" autocomplete="postal-code"></label>
               </div>
-              <label class="req-f">Best time to reach you<select class="req-in" name="best_time"><option>Anytime</option><option>Morning</option><option>Afternoon</option><option>Evening</option></select></label>
               <label class="req-f">Anything we should know? <small>optional</small><textarea class="req-in" name="notes" rows="3" placeholder="Pests you’re seeing, pets, gate codes"></textarea></label>
             </fieldset>
             <input class="req-hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <div class="req-end">
             <label class="req-check"><input type="checkbox" name="acct"><span><b>Also create an account</b><small>See your visits and service reports online. Needs your email.</small></span></label>
             <label class="req-f req-pw" hidden>Choose a password <small>8 or more characters</small><input class="req-in" name="pw" type="password" autocomplete="new-password" minlength="8"></label>
             <label class="req-check"><input type="checkbox" name="consent" required><span>All Season Pest Control may contact me by phone, text or email about this request.</span></label>
             <button class="btn btn-primary req-go" type="submit">Request service {I['next']}</button>
             <p class="req-fine">Rather text? <a href="{SMS}">{PHONE_DISPLAY}</a></p>
+            </div>
           </form>
           <div class="req-done" hidden>
             <h2 class="h2">Thank you</h2>

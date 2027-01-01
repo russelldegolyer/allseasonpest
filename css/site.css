@@ -3522,6 +3522,22 @@ textarea.req-in { min-height: 96px; resize: vertical; }
 .req-steps .mono { color: var(--ink-3); font-family: var(--mono); font-size: 12px; line-height: 16px; letter-spacing: .08em; }
 .req-steps b { color: var(--ink); font-weight: 500; font-size: 14px; line-height: 20px; }
 @media (max-width: 559px) { .req-steps li { padding: 8px 12px; } }
+.req-end { display: grid; gap: 24px; }
+/* computers (Dec 31 2026, Russell: the form was phone-width on a big screen): the form uses the page width.
+   Services in three columns, your info and the address side by side, then the checkboxes side by side and
+   the button with the text line next to it. Phones and tablets keep the single column. */
+@media (min-width: 900px) {
+  .req-steps, :root:root body .req-card { max-width: none; }
+  :root:root body .req-card { padding: 40px 48px 48px; }
+  .req-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px 48px; align-items: start; }
+  .req-form > .req-msg, .req-form > fieldset:first-of-type, .req-end { grid-column: 1 / -1; }
+  .req-svcs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .req-end { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 48px; align-items: center; padding-top: 32px; border-top: 1px solid var(--line); }
+  .req-end .req-pw { grid-column: 1; grid-row: 2; }
+  :root:root body .req-go { grid-column: 1; width: auto; min-width: 280px; justify-self: start; }
+  .req-end .req-fine { grid-column: 2; text-align: right; }
+  .req-end .req-check span { text-wrap: balance; }
+}
 
 /* ===== Product guide (/products, Dec 10 2026) =====
    Hidden page, raw info, no photos and no pills or boxes: a spec-sheet look. Mono section codes (A, B, C,
