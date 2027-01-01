@@ -3758,22 +3758,28 @@ body:has(.prod-hero) { padding-bottom: 0; }
 .yr-panel[hidden] { display: none; }
 .yr-panel:focus-visible { outline: 2px solid var(--c); outline-offset: -4px; border-radius: 24px; }
 .yr-main { display: contents; }
-:root:root body .yr-head { order: 1; margin: 0; font-size: 28px; line-height: 32px; font-weight: 500; letter-spacing: -.03em; color: var(--ink); text-wrap: balance; }
-:root:root body .yr-text { order: 2; margin: 12px 0 0; font-size: 16px; line-height: 24px; color: var(--ink-1); text-wrap: pretty; }
+:root:root body .yr-head { order: 1; margin: 0; font-size: 28px; line-height: 32px; font-weight: 500; letter-spacing: -.03em; color: var(--ink); }
+:root:root body .yr-text { order: 2; margin: 12px 0 0; font-size: 16px; line-height: 24px; color: var(--ink-1); }
 .yr-side { order: 3; margin-top: 32px; }
 .yr-do { order: 4; margin-top: 32px; }
 .yr-ask { order: 5; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); }
 .yr .label { margin: 0; }
-:root:root body .yr-do p:not(.label) { margin: 8px 0 0; font-size: 15px; line-height: 24px; color: var(--ink-2); text-wrap: balance; }
+:root:root body .yr-do p:not(.label) { margin: 8px 0 0; font-size: 15px; line-height: 24px; color: var(--ink-2); }
 :root:root body .yr-ask p { margin: 0; font-size: 15px; line-height: 24px; color: var(--ink-1); }
-.yr-pests { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
-.yr-pests li { border-bottom: 1px solid var(--line); }
-:root:root body .yr-pests a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); font-size: 17px; line-height: 24px; font-weight: 500; text-decoration: none; }
-.yr-pests a::before { content: ""; flex: none; width: 2px; height: 16px; border-radius: 1px; background: var(--c); transition: background-color .6s ease; }
-.yr-pests a span { flex: 1; min-width: 0; }
-.yr-pests a svg { flex: none; width: 16px; height: 16px; color: var(--ink-3); transition: transform .16s var(--ease), color .16s var(--ease); }
+/* Most active (Dec 31 2026): a 2x2 grid of tiles, each a studio picture of the pest (img/pests) with its name
+   under it. The picture is a dark window with the pest filling it; the name and arrow sit on the card. */
+.yr-pests { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; list-style: none; margin: 16px 0 0; padding: 0; }
+:root:root body .yr-pests a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; color: var(--ink); font-size: 16px; line-height: 20px; font-weight: 500; text-decoration: none; }
+.yr-pests picture { grid-column: 1 / -1; display: block; aspect-ratio: 3 / 2; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #121214; transition: border-color .16s var(--ease); }
+.yr-pests img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.yr-pests a span { min-width: 0; }
+.yr-pests a svg { width: 16px; height: 16px; color: var(--ink-3); transition: transform .16s var(--ease), color .16s var(--ease); }
 .yr-pests a:hover svg, .yr-pests a:focus-visible svg { transform: translateX(4px); color: var(--c); }
-.yr-pests a:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; border-radius: 4px; }
+.yr-pests a:hover picture { border-color: var(--line-2); }
+.yr-pests a:focus-visible { outline: 2px solid var(--c); outline-offset: 4px; border-radius: 16px; }
+/* the season's text runs the full width (Russell, Dec 31 2026: no lines stopping mid-screen). The build keeps the
+   last words of each paragraph and headline together, so nothing ends on a short line. */
+:root:root:root body .yr :is(.yr-head, .yr-text, .yr-do p) { text-wrap: wrap; }
 
 /* the open season's text slides in from the side the wheel turned from */
 @keyframes yr-in { from { opacity: 0; transform: translateX(var(--from)); } to { opacity: 1; transform: none; } }
@@ -3785,6 +3791,11 @@ body:has(.prod-hero) { padding-bottom: 0; }
 .yr:is([data-dir="next"], [data-dir="prev"]) .yr-do { animation-delay: .12s; }
 .yr:is([data-dir="next"], [data-dir="prev"]) .yr-ask { animation-delay: .16s; }
 
+/* phones: the card runs to 8 from the screen edges (like the closing card) with 16 inside, so its text lines up
+   with the page's own 24 and gets the width (Dec 31 2026) */
+@media (max-width: 559px) {
+  .yr { --pad: 16px; margin-inline: -16px; }
+}
 @media (min-width: 560px) {
   .yr { --pad: 32px; --top: 40px; --wheel-h: 88px; --name: 68px; --step: 220px; --k: .32; }
 }
@@ -3798,7 +3809,14 @@ body:has(.prod-hero) { padding-bottom: 0; }
   .yr-side { margin-top: 0; padding-left: 48px; border-left: 1px solid var(--line); }
   .yr-do { margin-top: 40px; max-width: 36em; }
   .yr-ask { justify-content: flex-start; gap: 16px 24px; margin-top: 40px; }
-  :root:root body .yr-pests a { min-height: 56px; font-size: 18px; }
+  .yr-pests { gap: 24px 16px; }
+  :root:root body .yr-pests a { font-size: 17px; line-height: 24px; }
+}
+/* small laptops: the two columns share the width evenly so the four tiles keep room for their names */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .yr-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; }
+  .yr-side { padding-left: 32px; }
+  :root:root body .yr-pests a { font-size: 16px; line-height: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .yr-tab, .yr-name, .yr-sky i, .yr-m i::after { transition: none; }

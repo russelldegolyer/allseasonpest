@@ -2,8 +2,8 @@
 # =====================================================================
 # Templates (clean rebuild). Content comes from the data above.
 # =====================================================================
-CSS_V = "20261231d"
-JS_V = "40"
+CSS_V = "20261231e"
+JS_V = "41"
 
 I["chev"] = svg('<path d="m9 6 6 6-6 6"/>')
 SVC_BY_ID = {x["id"]: x for x in SERVICES}
@@ -286,24 +286,45 @@ def _tail(t):
     w = t.split(" ")
     return t if len(w) < 6 else " ".join(w[:-3]) + " " + "\u00a0".join(w[-3:])
 
+
+def _head_tail(t):
+    """Headlines: the last two words together (three from six words up), so no word sits alone on line two
+    and the line break falls between phrases ("Spiders take over / the garage.")."""
+    w = t.split(" ")
+    n = 3 if len(w) >= 6 else 2
+    return t if len(w) < 4 else " ".join(w[:-n]) + " " + "\u00a0".join(w[-n:])
+
 season_tabs = "\n".join(
     f'            <button class="yr-tab" type="button" role="tab" id="tab-{k}" aria-controls="season-{k}" '
     f'aria-selected="{"true" if k == "winter" else "false"}" data-season="{k}" data-o="{_START_O[k]}">'
     f'<span class="yr-name">{n}</span><span class="vh">, {MONTHS[ms[0]]} to {MONTHS[ms[-1]]}</span></button>'
     for k, n, ms, *_ in SEASONS)
 
-PEST_URL = {"spiders in garages": "/spider-control", "spiders": "/spider-control", "mice": "/rodent-control", "rats": "/rodent-control",
+PEST_URL = {"spiders": "/spider-control", "mice": "/rodent-control", "rats": "/rodent-control",
             "german roaches": "/german-roach-control", "ants": "/ant-control", "wasps": "/wasp-control", "ticks": "/tick-and-flea-control",
-            "fleas": "/tick-and-flea-control", "crickets": "/services#general-pest", "millipedes": "/services#general-pest"}
+            "ticks & fleas": "/tick-and-flea-control", "crickets": "/services#general-pest", "millipedes": "/services#general-pest"}
+# "Most active" is a 2x2 grid of tiles, each with a studio picture of the pest (img/pests, made by tools/pest_tiles.py)
+PEST_IMG = {"spiders": "spider", "mice": "mouse", "rats": "rat", "german roaches": "roach", "ants": "ant", "wasps": "wasp",
+            "ticks": "tick", "ticks & fleas": "tick-flea", "crickets": "cricket", "millipedes": "millipede"}
+PEST_SIZES = "(min-width: 1280px) 208px, (min-width: 900px) 176px, (min-width: 560px) calc(50vw - 72px), calc(50vw - 36px)"
+
+
+def pest_pic(name):
+    src = lambda ext: ", ".join(f"/img/pests/{name}-{w}.{ext} {w}w" for w in (360, 640))
+    return (f'<picture><source type="image/avif" srcset="{src("avif")}" sizes="{PEST_SIZES}">'
+            f'<img src="/img/pests/{name}-360.webp" srcset="{src("webp")}" sizes="{PEST_SIZES}" alt="" width="360" height="240" '
+            f'loading="lazy" decoding="async"></picture>')
 
 
 def pest_row(x):
-    return f'<li><a href="{PEST_URL[x.lower()]}"><span>{x[0].upper() + x[1:]}</span>{I["next"]}</a></li>'
+    k = x.lower()
+    name = (x[0].upper() + x[1:]).replace("&", "&amp;")
+    return f'<li><a href="{PEST_URL[k]}">{pest_pic(PEST_IMG[k])}<span>{name}</span>{I["next"]}</a></li>'
 
 
 season_panels = "\n".join(f"""          <div class="yr-panel" role="tabpanel" id="season-{k}" aria-labelledby="tab-{k}" tabindex="0"{"" if k == "winter" else " hidden"}>
             <div class="yr-main">
-              <h3 class="yr-head">{headline}</h3>
+              <h3 class="yr-head">{_head_tail(headline)}</h3>
               <p class="yr-text">{_tail(text)}</p>
               <div class="yr-do"><p class="label">What we focus on</p><p>{_tail(do)}</p></div>
               <div class="yr-ask"><p>Seeing these<span class="yr-long"> at your place</span>?</p><a class="btn btn-sm" href="{SMS}">Text us a photo {I['sms']}</a></div>

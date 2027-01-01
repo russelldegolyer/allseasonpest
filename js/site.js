@@ -461,6 +461,8 @@
     var dx = e.clientX - mx; mx = null; stage.classList.remove("dragging"); settle();
     if (Math.abs(dx) >= 50) { turn(dx); dragged = Date.now(); }
   });
+  // the pest tiles are links with pictures: the browser's own drag would take over the mouse, so the card keeps it
+  stage.addEventListener("dragstart", function (e) { e.preventDefault(); });
   // a drag that turned the wheel must not also follow the link or tab it started on
   var dragged = 0;
   stage.addEventListener("click", function (e) { if (Date.now() - dragged < 250) { e.preventDefault(); e.stopPropagation(); } }, true);
