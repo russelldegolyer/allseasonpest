@@ -535,17 +535,12 @@ about = f"""    <section class="page-hero plain about-hero" aria-labelledby="pag
 """
 
 # ======================= CONTACT =======================
-contact = f"""    <section class="page-hero plain" aria-labelledby="page-title">
+contact = f"""    <section class="page-hero plain contact-hero" aria-labelledby="page-title">
       <div class="page-hero-body">
         <h1 class="h1" id="page-title">Book service</h1>
         <p class="lead">Fill out the request form, or text or email us. We’ll get back to you to set a time.</p>
         <p class="req-link"><a class="swipe-go" href="/request"><span class="slide-text">Slide to request service</span><span class="slide-knob" aria-hidden="true">{I['next']}</span></a></p>
-      </div>
-    </section>
-
-    <section class="section" aria-label="Ways to reach us">
-      <div class="wrap">
-        <div class="contact-grid">
+        <div class="contact-grid" role="group" aria-label="Ways to reach us">
           <a class="contact-block contact-text" href="{SMS}">
             <span class="label">Text</span>
             <span class="v">{PHONE_DISPLAY}</span>
@@ -560,12 +555,11 @@ contact = f"""    <section class="page-hero plain" aria-labelledby="page-title">
       </div>
     </section>
 
-    <section class="section">
+    <section class="section contact-info">
       <div class="wrap info-cols">
         <div>
           <h2 class="h3">Where we go</h2>
           <p>Jonesboro, Lake City, Brookland, Paragould, Bono and the surrounding area. If you’re close by and not sure, just ask.</p>
-          <p class="not-treat"><span class="label">What we don’t treat</span>Termites, bed bugs, mosquitoes, weed control, and wildlife like moles, snakes, skunks and squirrels.</p>
         </div>
         <div>
           <h2 class="h3">What to send us</h2>
@@ -575,6 +569,10 @@ contact = f"""    <section class="page-hero plain" aria-labelledby="page-title">
             <li>A photo, if you have one</li>
             <li>Days or times that work best</li>
           </ul>
+        </div>
+        <div class="info-not">
+          <h2 class="h3">What we don’t treat</h2>
+          <p>Termites, bed bugs, mosquitoes, weed control, and wildlife like moles, snakes, skunks and squirrels.</p>
         </div>
       </div>
     </section>

@@ -3523,6 +3523,25 @@ textarea.req-in { min-height: 96px; resize: vertical; }
 .req-steps b { color: var(--ink); font-weight: 500; font-size: 14px; line-height: 20px; }
 @media (max-width: 559px) { .req-steps li { padding: 8px 12px; } }
 .req-end { display: grid; gap: 24px; }
+/* Contact (Dec 31 2026, Russell: too much empty space on computers). The Text and Email cards sit in the hero:
+   under the slider on phones, beside the title on computers, stacked. Below, three columns. */
+.contact-hero .contact-grid { margin-top: clamp(28px, 3vw, 40px); }
+.info-not { order: 2; }
+.info-cols > div:nth-child(2) { order: 3; }
+@media (min-width: 900px) {
+  .contact-hero .page-hero-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 64px; align-items: start; }
+  .contact-hero .page-hero-body > :not(.contact-grid) { grid-column: 1; }
+  .contact-hero .lead { max-width: none; }
+  .contact-hero .contact-grid { grid-column: 2; grid-row: 1 / span 3; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 0; align-self: center; }
+  .contact-info .info-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 48px; }
+  .info-not, .info-cols > div:nth-child(2) { order: 0; }
+}
+/* the email address stays on one line: it only breaks after the @ if it really has to */
+:root:root body .contact-hero .contact-mail .v { overflow-wrap: normal; }
+@media (min-width: 900px) and (max-width: 1279px) {
+  .contact-hero .page-hero-body { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); column-gap: 48px; }
+  :root:root body .contact-hero .contact-mail .v { font-size: 28px; line-height: 32px; }
+}
 /* computers (Dec 31 2026, Russell: the form was phone-width on a big screen): the form uses the page width.
    Services in three columns, your info and the address side by side, then the checkboxes side by side and
    the button with the text line next to it. Phones and tablets keep the single column. */
